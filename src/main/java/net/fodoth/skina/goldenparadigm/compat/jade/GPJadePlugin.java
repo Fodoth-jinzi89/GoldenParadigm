@@ -1,7 +1,7 @@
 package net.fodoth.skina.goldenparadigm.compat.jade;
 
-import net.fodoth.skina.goldenparadigm.multiblock.machine.GPMachineBlock;
-import net.fodoth.skina.goldenparadigm.multiblock.port.GPPortBlock;
+import net.fodoth.skina.goldenparadigm.multiblock.machine.block.GPBasicChemicalReactorBlock;
+import net.fodoth.skina.goldenparadigm.multiblock.port.block.GPPortBlock;
 import snownee.jade.api.IWailaClientRegistration;
 import snownee.jade.api.IWailaCommonRegistration;
 import snownee.jade.api.IWailaPlugin;
@@ -22,13 +22,13 @@ public final class GPJadePlugin implements IWailaPlugin {
     @Override
     public void register(IWailaCommonRegistration registration) {
         registration.registerBlockDataProvider(new GPReactorJadeProvider(),
-                GPMachineBlock.class);
+                GPBasicChemicalReactorBlock.class);
     }
 
     @Override
     public void registerClient(IWailaClientRegistration registration) {
         registration.registerBlockComponent(new GPReactorJadeComponent(),
-                GPMachineBlock.class);
+                GPBasicChemicalReactorBlock.class);
         // 每个端口方块，而不只是总成：组件对其他种类不输出任何东西，且它们共用一个方块类。
         registration.registerBlockComponent(new GPGeneralJadeComponent(),
                 GPPortBlock.class);

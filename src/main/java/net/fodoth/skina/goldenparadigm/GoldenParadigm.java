@@ -4,16 +4,16 @@ import com.mojang.logging.LogUtils;
 import net.fodoth.skina.goldenparadigm.config.GPConfigScreen;
 import net.fodoth.skina.goldenparadigm.config.GPConfigState;
 import net.fodoth.skina.goldenparadigm.config.GPMultiblockConfig;
-import net.fodoth.skina.goldenparadigm.multiblock.GPMultiblockBlocks;
-import net.fodoth.skina.goldenparadigm.multiblock.GPBlocks;
+import net.fodoth.skina.goldenparadigm.registry.GPBlocks;
+import net.fodoth.skina.goldenparadigm.registry.GPBlockEntities;
+import net.fodoth.skina.goldenparadigm.registry.GPCreativeTabs;
+import net.fodoth.skina.goldenparadigm.registry.GPItems;
+import net.fodoth.skina.goldenparadigm.registry.GPMenus;
+import net.fodoth.skina.goldenparadigm.registry.GPRecipeSerializers;
+import net.fodoth.skina.goldenparadigm.registry.GPRecipeTypes;
 import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockPatterns;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.GPAdvancedReactorMultiblock;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.GPReactorMultiblock;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.GPVacuumCoolerMultiblock;
-import net.fodoth.skina.goldenparadigm.multiblock.port.GPPortCapabilities;
-import net.fodoth.skina.goldenparadigm.multiblock.port.GPPortMenu;
+import net.fodoth.skina.goldenparadigm.multiblock.port.capability.GPPortCapabilities;
 import net.fodoth.skina.goldenparadigm.multiblock.port.compat.GPPortEssentiaEndpointProvider;
-import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPChemicalReactionRecipes;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
@@ -46,13 +46,16 @@ public class GoldenParadigm {
                     () -> factory);
         }
 
-        GPMultiblockBlocks.register(modEventBus);
+        // 各类型只保留一个 DeferredRegister；具体条目由各功能类静态挂上去。
         GPBlocks.register(modEventBus);
-        GPReactorMultiblock.register(modEventBus);
-        GPAdvancedReactorMultiblock.register(modEventBus);
-        GPVacuumCoolerMultiblock.register(modEventBus);
-        GPPortMenu.MENU_TYPES.register(modEventBus);
-        GPChemicalReactionRecipes.register(modEventBus);
+        GPItems.register(modEventBus);
+        GPBlockEntities.register(modEventBus);
+        GPCreativeTabs.register(modEventBus);
+        GPMenus.register(modEventBus);
+        GPRecipeSerializers.register(modEventBus);
+        GPRecipeTypes.register(modEventBus);
+
+        // 以下 register 方法只负责触发对应类的静态初始化，条目已挂到上面的统一注册器。
 
         modEventBus.addListener(GPPortCapabilities::register);
         modEventBus.addListener((FMLCommonSetupEvent event) ->
@@ -70,7 +73,7 @@ public class GoldenParadigm {
                     GPPortEssentiaEndpointProvider::register);
         }
 
-        GPMultiblockBlocks.logSummary();
+        GPBlocks.logSummary();
         LOGGER.info("GoldenParadigm loaded");
     }
 

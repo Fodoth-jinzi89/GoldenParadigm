@@ -1,7 +1,7 @@
 package net.fodoth.skina.goldenparadigm.network.packet;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.GPMachineBlockEntity;
+import net.fodoth.skina.goldenparadigm.multiblock.machine.be.GPBasicChemicalReactorBE;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -50,7 +50,7 @@ public record C2SMachineOverclockPacket(BlockPos pos, int limit) implements Cust
                 return;
             }
             if (player.level().getBlockEntity(pkt.pos())
-                    instanceof GPMachineBlockEntity machine) {
+                    instanceof GPBasicChemicalReactorBE machine) {
                 machine.setOverclockLimit(pkt.limit());
             }
         });

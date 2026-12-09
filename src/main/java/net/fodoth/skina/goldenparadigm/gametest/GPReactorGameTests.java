@@ -1,20 +1,18 @@
 package net.fodoth.skina.goldenparadigm.gametest;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.multiblock.GPBlocks;
-import net.fodoth.skina.goldenparadigm.multiblock.GPMultiblockBlocks;
+import net.fodoth.skina.goldenparadigm.registry.GPBlocks;
 import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockOrientation;
 import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockPattern;
 import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockPatterns;
 import net.fodoth.skina.goldenparadigm.multiblock.api.PortKind;
 import net.fodoth.skina.goldenparadigm.multiblock.api.PortMode;
 import net.fodoth.skina.goldenparadigm.multiblock.api.PortTier;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.GPCoilBlock;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.GPMachineBlock;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.GPMachineBlockEntity;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.GPReactorMultiblock;
-import net.fodoth.skina.goldenparadigm.multiblock.port.GPPortBlock;
-import net.fodoth.skina.goldenparadigm.multiblock.port.GPPortBlockEntity;
+import net.fodoth.skina.goldenparadigm.multiblock.machine.block.GPCoilBlock;
+import net.fodoth.skina.goldenparadigm.multiblock.machine.block.GPBasicChemicalReactorBlock;
+import net.fodoth.skina.goldenparadigm.multiblock.machine.be.GPBasicChemicalReactorBE;
+import net.fodoth.skina.goldenparadigm.multiblock.port.block.GPPortBlock;
+import net.fodoth.skina.goldenparadigm.multiblock.port.be.GPPortBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -82,7 +80,7 @@ public final class GPReactorGameTests {
                     } else if (symbol == 'a') {
                         level.setBlock(pos, controllerState(), 3);
                     } else if (symbol == 'b') {
-                        level.setBlock(pos, GPMultiblockBlocks.COIL_COPPER.get().defaultBlockState()
+                        level.setBlock(pos, GPBlocks.COIL_COPPER.get().defaultBlockState()
                                 .setValue(GPCoilBlock.LIT, false), 3);
                     } else if (portIndex < 5) {
                         PortKind kind = general
@@ -94,7 +92,7 @@ public final class GPReactorGameTests {
                                 };
                         PortMode mode = portIndex < 3 ? PortMode.INPUT : PortMode.OUTPUT;
                         PortTier tier = general ? PortTier.MV : PortTier.ULV;
-                        Block block = GPMultiblockBlocks.PORT_BLOCKS.get(kind)
+                        Block block = GPBlocks.PORT_BLOCKS.get(kind)
                                 .get(mode).get(tier).get();
                         level.setBlock(pos, portState(block), 3);
                         ports[portIndex] = pos;
@@ -107,9 +105,9 @@ public final class GPReactorGameTests {
         }
 
         helper.runAfterDelay(10, () -> {
-            helper.assertTrue(level.getBlockEntity(master) instanceof GPMachineBlockEntity,
+            helper.assertTrue(level.getBlockEntity(master) instanceof GPBasicChemicalReactorBE,
                     "controller block entity must exist");
-            GPMachineBlockEntity machine = (GPMachineBlockEntity) level.getBlockEntity(master);
+            GPBasicChemicalReactorBE machine = (GPBasicChemicalReactorBE) level.getBlockEntity(master);
             helper.assertTrue(machine.formStructure(null), "structure must form");
             helper.assertTrue(machine.isFormed(), "machine must report formed");
             machine.refreshStructure();
@@ -132,7 +130,7 @@ public final class GPReactorGameTests {
             for (int i = 0; i < 200 && energyIn.energyStorage().receiveEnergy(100000, false) > 0; i++) {
                 // 每次只接收 transfer，循环灌满。
             }
-            if (level.getBlockEntity(master) instanceof GPMachineBlockEntity machine) {
+            if (level.getBlockEntity(master) instanceof GPBasicChemicalReactorBE machine) {
                 machine.refreshStructure();
             }
         });
@@ -215,11 +213,11 @@ public final class GPReactorGameTests {
     }
 
     private static BlockState controllerState() {
-        return GPReactorMultiblock.MACHINE.get().defaultBlockState()
-                .setValue(GPMachineBlock.FACING, Direction.NORTH)
-                .setValue(GPMachineBlock.MIRRORED, false)
-                .setValue(GPMachineBlock.ROLL, 0)
-                .setValue(GPMachineBlock.FORMED, false);
+        return GPBlocks.BASIC_REACTOR.get().defaultBlockState()
+                .setValue(GPBasicChemicalReactorBlock.FACING, Direction.NORTH)
+                .setValue(GPBasicChemicalReactorBlock.MIRRORED, false)
+                .setValue(GPBasicChemicalReactorBlock.ROLL, 0)
+                .setValue(GPBasicChemicalReactorBlock.FORMED, false);
     }
 
     private static BlockState portState(Block block) {

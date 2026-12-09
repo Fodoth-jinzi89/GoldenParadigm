@@ -9,7 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * 每台机器锁定的配方，以服务端最后一次发送的内容为准。
  *
- * <p>和 {@link GPReactionProducts} 一样是纯数据：tooltip 只需要一个 id，这里存一份小缓存，
+ * <p>和 {@link GPRecipeProducts} 一样是纯数据：tooltip 只需要一个 id，这里存一份小缓存，
  * 客户端代码就不必去够可能根本不存在的方块实体。</p>
  */
 public final class GPRecipeLocks {

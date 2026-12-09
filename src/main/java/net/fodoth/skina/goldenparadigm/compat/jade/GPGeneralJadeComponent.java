@@ -3,10 +3,10 @@ package net.fodoth.skina.goldenparadigm.compat.jade;
 import mekanism.api.MekanismAPI;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.fodoth.skina.goldenparadigm.multiblock.api.PortKind;
-import net.fodoth.skina.goldenparadigm.multiblock.port.GPPortBlockEntity;
-import net.fodoth.skina.goldenparadigm.multiblock.port.GPPortGeneralStorage;
-import net.fodoth.skina.goldenparadigm.multiblock.port.compat.GPAspectNames;
-import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPReactionStack;
+import net.fodoth.skina.goldenparadigm.multiblock.port.be.GPPortBlockEntity;
+import net.fodoth.skina.goldenparadigm.multiblock.port.core.GPPortGeneralStorage;
+import net.fodoth.skina.goldenparadigm.compat.thaumcraft.GPAspectName;
+import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPRecipeStack;
 import net.fodoth.skina.goldenparadigm.util.GPEnergyFormat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -198,9 +198,9 @@ public final class GPGeneralJadeComponent implements IBlockComponentProvider {
     }
 
     /** 化学品/要素按 id 合并，跨格的数量算在一起。 */
-    private static List<GPReactionStack> mergeById(
-            List<GPReactionStack> stacks) {
-        List<GPReactionStack> merged =
+    private static List<GPRecipeStack> mergeById(
+            List<GPRecipeStack> stacks) {
+        List<GPRecipeStack> merged =
                 new ArrayList<>();
         for (var stack : stacks) {
             int existing = -1;
@@ -214,7 +214,7 @@ public final class GPGeneralJadeComponent implements IBlockComponentProvider {
                 merged.add(stack);
             } else {
                 var before = merged.get(existing);
-                merged.set(existing, new GPReactionStack(before.kind(), before.id(),
+                merged.set(existing, new GPRecipeStack(before.kind(), before.id(),
                         before.amount() + stack.amount(), before.tag(), before.chance()));
             }
         }
@@ -235,7 +235,7 @@ public final class GPGeneralJadeComponent implements IBlockComponentProvider {
 
     private static Component aspectName(ResourceLocation id) {
         try {
-            var aspect = GPAspectNames.of(id.getPath());
+            var aspect = GPAspectName.of(id.getPath());
             return aspect == null ? Component.literal(id.getPath()) : aspect;
         } catch (NoClassDefFoundError absent) {
             return Component.literal(id.getPath());

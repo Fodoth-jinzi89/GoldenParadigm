@@ -1,0 +1,234 @@
+package net.fodoth.skina.goldenparadigm.compat.emi.structure;
+
+import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockCandidates;
+import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockPattern;
+import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockPatterns;
+import net.fodoth.skina.goldenparadigm.multiblock.projector.GPMultiblockBuilder;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.Property;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * 结构在世界坐标里的布局，供预览渲染与材料统计共用。
+ *
+ * <p>不含任何界面类型：场景从它读方块，材料表从同一批格子统计，两者不会互相漂移。
+ * 坐标从原点向东、向上、向南，与结构文件的轴一致。</p>
+ */
+public final class GPStructureModel {
+
+    public record Cell(BlockPos pos, BlockState state, List<ItemStack> candidates) {
+    }
+
+    public record Ingredient(ItemStack display, int count) {
+    }
+
+    private final List<Cell> cells;
+    private final BlockPos controller;
+    private final int width;
+    private final int height;
+    private final int depth;
+    private List<Ingredient> ingredients;
+    /** 玩家在预览里换过的位置；它们的方块在材料表里排最后。 */
+    private final Set<BlockPos> chosen = new HashSet<>();
+
+    /** 墙上默认画的机壳；标签格会解析成它，而不是注册表里第一个成员。 */
+    private static final ResourceLocation SHELL_ID =
+            ResourceLocation.fromNamespaceAndPath("goldenparadigm", "shell_pe");
+
+    private GPStructureModel(List<Cell> cells, BlockPos controller,
+                             int width, int height, int depth) {
+        this.cells = cells;
+        this.controller = controller;
+        this.width = width;
+        this.height = height;
+        this.depth = depth;
+        this.ingredients = tally(cells, controller, this.chosen);
+    }
+
+    @Nullable
+    public static GPStructureModel of(ResourceLocation structureId) {
+        MultiblockPattern pattern = MultiblockPatterns.layout(structureId);
+        if (pattern == null) {
+            return null;
+        }
+        Block shell = BuiltInRegistries.BLOCK.getOptional(SHELL_ID).orElse(null);
+        List<Cell> cells = new ArrayList<>();
+        for (int layer = 0; layer < pattern.height(); layer++) {
+            for (int row = 0; row < pattern.depth(); row++) {
+                for (int column = 0; column < pattern.width(); column++) {
+                    char symbol = pattern.symbolAt(column, layer, row);
+                    if (pattern.isWildcard(symbol)) {
+                        continue;
+                    }
+                    BlockState state = resolve(pattern.keyAt(symbol), pattern.stateAt(symbol), shell);
+                    if (state == null) {
+                        continue;
+                    }
+                    BlockPos pos = new BlockPos(column, layer, row);
+                    BlockState drawn = pattern.stateAt(symbol) == null
+                            ? faceCamera(state)
+                            : GPMultiblockBuilder.applyDeclaredState(pattern.stateAt(symbol),
+                                    state.getBlock());
+                    cells.add(new Cell(pos, drawn, candidates(pattern.keyAt(symbol))));
+                }
+            }
+        }
+        if (cells.isEmpty()) {
+            return null;
+        }
+        MultiblockPattern.Master master = pattern.master();
+        return new GPStructureModel(cells,
+                new BlockPos(master.column(), master.layer(), master.row()),
+                pattern.width(), pattern.height(), pattern.depth());
+    }
+
+    private static List<Ingredient> tally(List<Cell> cells, BlockPos controller,
+                                          Set<BlockPos> chosen) {
+        Map<Block, Integer> counted = new LinkedHashMap<>();
+        for (Cell cell : cells) {
+            counted.merge(cell.state().getBlock(), 1, Integer::sum);
+        }
+        Block master = null;
+        Set<Block> chosenBlocks = new HashSet<>();
+        for (Cell cell : cells) {
+            if (cell.pos().equals(controller)) {
+                master = cell.state().getBlock();
+            }
+            if (chosen.contains(cell.pos())) {
+                chosenBlocks.add(cell.state().getBlock());
+            }
+        }
+        List<Map.Entry<Block, Integer>> entries = new ArrayList<>(counted.entrySet());
+        Block masterBlock = master;
+        entries.sort(Comparator
+                // 主机最前
+                .comparing((Map.Entry<Block, Integer> entry) -> !entry.getKey().equals(masterBlock))
+                // 自选的仓室最后
+                .thenComparing(entry -> chosenBlocks.contains(entry.getKey()))
+                // 其余按数量降序
+                .thenComparing(entry -> -entry.getValue()));
+        List<Ingredient> ingredients = new ArrayList<>(entries.size());
+        for (Map.Entry<Block, Integer> entry : entries) {
+            ingredients.add(new Ingredient(new ItemStack(entry.getKey()), entry.getValue()));
+        }
+        return List.copyOf(ingredients);
+    }
+
+    /** 只允许换成这个位置本来接受的方块，否则画出来的结构根本不成型。 */
+    public boolean replace(BlockPos pos, Block block) {
+        for (int index = 0; index < this.cells.size(); index++) {
+            Cell cell = this.cells.get(index);
+            if (!cell.pos().equals(pos) || cell.state().getBlock() == block) {
+                continue;
+            }
+            boolean allowed = cell.candidates().stream()
+                    .anyMatch(stack -> stack.getItem() instanceof BlockItem item
+                            && item.getBlock() == block);
+            if (!allowed) {
+                return false;
+            }
+            this.cells.set(index, new Cell(pos, faceCamera(block.defaultBlockState()),
+                    cell.candidates()));
+            this.chosen.add(pos);
+            this.ingredients = tally(this.cells, this.controller, this.chosen);
+            return true;
+        }
+        return false;
+    }
+
+    public List<Cell> cells() {
+        return this.cells;
+    }
+
+    public BlockPos controller() {
+        return this.controller;
+    }
+
+    public int width() {
+        return this.width;
+    }
+
+    public int height() {
+        return this.height;
+    }
+
+    public int depth() {
+        return this.depth;
+    }
+
+    public List<Ingredient> ingredients() {
+        return this.ingredients;
+    }
+
+    public List<ItemStack> candidatesAt(BlockPos pos) {
+        for (Cell cell : this.cells) {
+            if (cell.pos().equals(pos)) {
+                return cell.candidates();
+            }
+        }
+        return List.of();
+    }
+
+    private static List<ItemStack> candidates(@Nullable String key) {
+        return MultiblockCandidates.forKey(key);
+    }
+
+    @Nullable
+    private static BlockState resolve(@Nullable String key, @Nullable String declared,
+                                      @Nullable Block shell) {
+        if (key == null) {
+            return null;
+        }
+        if (key.startsWith("#")) {
+            return shell == null ? firstTagMember(key) : shell.defaultBlockState();
+        }
+        ResourceLocation id = ResourceLocation.tryParse(key);
+        if (id == null) {
+            return null;
+        }
+        return BuiltInRegistries.BLOCK.getOptional(id)
+                .map(block -> GPMultiblockBuilder.applyDeclaredState(declared, block))
+                .orElse(null);
+    }
+
+    /** 没有声明朝向的方块统一面向初始镜头（南），免得读取成一面空白墙。 */
+    private static BlockState faceCamera(BlockState state) {
+        for (Property<?> property : state.getProperties()) {
+            if (property instanceof DirectionProperty facing && facing.getName().equals("facing")) {
+                return state.setValue(facing, Direction.SOUTH);
+            }
+        }
+        return state;
+    }
+
+    @Nullable
+    private static BlockState firstTagMember(String key) {
+        ResourceLocation tagId = ResourceLocation.tryParse(key.substring(1));
+        if (tagId == null) {
+            return null;
+        }
+        TagKey<Block> tag = TagKey.create(Registries.BLOCK, tagId);
+        return BuiltInRegistries.BLOCK.getTag(tag)
+                .flatMap(holders -> holders.stream().findFirst())
+                .map(holder -> holder.value().defaultBlockState())
+                .orElse(null);
+    }
+}

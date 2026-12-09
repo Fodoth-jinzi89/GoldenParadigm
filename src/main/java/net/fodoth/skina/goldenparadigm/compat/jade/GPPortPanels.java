@@ -1,7 +1,7 @@
 package net.fodoth.skina.goldenparadigm.compat.jade;
 
 import net.fodoth.skina.goldenparadigm.multiblock.api.PortKind;
-import net.fodoth.skina.goldenparadigm.multiblock.port.GPPortBlock;
+import net.fodoth.skina.goldenparadigm.multiblock.port.block.GPPortBlock;
 import snownee.jade.api.Accessor;
 import snownee.jade.api.BlockAccessor;
 

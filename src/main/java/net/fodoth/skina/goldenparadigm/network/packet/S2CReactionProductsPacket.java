@@ -1,8 +1,8 @@
 package net.fodoth.skina.goldenparadigm.network.packet;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPReactionProducts;
-import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPReactionStack;
+import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPRecipeProducts;
+import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPRecipeStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -23,7 +23,7 @@ import java.util.List;
  *
  * <p>空列表表示“没有在跑”，这正是让 GUI 不去列出产出速率的原因。</p>
  */
-public record S2CReactionProductsPacket(BlockPos pos, List<GPReactionStack> outputs, int processingTime)
+public record S2CReactionProductsPacket(BlockPos pos, List<GPRecipeStack> outputs, int processingTime)
         implements CustomPacketPayload {
 
     public static final Type<S2CReactionProductsPacket> TYPE =
@@ -36,7 +36,7 @@ public record S2CReactionProductsPacket(BlockPos pos, List<GPReactionStack> outp
                 public @NotNull S2CReactionProductsPacket decode(FriendlyByteBuf buffer) {
                     BlockPos pos = buffer.readBlockPos();
                     int processingTime = buffer.readVarInt();
-                    List<GPReactionStack> outputs = buffer.readList(GPReactionStack.STREAM_CODEC);
+                    List<GPRecipeStack> outputs = buffer.readList(GPRecipeStack.STREAM_CODEC);
                     return new S2CReactionProductsPacket(pos, outputs, processingTime);
                 }
 
@@ -44,7 +44,7 @@ public record S2CReactionProductsPacket(BlockPos pos, List<GPReactionStack> outp
                 public void encode(FriendlyByteBuf buffer, S2CReactionProductsPacket packet) {
                     buffer.writeBlockPos(packet.pos());
                     buffer.writeVarInt(packet.processingTime());
-                    buffer.writeCollection(packet.outputs(), GPReactionStack.STREAM_CODEC);
+                    buffer.writeCollection(packet.outputs(), GPRecipeStack.STREAM_CODEC);
                 }
             };
 
@@ -56,15 +56,15 @@ public record S2CReactionProductsPacket(BlockPos pos, List<GPReactionStack> outp
     public static void handle(S2CReactionProductsPacket packet, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (packet.outputs().isEmpty()) {
-                GPReactionProducts.put(packet.pos().asLong(), List.of());
+                GPRecipeProducts.put(packet.pos().asLong(), List.of());
                 return;
             }
-            List<GPReactionProducts.Line> lines = new ArrayList<>(packet.outputs().size());
-            for (GPReactionStack output : packet.outputs()) {
-                lines.add(new GPReactionProducts.Line(
+            List<GPRecipeProducts.Line> lines = new ArrayList<>(packet.outputs().size());
+            for (GPRecipeStack output : packet.outputs()) {
+                lines.add(new GPRecipeProducts.Line(
                         output, output.amount(), packet.processingTime()));
             }
-            GPReactionProducts.put(packet.pos().asLong(), lines);
+            GPRecipeProducts.put(packet.pos().asLong(), lines);
         });
     }
 }

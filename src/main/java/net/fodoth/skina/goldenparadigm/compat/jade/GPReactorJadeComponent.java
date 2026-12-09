@@ -2,12 +2,12 @@ package net.fodoth.skina.goldenparadigm.compat.jade;
 
 import mekanism.api.MekanismAPI;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.client.emi.GPEmiStacks;
+import net.fodoth.skina.goldenparadigm.compat.emi.GPEmiStacks;
 import net.fodoth.skina.goldenparadigm.multiblock.api.PortTier;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.GPMachineMenu;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.GPReactorStatus;
-import net.fodoth.skina.goldenparadigm.multiblock.port.compat.GPAspectNames;
-import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPReactionStack;
+import net.fodoth.skina.goldenparadigm.multiblock.machine.inventory.GPMultiblockMenu;
+import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockStatus;
+import net.fodoth.skina.goldenparadigm.compat.thaumcraft.GPAspectName;
+import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPRecipeStack;
 import net.fodoth.skina.goldenparadigm.util.GPDurationFormat;
 import net.fodoth.skina.goldenparadigm.util.GPEnergyFormat;
 import net.minecraft.ChatFormatting;
@@ -36,7 +36,6 @@ import snownee.jade.api.ui.ProgressStyle;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * 反应釜的 Jade 面板。
@@ -72,8 +71,8 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
             return;
         }
 
-        GPReactorStatus status = statusOf(root);
-        boolean running = status == GPReactorStatus.PROCESSING;
+        MultiblockStatus status = statusOf(root);
+        boolean running = status == MultiblockStatus.PROCESSING;
 
         int structureTier = root.getInt(GPReactorJadeProvider.STRUCTURE_TIER);
         if (structureTier > 0) {
@@ -137,15 +136,15 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
                         .withStyle(ChatFormatting.AQUA));
     }
 
-    private static GPReactorStatus statusOf(CompoundTag root) {
+    private static MultiblockStatus statusOf(CompoundTag root) {
         try {
-            return GPReactorStatus.valueOf(root.getString(GPReactorJadeProvider.STATUS));
+            return MultiblockStatus.valueOf(root.getString(GPReactorJadeProvider.STATUS));
         } catch (IllegalArgumentException unknown) {
-            return GPReactorStatus.OTHER;
+            return MultiblockStatus.OTHER;
         }
     }
 
-    private static Component statusLine(CompoundTag root, GPReactorStatus status) {
+    private static Component statusLine(CompoundTag root, MultiblockStatus status) {
         String key = switch (status) {
             case IDLE -> "gui.goldenparadigm.chemical_reactor.status.idle";
             case PROCESSING -> "gui.goldenparadigm.chemical_reactor.status.processing";
@@ -156,11 +155,11 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
             case INSUFFICIENT_ENERGY_HATCH ->
                     "gui.goldenparadigm.chemical_reactor.status.insufficient_energy_hatch";
         };
-        if (status == GPReactorStatus.PROCESSING) {
+        if (status == MultiblockStatus.PROCESSING) {
             return Component.translatable("gui.goldenparadigm.jade.status.processing")
                     .withStyle(ChatFormatting.GREEN);
         }
-        if (status == GPReactorStatus.INSUFFICIENT_ENERGY_HATCH) {
+        if (status == MultiblockStatus.INSUFFICIENT_ENERGY_HATCH) {
             return Component.translatable(key,
                             GPEnergyFormat.formatExpanded(
                                     root.getInt(GPReactorJadeProvider.REFUSED_COST)))
@@ -178,16 +177,16 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
     @Nullable
     private static Component switchSummary(int flags) {
         List<Component> lit = new ArrayList<>();
-        if ((flags & GPMachineMenu.FLAG_LOCK_RECIPE) != 0) {
+        if ((flags & GPMultiblockMenu.FLAG_LOCK_RECIPE) != 0) {
             lit.add(Component.translatable("gui.goldenparadigm.chemical_reactor.lock.short"));
         }
-        if ((flags & GPMachineMenu.FLAG_VOID_OUTPUT) != 0) {
+        if ((flags & GPMultiblockMenu.FLAG_VOID_OUTPUT) != 0) {
             lit.add(Component.translatable("gui.goldenparadigm.chemical_reactor.void.short"));
         }
-        if ((flags & GPMachineMenu.FLAG_BATCH_MODE) != 0) {
+        if ((flags & GPMultiblockMenu.FLAG_BATCH_MODE) != 0) {
             lit.add(Component.translatable("gui.goldenparadigm.chemical_reactor.batch.short"));
         }
-        if ((flags & GPMachineMenu.FLAG_ISOLATE_INPUT) != 0) {
+        if ((flags & GPMultiblockMenu.FLAG_ISOLATE_INPUT) != 0) {
             lit.add(Component.translatable("gui.goldenparadigm.chemical_reactor.isolate.short"));
         }
         if (lit.isEmpty()) {
@@ -337,8 +336,8 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
             return Component.literal("").append(name).append(" " + size + " mB");
         }
         if (GPReactorJadeProvider.KIND_NAMED.equals(kind)) {
-            GPReactionStack.Kind real = realKindOf(entry);
-            if (real == GPReactionStack.Kind.CHEMICAL) {
+            GPRecipeStack.Kind real = realKindOf(entry);
+            if (real == GPRecipeStack.Kind.CHEMICAL) {
                 return Component.literal("").append(name).append(" " + size + " mB");
             }
             return Component.literal("").append(name).append(" " + size);
@@ -359,8 +358,8 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
             var item = BuiltInRegistries.ITEM.getOptional(id).orElse(null);
             return item == null ? null : new ItemStack(item).getHoverName();
         }
-        GPReactionStack.Kind real = realKindOf(entry);
-        if (real == GPReactionStack.Kind.CHEMICAL) {
+        GPRecipeStack.Kind real = realKindOf(entry);
+        if (real == GPRecipeStack.Kind.CHEMICAL) {
             try {
                 var holder = MekanismAPI.CHEMICAL_REGISTRY.getHolder(id).orElse(null);
                 if (holder != null) {
@@ -373,7 +372,7 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
         }
         String tag = id.getPath();
         try {
-            var aspect = GPAspectNames.of(tag);
+            var aspect = GPAspectName.of(tag);
             return aspect == null ? Component.literal(tag) : aspect;
         } catch (NoClassDefFoundError absent) {
             return Component.literal(tag);
@@ -385,21 +384,21 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
         if (!ModList.get().isLoaded("emi")) {
             return null;
         }
-        GPReactionStack.Kind kind = realKindOf(entry);
-        GPReactionStack stack = new GPReactionStack(kind, id, 1L, null);
+        GPRecipeStack.Kind kind = realKindOf(entry);
+        GPRecipeStack stack = new GPRecipeStack(kind, id, 1L, null);
         var level = Minecraft.getInstance().level;
         var ingredient = GPEmiStacks
                 .toEmiIngredient(stack, level == null ? null : level.registryAccess());
         return ingredient == null ? null : new GPEmiJadeElement(ingredient, 1.0F);
     }
 
-    private static GPReactionStack.Kind realKindOf(CompoundTag entry) {
+    private static GPRecipeStack.Kind realKindOf(CompoundTag entry) {
         String name = entry.getString(GPReactorJadeProvider.PRODUCT_REAL_KIND);
-        for (GPReactionStack.Kind kind : GPReactionStack.Kind.values()) {
+        for (GPRecipeStack.Kind kind : GPRecipeStack.Kind.values()) {
             if (kind.name().equals(name)) {
                 return kind;
             }
         }
-        return GPReactionStack.Kind.CHEMICAL;
+        return GPRecipeStack.Kind.CHEMICAL;
     }
 }

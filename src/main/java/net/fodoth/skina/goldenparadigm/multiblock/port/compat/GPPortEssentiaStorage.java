@@ -2,7 +2,7 @@ package net.fodoth.skina.goldenparadigm.multiblock.port.compat;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 
-import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPReactionStack;
+import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPRecipeStack;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -125,13 +125,13 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
      *
      * <p>源质没有注册表条目，因此每一行带上要素的 tag 以及本模组为它使用的堆叠类型。</p>
      */
-    public List<GPReactionStack> windowContents() {
-        List<GPReactionStack> rows = new ArrayList<>();
+    public List<GPRecipeStack> windowContents() {
+        List<GPRecipeStack> rows = new ArrayList<>();
         for (int index = 0; index < this.aspects.length; index++) {
             if (this.aspects[index] == null || this.amounts[index] <= 0) {
                 continue;
             }
-            rows.add(GPReactionStack.essentia(this.aspects[index].getTag(), this.amounts[index]));
+            rows.add(GPRecipeStack.essentia(this.aspects[index].getTag(), this.amounts[index]));
         }
         return rows;
     }

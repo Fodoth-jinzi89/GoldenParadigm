@@ -144,6 +144,7 @@ public final class GPConfigScreenHelper {
         }
     }
 
+    @SuppressWarnings("SameParameterValue")
     private static Method find(Object target, String name) throws Exception {
         for (Method method : target.getClass().getMethods()) {
             if (method.getName().equals(name)) {

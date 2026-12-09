@@ -1,13 +1,13 @@
 package net.fodoth.skina.goldenparadigm.client;
+import net.fodoth.skina.goldenparadigm.registry.GPItems;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.multiblock.GPMultiblockBlocks;
 import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockOrientation;
 import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockPattern;
 import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockPatterns;
-import net.fodoth.skina.goldenparadigm.multiblock.item.GPMultiblockBuilder;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.GPMachineBlock;
+import net.fodoth.skina.goldenparadigm.multiblock.projector.GPMultiblockBuilder;
+import net.fodoth.skina.goldenparadigm.multiblock.machine.block.GPBasicChemicalReactorBlock;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -51,11 +51,11 @@ public final class GPProjectionClient {
     @SubscribeEvent(receiveCanceled = true)
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
         if (event.getEntity().isShiftKeyDown()
-                || !event.getItemStack().is(GPMultiblockBlocks.PROJECTOR.get())) {
+                || !event.getItemStack().is(GPItems.PROJECTOR.get())) {
             return;
         }
         BlockState state = event.getLevel().getBlockState(event.getPos());
-        if (!(state.getBlock() instanceof GPMachineBlock)) {
+        if (!(state.getBlock() instanceof GPBasicChemicalReactorBlock)) {
             return;
         }
 
@@ -97,7 +97,7 @@ public final class GPProjectionClient {
         }
 
         BlockState hostState = level.getBlockState(hostPos);
-        if (!(hostState.getBlock() instanceof GPMachineBlock host)) {
+        if (!(hostState.getBlock() instanceof GPBasicChemicalReactorBlock host)) {
             GPProjection.clear();
             return;
         }
@@ -113,10 +113,10 @@ public final class GPProjectionClient {
             return;
         }
 
-        Direction facing = hostState.getValue(GPMachineBlock.FACING);
+        Direction facing = hostState.getValue(GPBasicChemicalReactorBlock.FACING);
         Direction forwards = MultiblockOrientation.patternForwards(facing);
-        Direction up = MultiblockOrientation.up(facing, hostState.getValue(GPMachineBlock.ROLL));
-        boolean mirrored = hostState.getValue(GPMachineBlock.MIRRORED);
+        Direction up = MultiblockOrientation.up(facing, hostState.getValue(GPBasicChemicalReactorBlock.ROLL));
+        boolean mirrored = hostState.getValue(GPBasicChemicalReactorBlock.MIRRORED);
 
         MultiblockPattern.Master master = layout.master();
         BlockPos anchor = MultiblockOrientation.frontTopLeft(hostPos, forwards, up, mirrored,

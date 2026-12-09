@@ -1,8 +1,8 @@
 package net.fodoth.skina.goldenparadigm.multiblock.port.compat;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.multiblock.port.GPPortBlockEntity;
-import net.fodoth.skina.goldenparadigm.multiblock.port.GPPortStorages;
+import net.fodoth.skina.goldenparadigm.multiblock.port.be.GPPortBlockEntity;
+import net.fodoth.skina.goldenparadigm.multiblock.port.core.GPPortStorages;
 import net.fodoth.skina.goldenparadigm.multiblock.api.PortKind;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;

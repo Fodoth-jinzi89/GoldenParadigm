@@ -1,20 +1,21 @@
 package net.fodoth.skina.goldenparadigm.multiblock.port.compat;
 
-import net.fodoth.skina.goldenparadigm.multiblock.port.GPPortFluidStorage;
-
 import mekanism.api.Action;
 import mekanism.api.MekanismAPI;
-import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPReactionStack;
+import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPRecipeStack;
 import mekanism.api.chemical.ChemicalStack;
 import mekanism.api.chemical.IChemicalHandler;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.nbt.Tag;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
@@ -50,9 +51,7 @@ public class GPPortChemicalStorage implements IChemicalHandler {
 
     public GPPortChemicalStorage(int tankCount, long tankCapacity, BooleanSupplier singleCell) {
         this.tanks = new ChemicalStack[Math.max(1, tankCount)];
-        for (int index = 0; index < this.tanks.length; index++) {
-            this.tanks[index] = ChemicalStack.EMPTY;
-        }
+        Arrays.fill(this.tanks, ChemicalStack.EMPTY);
         this.tankCapacity = tankCapacity;
         this.singleCell = singleCell;
     }
@@ -110,18 +109,18 @@ public class GPPortChemicalStorage implements IChemicalHandler {
      * <p>在这里构建而不是交给窗口：一行需要化学品的注册表 id，而这一转换属于已经会说 Mekanism
      * 类型的类。</p>
      */
-    public List<GPReactionStack> windowContents() {
-        List<GPReactionStack> rows = new ArrayList<>();
+    public List<GPRecipeStack> windowContents() {
+        List<GPRecipeStack> rows = new ArrayList<>();
         for (ChemicalStack tank : this.tanks) {
             if (tank.isEmpty()) {
                 continue;
             }
             ResourceLocation id = tank.getChemicalHolder().unwrapKey()
-                    .map(key -> key.location()).orElse(null);
+                    .map(ResourceKey::location).orElse(null);
             if (id == null) {
                 continue;
             }
-            rows.add(new GPReactionStack(GPReactionStack.Kind.CHEMICAL, id, tank.getAmount(),
+            rows.add(new GPRecipeStack(GPRecipeStack.Kind.CHEMICAL, id, tank.getAmount(),
                     null));
         }
         return rows;
@@ -163,12 +162,12 @@ public class GPPortChemicalStorage implements IChemicalHandler {
     }
 
     @Override
-    public ChemicalStack getChemicalInTank(int tank) {
+    public @NotNull ChemicalStack getChemicalInTank(int tank) {
         return this.tanks[tank];
     }
 
     @Override
-    public void setChemicalInTank(int tank, ChemicalStack stack) {
+    public void setChemicalInTank(int tank, @NotNull ChemicalStack stack) {
         this.tanks[tank] = stack;
         this.changedHook.run();
     }
@@ -184,7 +183,7 @@ public class GPPortChemicalStorage implements IChemicalHandler {
     }
 
     @Override
-    public ChemicalStack insertChemical(int tank, ChemicalStack stack, Action action) {
+    public @NotNull ChemicalStack insertChemical(int tank, ChemicalStack stack, @NotNull Action action) {
         if (stack.isEmpty()) {
             return ChemicalStack.EMPTY;
         }
@@ -207,7 +206,7 @@ public class GPPortChemicalStorage implements IChemicalHandler {
     }
 
     @Override
-    public ChemicalStack extractChemical(int tank, long amount, Action action) {
+    public @NotNull ChemicalStack extractChemical(int tank, long amount, @NotNull Action action) {
         ChemicalStack existing = this.tanks[tank];
         if (existing.isEmpty() || amount <= 0) {
             return ChemicalStack.EMPTY;
@@ -253,7 +252,7 @@ public class GPPortChemicalStorage implements IChemicalHandler {
                 continue;
             }
             ResourceLocation id = tank.getChemicalHolder().unwrapKey()
-                    .map(key -> key.location()).orElse(null);
+                    .map(ResourceKey::location).orElse(null);
             if (id != null && !ids.contains(id)) {
                 ids.add(id);
             }
@@ -343,7 +342,7 @@ public class GPPortChemicalStorage implements IChemicalHandler {
      * 因此单格行为对管道和机器同样成立。</p>
      */
     @Override
-    public ChemicalStack insertChemical(ChemicalStack stack, Action action) {
+    public @NotNull ChemicalStack insertChemical(ChemicalStack stack, @NotNull Action action) {
         if (stack.isEmpty()) {
             return ChemicalStack.EMPTY;
         }
@@ -387,9 +386,7 @@ public class GPPortChemicalStorage implements IChemicalHandler {
     }
 
     public void load(CompoundTag tag, HolderLookup.Provider registries) {
-        for (int index = 0; index < this.tanks.length; index++) {
-            this.tanks[index] = ChemicalStack.EMPTY;
-        }
+        Arrays.fill(this.tanks, ChemicalStack.EMPTY);
         ListTag list = tag.getList(TAG_TANKS, Tag.TAG_COMPOUND);
         for (int index = 0; index < list.size() && index < this.tanks.length; index++) {
             CompoundTag entry = list.getCompound(index);

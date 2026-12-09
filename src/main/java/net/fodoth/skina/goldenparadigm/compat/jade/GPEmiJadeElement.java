@@ -2,8 +2,8 @@ package net.fodoth.skina.goldenparadigm.compat.jade;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.emi.emi.api.stack.EmiIngredient;
-import net.fodoth.skina.goldenparadigm.client.emi.GPEmiStacks;
-import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPReactionStack;
+import net.fodoth.skina.goldenparadigm.compat.emi.GPEmiStacks;
+import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPRecipeStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.phys.Vec2;
@@ -29,7 +29,7 @@ public final class GPEmiJadeElement extends Element {
         this.scale = scale;
     }
 
-    public static @Nullable GPEmiJadeElement of(GPReactionStack stack, float scale) {
+    public static @Nullable GPEmiJadeElement of(GPRecipeStack stack, float scale) {
         if (!ModList.get().isLoaded("emi")) {
             return null;
         }

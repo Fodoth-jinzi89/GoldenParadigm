@@ -1,7 +1,7 @@
 package net.fodoth.skina.goldenparadigm.network.packet;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.GPMachineBlockEntity;
+import net.fodoth.skina.goldenparadigm.multiblock.machine.be.GPBasicChemicalReactorBE;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -50,10 +50,10 @@ public record C2SMachineStructureTierPacket(BlockPos pos, int tier) implements C
                     packet.pos().getX() + 0.5D, packet.pos().getY() + 0.5D, packet.pos().getZ() + 0.5D) > 64.0D) {
                 return;
             }
-            if (!(player.level().getBlockEntity(packet.pos()) instanceof GPMachineBlockEntity machine)) {
+            if (!(player.level().getBlockEntity(packet.pos()) instanceof GPBasicChemicalReactorBE machine)) {
                 return;
             }
-            if (!GPMachineBlockEntity.hasTier(packet.tier())) {
+            if (!GPBasicChemicalReactorBE.hasTier(packet.tier())) {
                 return;
             }
             // 已成型的主机会拒绝这次更改；那就明说，而不是默默无视滚轮。
