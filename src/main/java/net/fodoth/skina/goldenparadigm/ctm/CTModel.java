@@ -20,12 +20,11 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Re-points a model's casing faces at the right cell of a connected sheet.
+ * 把模型上的机壳面重新指向连接图纸里正确的格子。
  *
- * <p>The neighbour pattern is worked out once per block position and cached in the model data, which
- * the chunk renderer passes back in on every {@code getQuads} call — during meshing a face can be
- * asked for repeatedly, and walking eight neighbours each time would be paid again for the same
- * answer. Only the UVs change; geometry, tint and light are left alone.</p>
+ * <p>邻居形态按方块坐标算一次，缓存在模型数据里，区块渲染器每次调 {@code getQuads} 都会把它带回来
+ * ——构建网格时同一个面可能被反复索取，每次都走一遍八个邻居等于为同一个答案重复付费。这里只改 UV，
+ * 几何、着色与光照一概不动。</p>
  */
 public final class CTModel extends BakedModelWrapper<BakedModel> {
 
@@ -50,7 +49,7 @@ public final class CTModel extends BakedModelWrapper<BakedModel> {
         FaceIndices faces = new FaceIndices();
         BlockPos.MutableBlockPos neighbour = new BlockPos.MutableBlockPos();
         for (Direction face : Direction.values()) {
-            // A face fully covered by a neighbour is not meshed, so its context is never needed.
+            // 被邻居完全盖住的面不会参与构建网格，它的上下文自然也用不上。
             if (!Block.shouldRenderFace(state, level, pos, face, neighbour.setWithOffset(pos, face))) {
                 continue;
             }
@@ -64,6 +63,7 @@ public final class CTModel extends BakedModelWrapper<BakedModel> {
         return faces;
     }
 
+    @SuppressWarnings({"ConstantValue", "DataFlowIssue"})
     @Override
     public @NotNull List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, @NotNull RandomSource rand,
                                              @NotNull ModelData data, @Nullable RenderType renderType) {
@@ -73,18 +73,17 @@ public final class CTModel extends BakedModelWrapper<BakedModel> {
         }
         FaceIndices faces = data.get(FACE_INDICES);
 
-        // Copied on the first remapped quad rather than up front: most models in the world are not
-        // casings, and their lists must not be copied at all.
+        // 第一个需要重映射的四边形出现时才复制：世界里的绝大多数模型都不是机壳，
+        // 它们的列表连复制都不该付。
         List<BakedQuad> shifted = null;
         for (int i = 0; i < quads.size(); i++) {
             BakedQuad quad = quads.get(i);
-            // Unculled quads, the ones returned for a null side, carry no direction and so have no
-            // face to look a cell up by.
+            // 随 side 为 null 一起返回的通用四边形没有朝向，没有面可以拿来查格子。
             Direction face = quad.getDirection();
-            int index = 0;
-            if (faces != null) {
-                index = faces.get(face);
+            if (face == null) {
+                continue;
             }
+            int index = faces.get(face);
             if (index < 0) {
                 continue;
             }
@@ -101,10 +100,9 @@ public final class CTModel extends BakedModelWrapper<BakedModel> {
     }
 
     /**
-     * Rewrites the four vertex UVs into one cell of the sheet.
+     * 把四个顶点的 UV 改写进图纸的一格。
      *
-     * <p>A new quad is made because a baked model's arrays are shared: editing the vertices in place
-     * would corrupt the model for every other position that uses it.</p>
+     * <p>必须新建四边形：烘焙模型的顶点数组是共用的，就地改会把所有用到这个模型的坐标一起改坏。</p>
      */
     private static BakedQuad remap(BakedQuad quad, CTSpriteShift shift, int index) {
         int[] vertices = Arrays.copyOf(quad.getVertices(), quad.getVertices().length);
@@ -118,7 +116,7 @@ public final class CTModel extends BakedModelWrapper<BakedModel> {
         return new BakedQuad(vertices, quad.getTintIndex(), quad.getDirection(), quad.getSprite(), quad.isShade());
     }
 
-    /** One cell index per face, or {@code -1} for a face left as authored. */
+    /** 每个面一个格号；保持原样的面为 {@code -1}。 */
     private static final class FaceIndices {
 
         private final int[] indices = new int[6];

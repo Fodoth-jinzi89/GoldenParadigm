@@ -6,7 +6,7 @@
 |---|---|---|
 | `compileOnly/` | `compileOnly fileTree(...)` | 仅编译期可见，不会进运行期 classpath |
 | `implementation/` | `implementation fileTree(...)` | 编译期与运行期都可见 |
-| `runtimeOnly/` | `runtimeOnly fileTree(...)` | 仅运行期可见 |
+| `runtimeOnly/` | `runtimeOnly fileTree(...)` | 仅运行期可见（`runClient` 测试用） |
 | `reference/` | 无 | 仅供人工查阅的反编译参考 jar，不参与编译 |
 
 这些 jar 的版权归各自模组作者所有，因此 **不随本仓库分发**，仓库里该目录只保留本说明文件。
@@ -22,4 +22,51 @@
 
 ## 当前依赖
 
-暂无。按上面的约定把 jar 放到对应子目录即可，`build.gradle` 不需要改动。
+`compileOnly/`、`implementation/`：暂无。
+
+`runtimeOnly/`：只用于 `runClient` 测试的客户端模组，从整合包
+`E:\机械动力魔法大冒险\.minecraft\versions\hkx\mods` 取，版本与实例一致：
+
+| 模组 | 版本 | 文件名 |
+|---|---|---|
+| EMI | `1.1.24` | `[S]-emi-1.1.24-neoforge-1.21.1.jar` |
+| TooManyRecipeViewers | `0.9.0` | `[C]-toomanyrecipeviewers-0.9.0-mc.21.1-neoforge-1.21.1.jar` |
+| Sodium | `0.8.13` | `sodium-neoforge-0.8.13-merged.jar`（合并版，见根 README） |
+| Iris | `1.8.14-beta.1` | `[C]-iris-1.8.14-beta.1-neoforge-1.21.1.jar` |
+| ModernUI | `3.13.0.1` | `[C]-modernui-3.13.0.1-neoforge-1.21.1.jar` |
+| Mouse Tweaks | `2.26.1` | `[C]-mousetweaks-2.26.1-neoforge-1.21.1.jar` |
+| Pack2Reload | `1.0.1` | `[C]-opack2reload-1.0.1-neoforge-1.21.1.jar` |
+| AE2 | `19.2.20` | `[S]-ae2-19.2.20-neoforge-1.21.1.jar` |
+| GuideME | `21.1.22` | `[S]-guideme-21.1.22-neoforge-1.21.1.jar` |
+| Carry On | `2.2.6` | `[S]-carryon-2.2.6-neoforge-1.21.1.jar` |
+| Sinytra Connector | `2.0.0-beta.17` | `[S]-connector-2.0.0-beta.17-neoforge-1.21.1.jar` |
+| Curios | `9.6.0` | `[S]-curios-9.6.0-neoforge-1.21.1.jar` |
+| Enchantment Descriptions | `21.1.11` | `[S]-enchdesc-21.1.11-neoforge-1.21.1.jar` |
+| FTB Library | `2101.1.40` | `[S]-ftblibrary-2101.1.40-neoforge-1.21.1.jar` |
+| FTB Ultimine | `2101.1.15` | `[S]-ftbultimine-2101.1.15-neoforge-1.21.1.jar` |
+| GeckoLib | `4.9.4` | `[S]-geckolib-4.9.4-neoforge-1.21.1.jar` |
+| Jade | `15.10.6` | `[S]-jade-15.10.6-neoforge-1.21.1.jar` |
+| Just Enough Characters | `4.5.29` | `[S]-jecharacters-4.5.29-neoforge-1.21.1.jar` |
+| LibIPN | `6.6.3` | `[S]-libipn-6.6.3-neoforge-1.21.1.jar` |
+| Inventory Profiles Next | `2.2.5` | `[C]-inventoryprofilesnext-2.2.5-neoforge-1.21.1.jar` |
+| Modonomicon | `1.123.1` | `[S]-modonomicon-1.123.1-neoforge-1.21.1.jar` |
+| Spark | `1.10.124` | `[S]-spark-1.10.124-neoforge-1.21.1.jar` |
+| Observable | `5.4.4` | `[S]-observable-5.4.4-neoforge-1.21.1.jar` |
+| Pipez | `1.2.31` | `[S]-pipez-1.2.31-neoforge-1.21.1.jar` |
+| Ponderer | `1.12.1` | `[S]-ponderer-1.12.1-neoforge-1.21.1.jar` |
+| PondererLib | `0.1.2` | `[S]-pondererlib-0.1.2-neoforge-1.21.1.jar` |
+| Kotlin for Forge | `5.13.0` | `[S]-kotlinforforge-5.13.0-neoforge-1.21.1.jar` |
+
+以下是上面这些模组的**必需前置**（由各 jar 的 `neoforge.mods.toml` 递归解析得到）：
+
+| 模组 | 版本 | 文件名 |
+|---|---|---|
+| Architectury | `13.0.12` | `[S]-architectury-13.0.12-neoforge-1.21.1.jar` |
+| Bookshelf | `21.1.81` | `[S]-bookshelf-21.1.81-neoforge-1.21.1.jar` |
+| Prickle | `21.1.11` | `[S]-prickle-21.1.11-neoforge-1.21.1.jar` |
+
+> `pondererlib` 通过 jarJar 内嵌 `flywheel` 与 `ponder`，这两个不需要单独放。
+> Sinytra Connector 没有 modId（它是 NeoForge 的加载器服务），只能按文件名识别。
+> Sodium 是由薄壳 + 内嵌 jar 合成的，原因见根目录 README 的「运行时测试」一节。
+
+配置：以上模组的设置从实例的 `config/` 拷到了 `run/config/`（`run/` 不入库）。

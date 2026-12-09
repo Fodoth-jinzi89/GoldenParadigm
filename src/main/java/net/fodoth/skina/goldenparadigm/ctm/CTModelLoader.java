@@ -15,17 +15,15 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Wraps the models of every connected block in {@link CTModel} once the models are baked.
+ * 模型烘焙完成后，把所有连接方块的模型包进 {@link CTModel}。
  *
- * <p>The set of block ids comes from the registry, so a new casing is wrapped by being registered —
- * its id never appears here.</p>
+ * <p>方块 id 集合来自注册表，所以新机壳只要注册就会被包装——它的 id 不会出现在这里。</p>
  *
- * <p>A model key is a block id with its state appended ({@code goldenparadigm:polypropylene_casing#}),
- * and that block id is the whole test. The model's own name cannot be used: a blockstate may point at
- * a shared {@code cube_all} model that many unrelated blocks use.</p>
+ * <p>模型键是「方块 id + 状态」（{@code goldenparadigm:shell_pp#}），判断依据就是那个方块 id。
+ * 不能用模型自己的名字：一个 blockstate 可能指向被许多无关方块共用的 {@code cube_all} 模型。</p>
  *
- * <p>Models are not identified by asking them for a sprite: the atlas is not built yet at this point,
- * and a wrapped model from another mod throws when asked for its particle.</p>
+ * <p>也不要靠向模型索取贴图来辨认：此刻贴图集还没拼好，其它模组包装过的模型在被问到粒子贴图时
+ * 会直接抛异常。</p>
  */
 @EventBusSubscriber(modid = GoldenParadigm.MODID, value = Dist.CLIENT)
 public final class CTModelLoader {
@@ -41,11 +39,10 @@ public final class CTModelLoader {
         }
 
         Map<ModelResourceLocation, BakedModel> models = event.getModels();
-        // One wrapper per distinct model instance. A block arrives once per state, and a port may have
-        // dozens of states drawn by a single model; wrapping each entry would stack many identical
-        // layers over one model for no benefit.
+        // 每个模型实例只包一层。同一个方块会按状态出现很多次，一个端口可能有几十个状态却共用同一个
+        // 模型；逐条包装等于在同一个模型上叠几十层一模一样的壳，白花力气。
         Map<BakedModel, CTModel> wrappers = new IdentityHashMap<>();
-        // Collected first: the map must not be modified while it is being iterated.
+        // 先收集再统一写回：遍历过程中不能修改这张表。
         Map<ModelResourceLocation, BakedModel> replacements = new HashMap<>();
         int wrapped = 0;
         int created = 0;

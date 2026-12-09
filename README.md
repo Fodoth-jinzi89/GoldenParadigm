@@ -35,6 +35,41 @@ src/main/java/net/fodoth/skina/goldenparadigm/
 └── util/         共享工具
 ```
 
+## 运行时测试（runClient）
+
+`gradlew runClient` 只加载 `libs/runtimeOnly/` 里的客户端模组（EMI、Sodium、Iris、Jade 等，
+清单见 `libs/README.md`），配置从整合包拷到 `run/config/`。`run/` 不入库。
+
+> **Sodium 用的是合并过的 jar，不要换成整合包里那个。**
+>
+> 整合包的 `[C]-sodium-0.8.13-neoforge-1.21.1.jar` 是个薄壳：外层只有加载器/服务类，真正的客户端
+> 类在 `META-INF/jarjar/` 的内嵌 mod 里。NeoForge 的**开发环境不会展开 jarJar**，直接放这个薄壳
+> 会缺类——先是 Iris 的 mixin 找不到 sodium 的渲染类，只放内嵌 jar 又会缺 `Workarounds`，
+> 表现为 `ClassCastException: VertexFormat cannot be cast to VertexFormatExtensions`。
+>
+> 所以 `libs/runtimeOnly/sodium-neoforge-0.8.13-merged.jar` 是两者合成的：以内层 mod jar 为主
+> （保留它的清单、access transformer 与 mixin 配置），补上外层独有的类。换版本时按同样方式重做，
+> 或直接使用 Sodium 官方发布的完整 jar。
+## 机壳美术生成器
+
+`script/ctm.py`（整编自 GoldenCTM）把两张 32×32 的手绘贴图——底纹与外框——展开成连接纹理：
+
+```bash
+python script/ctm.py casing arts/ctm/templates/shell_pp_base.png arts/ctm/templates/shell_pp_frame.png shell_pp
+```
+
+会直接写出模组要的 `shell_pp.png`（底纹叠外框）与 `shell_pp_ctm.png`（八方向总表）。
+`--out` 可以改输出目录。
+
+不开游戏也能检查图纸：
+
+```bash
+python script/ctm.py verify  <sheet.png> [layout]
+python script/ctm.py preview <omni.png> <宽> <高> [out.png]
+python script/ctm.py seams   <omni.png> [宽] [高]
+```
+
+模板放在 `arts/ctm/templates/`，加一套材质就是画两张图再跑上面那条命令。
 ## 依赖
 
 第三方模组通过 `libs/` 下的本地 jar 引入，不使用远程模组仓库，详见 `libs/README.md`。

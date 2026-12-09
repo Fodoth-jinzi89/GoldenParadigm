@@ -8,11 +8,10 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.TextureAtlasStitchedEvent;
 
 /**
- * Resolves the connected sheets once the block atlas is complete.
+ * 方块贴图集拼合完成后，解析所有连接图纸。
  *
- * <p>Doing it here rather than on first use is what keeps a resource reload honest: the atlas is the
- * only thing that can turn a texture id into a sprite, and an entry built against the previous pack
- * would keep that pack's sprites for the rest of the session.</p>
+ * <p>选在这里而不是「第一次用到时」解析，是为了让资源重载如实生效：只有贴图集能把一个贴图 id 变成
+ * 精灵，而按上一套材质包建好的条目会把那套精灵一直留到本次会话结束。</p>
  */
 @EventBusSubscriber(modid = GoldenParadigm.MODID, value = Dist.CLIENT)
 public final class CTAtlas {

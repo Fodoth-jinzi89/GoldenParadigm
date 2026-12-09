@@ -10,12 +10,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Connects casing plates to the casing wall they sit in.
+ * 把机壳底板接到它所在的那面机壳墙上。
  *
- * <p>Both sides of a seam are asked which casing they draw, so a wall continues into a plate and into
- * another machine's base without either side knowing what the other is. Anything that draws no casing
- * — air, a lever, a machine part — ends the run, which is exactly what the sheet's edge cells are
- * for.</p>
+ * <p>接缝两侧都会被问「你画的是哪种机壳」，所以墙能延伸进底板、也能延伸进另一台机器的底座，
+ * 而两边都不需要知道对方是什么。任何不画机壳的东西——空气、拉杆、机器零件——都会终止这一段，
+ * 这正是图纸边缘格存在的意义。</p>
  */
 public final class CTCasingBehaviour extends ConnectedTextureBehaviour {
 
@@ -25,11 +24,11 @@ public final class CTCasingBehaviour extends ConnectedTextureBehaviour {
     }
 
     /**
-     * The sheet pairing for a face, or {@code null} when this face is not a casing plate.
+     * 这个面的图纸配对；该面不是机壳底板时返回 {@code null}。
      *
-     * <p>The entry is keyed on the sprite the quad actually carries, not on the state's casing. A model
-     * authored once may draw a default casing whatever casing it is placed as; starting from the state
-     * would build a pairing whose original never matches the quad, and the quad would go unchanged.</p>
+     * <p>配对按四边形实际携带的贴图来查，而不是按状态声明的机壳。一个只画一次的模型，无论被放成
+     * 哪种机壳都可能画着默认机壳；若从状态出发建配对，条目的 original 永远对不上四边形，
+     * 四边形就会被原样留下。</p>
      */
     @Override
     @Nullable
@@ -38,9 +37,8 @@ public final class CTCasingBehaviour extends ConnectedTextureBehaviour {
             return null;
         }
         ResourceLocation drawn = original.contents().name();
-        // Only a plain casing sheet is re-skinned. A face with an icon, a name or an arrow drawn on top
-        // is its own texture, ends up here too, and must keep its art rather than be sampled out of a
-        // connected sheet.
+        // 只有「纯机壳图」才重绘。上面画了图标、名字或箭头的面也是普通贴图，同样会走到这里，
+        // 它们必须保留自己的美术，而不是被当成连接图纸采样。
         if (!CTCasingRegistry.isCasingSheet(drawn)) {
             return null;
         }

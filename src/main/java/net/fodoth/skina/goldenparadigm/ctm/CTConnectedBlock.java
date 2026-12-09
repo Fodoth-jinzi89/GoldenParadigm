@@ -4,30 +4,29 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Implemented by a block that draws connected art.
+ * 由「绘制连接美术」的方块实现。
  *
- * <p>Implementing this is the whole registration: the model wrapper, the atlas resolution and the
- * neighbour test all discover the block from the registry. A block that implements it must ship
- * {@code block/<id>.png} and {@code block/<id>_ctm.png}.</p>
+ * <p>实现它就等于完成注册：模型包装、贴图集解析、邻居判定都会从注册表里发现这个方块。
+ * 实现者必须提供 {@code block/<id>.png} 与 {@code block/<id>_ctm.png} 两张图。</p>
  */
 public interface CTConnectedBlock {
 
     /**
-     * The casing this state draws, which may be another block.
+     * 这个状态绘制的机壳，可能是另一个方块。
      *
-     * <p>A port that can be re-skinned into any casing answers with the casing it currently holds, so
-     * its plate follows that casing's wall. Blocks that are the casing themselves keep the default.</p>
+     * <p>可以换成任意机壳的端口，回答的是它当前装着的机壳，于是底板会跟着那面墙走。
+     * 本身就是机壳的方块用默认实现即可。</p>
      */
     default Block casing(BlockState state) {
         return (Block) this;
     }
 
-    /** The layout the {@code _ctm} sheet is packed in. */
+    /** {@code _ctm} 图纸的打包布局。 */
     default CTTypes layout() {
         return CTTypes.RECTANGLE;
     }
 
-    /** The casing a state draws, or {@code null} when its block draws none. */
+    /** 某个状态绘制的机壳；方块不画机壳时返回 {@code null}。 */
     static Block casingOf(BlockState state) {
         return state.getBlock() instanceof CTConnectedBlock connected ? connected.casing(state) : null;
     }

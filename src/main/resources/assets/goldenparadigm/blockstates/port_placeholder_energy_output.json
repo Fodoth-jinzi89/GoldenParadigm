@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "goldenparadigm:block/port_placeholder_energy_output"
+    }
+  }
+}

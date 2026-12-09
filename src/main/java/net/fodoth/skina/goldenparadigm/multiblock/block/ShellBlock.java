@@ -5,12 +5,11 @@ import net.fodoth.skina.goldenparadigm.ctm.CTTypes;
 import net.minecraft.world.level.block.Block;
 
 /**
- * A casing wall: the plain material a multiblock is built out of.
+ * 机壳墙：多方块搭建用的基础材质。
  *
- * <p>It has no behaviour of its own. Everything connected comes from implementing
- * {@link CTConnectedBlock} — the sheet is found by id ({@code shell_pp} draws
- * {@code shell_pp_ctm}), the layout is declared at registration, and neighbours are compared by
- * casing.</p>
+ * <p>它本身没有任何行为。与「连接」有关的一切都来自实现 {@link CTConnectedBlock}——
+ * 图纸按 id 查找（{@code shell_pp} 画 {@code shell_pp_ctm}），布局在注册时声明，
+ * 邻居之间按机壳比较。</p>
  */
 public class ShellBlock extends Block implements CTConnectedBlock {
 

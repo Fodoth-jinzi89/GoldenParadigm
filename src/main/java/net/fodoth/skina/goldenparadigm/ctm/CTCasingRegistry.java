@@ -17,17 +17,15 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The one place that knows which blocks carry connected art and how to resolve it.
+ * 唯一知道「哪些方块带连接美术、该怎么解析」的地方。
  *
- * <p><b>Nothing is registered by hand.</b> Every block implementing {@link CTConnectedBlock} is found
- * by scanning the block registry, both when models are wrapped and when sprites are resolved. A
- * hand-kept list is what previously allowed a casing to ship a correct {@code _ctm} sheet and never
- * connect, with no error anywhere — the sheet existed, the name matched, and the list simply did not
- * mention it. Deriving the set from the blocks themselves makes that failure impossible.</p>
+ * <p><b>没有任何东西是手工登记的。</b> 每个实现了 {@link CTConnectedBlock} 的方块都是靠扫描方块
+ * 注册表找到的，包装模型时如此，解析精灵时也如此。以前的系统维护着一份手写清单，正是它让一种机壳
+ * 明明带着正确的 {@code _ctm} 图纸却永远不连接、而且哪儿都不报错——图纸在、名字也对，只是清单没
+ * 提到它。把集合改成从方块本身推导，这类失败就不可能再发生。</p>
  *
- * <p>Resolution happens on {@code TextureAtlasStitchedEvent} and nowhere else: a sprite id can only be
- * turned into a sprite once the atlas is complete, and building entries earlier caches the missing
- * sprite for the rest of the session.</p>
+ * <p>解析只发生在 {@code TextureAtlasStitchedEvent}，别处一律不做：贴图 id 只有在贴图集拼合完成
+ * 之后才能变成精灵，提前建条目会把「缺失贴图」缓存整个会话。</p>
  */
 public final class CTCasingRegistry {
 
@@ -41,7 +39,7 @@ public final class CTCasingRegistry {
     private CTCasingRegistry() {
     }
 
-    /** Every block that draws connected art, in registry order. */
+    /** 所有绘制连接美术的方块，按注册顺序。 */
     public static List<Block> casings() {
         List<Block> found = new ArrayList<>();
         for (Block block : BuiltInRegistries.BLOCK) {
@@ -52,7 +50,7 @@ public final class CTCasingRegistry {
         return found;
     }
 
-    /** The ids of those blocks, for the model wrapper. */
+    /** 这些方块的 id，供模型包装使用。 */
     public static Set<ResourceLocation> casingBlockIds() {
         Set<ResourceLocation> ids = new HashSet<>();
         for (Block block : casings()) {
@@ -61,7 +59,7 @@ public final class CTCasingRegistry {
         return ids;
     }
 
-    /** Whether a sprite is a casing's plain sheet, and so a plate that may be re-skinned. */
+    /** 某张精灵是否为机壳的普通贴图，也就是「可以重绘的底板」。 */
     public static boolean isCasingSheet(ResourceLocation sprite) {
         return sheets.containsKey(sprite);
     }
@@ -74,13 +72,13 @@ public final class CTCasingRegistry {
         return block == null ? null : types.get(block);
     }
 
-    /** The texture a casing draws, derived from its id rather than from its model. */
+    /** 机壳绘制的贴图，由 id 推导，而不是从模型里读。 */
     public static ResourceLocation sheetOf(Block block) {
         ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
         return ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "block/" + id.getPath());
     }
 
-    /** The connected sheet for a casing: the same id with {@code _ctm} appended. */
+    /** 机壳的连接图纸：同一个 id 后面加 {@code _ctm}。 */
     public static ResourceLocation connectedSheetOf(Block block) {
         ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
         return ResourceLocation.fromNamespaceAndPath(id.getNamespace(),
@@ -88,11 +86,10 @@ public final class CTCasingRegistry {
     }
 
     /**
-     * Resolves every sheet pairing against a complete atlas.
+     * 在完整贴图集上解析所有图纸配对。
      *
-     * <p>The pairing is a cross product, not a single mapping: a machine model may draw a default
-     * casing whatever casing it is actually placed as, so the sheet on the quad and the sheet wanted by
-     * the state are independent. Resolving all pairs keeps that working.</p>
+     * <p>配对是一个笛卡尔积，不是一对一映射：机器模型可能无论被放成哪种机壳都画着默认机壳，
+     * 所以「四边形上的图纸」和「状态想要的图纸」互相独立。把全部组合都解析出来，这种用法才不会掉。</p>
      */
     public static void rebuild(TextureAtlas atlas) {
         List<Block> casings = casings();
@@ -129,8 +126,7 @@ public final class CTCasingRegistry {
         types = Map.copyOf(builtTypes);
         shifts = Map.copyOf(builtShifts);
 
-        // Reported per casing: a sheet of the wrong size still resolves, it just samples the wrong
-        // cells, and that is nearly impossible to attribute from the picture alone.
+        // 逐个机壳报告：图纸尺寸不对照样能解析，只是会采到错的格子，而这种问题光看图几乎查不出来。
         for (Block casing : casings) {
             ResourceLocation sheet = connectedSheetOf(casing);
             int width = atlas.getSprite(sheet).contents().width();
@@ -142,7 +138,7 @@ public final class CTCasingRegistry {
     }
 
     private static CTType layoutOf(Block block) {
-        CTTypes declared = block instanceof CTConnectedBlock casing ? casing.layout() : null;
-        return declared == null ? CTTypes.RECTANGLE : declared;
+        // 只对 casings() 返回的方块调用，它们必然实现了 CTConnectedBlock。
+        return ((CTConnectedBlock) block).layout();
     }
 }

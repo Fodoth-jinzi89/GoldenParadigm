@@ -6,12 +6,11 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.Locale;
 
 /**
- * The available layouts, with the same cell packing Create's connected textures use.
+ * 可用的布局，格子打包方式与 Create 的连接纹理一致。
  *
- * <p>The packing is kept identical on purpose: existing {@code _ctm} art in this modpack was drawn
- * against those tables, so a casing's sheet can move from Create's renderer to this one and look the
- * same. Changing a formula here silently redraws every sheet that uses the layout, which is why each
- * one is a straight port rather than a tidier rewrite.</p>
+ * <p>打包方式刻意保持一模一样：整合包里已有的 {@code _ctm} 美术就是按那张表画的，这样一张机壳
+ * 图纸从 Create 的渲染器换到这边来，看起来应该毫无差别。改这里的任何一个公式，都会让用到该布局的
+ * 所有图纸悄悄变样，所以每条公式都是逐字移植，而不是顺手整理过的新写法。</p>
  */
 public enum CTTypes implements CTType {
 
@@ -30,12 +29,11 @@ public enum CTTypes implements CTType {
     },
 
     /**
-     * Eight directions, packed into an 8x8 sheet.
+     * 八方向，打包进 8×8 的图纸。
      *
-     * <p>The four edge bits address a 4x4 block of cells, the four corner bits then subdivide it: with
-     * no missing edge they walk the packed index space, with one missing edge they select one of three
-     * corner variants along the sheet's edge rows. The result is 47 reachable cells, and the arithmetic
-     * below is the only description of where each one lives.</p>
+     * <p>四个边位先落在 4×4 的格块里，四个角位再对它做细分：四边都不缺时它们沿着打包后的索引空间
+     * 走，缺一条边时则在图纸的边缘行里挑三种转角变体之一。最终可达 47 格，下面的算术是这些格子
+     * 位置的唯一说明。</p>
      */
     OMNIDIRECTIONAL(8, ContextRequirement.builder().all().build()) {
         @Override
@@ -137,6 +135,7 @@ public enum CTTypes implements CTType {
                 return 6;
             }
 
+            // 走到这里右边必定连通：只缺右边的情形已在上面 rightDrops 里返回 6，无需再判。
             if (!c.up || !c.down || !c.left) {
                 return 5;
             }
@@ -148,6 +147,8 @@ public enum CTTypes implements CTType {
                 if (c.bottomRight && !c.topLeft) {
                     return 15;
                 }
+                // 前两个分支都已返回，到这里 topLeft 与 bottomRight 必然同真同假，
+                // 所以「两者皆假」等价于「bottomRight 为假」。
                 if (!c.bottomRight) {
                     return 7;
                 }

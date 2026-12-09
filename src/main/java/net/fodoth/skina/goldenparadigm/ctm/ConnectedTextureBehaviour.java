@@ -9,37 +9,36 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Decides, for one face, which sheet to sample and whether a neighbour continues it.
+ * 决定某个面该采样哪张图纸，以及某个邻居算不算与它连通。
  *
- * <p>Faces are described in their own UV space. {@link #buildContext} walks the four edges and, when
- * the layout asks for them, the four diagonals, and reports them as up/down/left/right of the texture
- * rather than as world directions — so a layout formula can be written once and read on all six
- * faces.</p>
+ * <p>面的描述发生在它自己的 UV 空间里。{@link #buildContext} 会走一遍四条边、以及布局要求时的
+ * 四条对角线，报告的是贴图上的上／下／左／右，而不是世界方向——这样一条布局公式只需要写一次，
+ * 六个面都能用。</p>
  */
 public abstract class ConnectedTextureBehaviour {
 
-    /** The sheet pairing for this face, or {@code null} to leave the quad as authored. */
+    /** 这个面该用的图纸配对；返回 {@code null} 表示保持模型原样。 */
     @Nullable
     public abstract CTSpriteShift shift(BlockState state, Direction direction,
                                         @Nullable TextureAtlasSprite original);
 
-    /** The layout for this face, or {@code null} to skip the face entirely. */
+    /** 这个面使用的布局；返回 {@code null} 表示整个面跳过。 */
     @Nullable
     public CTType dataType(BlockAndTintGetter level, BlockPos pos, BlockState state, Direction direction) {
         CTSpriteShift shift = shift(state, direction, null);
         return shift == null ? null : shift.type();
     }
 
-    /** Whether a face hidden behind a full neighbour should still be meshed for its context. */
+    /** 被实心邻居完全挡住的面，是否仍然为了上下文而参与构建。 */
     public boolean buildContextForOccludedDirections() {
         return false;
     }
 
     /**
-     * Whether {@code other} continues {@code state}.
+     * {@code other} 是否延续 {@code state}。
      *
-     * <p>The default compares blocks. Here the interesting case is a wall continuing into a port or a
-     * machine plate, which is a different block, so {@link CTCasingBehaviour} overrides this.</p>
+     * <p>默认实现比较方块本身。这里真正关心的是「墙延伸进端口或机器底板」——那是另一种方块，
+     * 所以由 {@link CTCasingBehaviour} 覆写。</p>
      */
     public boolean connectsTo(BlockState state, BlockState other, BlockAndTintGetter level,
                               BlockPos pos, BlockPos otherPos, Direction face) {
@@ -47,8 +46,7 @@ public abstract class ConnectedTextureBehaviour {
     }
 
     /**
-     * Whether a face is hidden by a full block one step diagonally, which makes a straight connection
-     * read as a corner instead.
+     * 这个面是否被斜向一步的实心方块挡住——挡住时，直线连通应当读作转角。
      */
     protected boolean isBeingBlocked(BlockState state, BlockAndTintGetter level, BlockPos pos,
                                      BlockPos otherPos, Direction face) {
@@ -69,48 +67,46 @@ public abstract class ConnectedTextureBehaviour {
                 level, pos, blockingPos, face);
     }
 
-    /** The neighbour's state as seen through {@code face}, so a dyed or wrapped block can answer. */
+    /** 隔着 {@code face} 看到的邻居状态，让染色或包装过的方块有机会自己作答。 */
     protected BlockState appearanceOf(BlockAndTintGetter level, BlockState reference, Direction face,
                                       BlockPos fromPos, BlockPos toPos) {
         BlockState state = level.getBlockState(toPos);
         return state.getAppearance(level, toPos, face, reference, fromPos);
     }
 
-    /** Whether the texture is mirrored on this face, which swaps the meaning of left and right. */
+    /** 这个面的贴图是否水平镜像——镜像会调换左右的含义。 */
     protected boolean reverseUvHorizontally(BlockState state, Direction face) {
         return false;
     }
 
-    /** Whether the texture is flipped on this face, which swaps the meaning of up and down. */
+    /** 这个面的贴图是否上下翻转——翻转会调换上下的含义。 */
     protected boolean reverseUvVertically(BlockState state, Direction face) {
         return false;
     }
 
-    /** Which world direction is "up" on this face's texture. */
+    /** 这个面的贴图上，「上」对应哪个世界方向。 */
     protected Direction upDirection(BlockState state, Direction face) {
         return face.getAxis().isHorizontal() ? Direction.UP : Direction.NORTH;
     }
 
-    /** Which world direction is "right" on this face's texture. */
+    /** 这个面的贴图上，「右」对应哪个世界方向。 */
     protected Direction rightDirection(BlockState state, Direction face) {
         return face.getAxis() == Direction.Axis.X ? Direction.SOUTH : Direction.WEST;
     }
 
     /**
-     * Walks the neighbours this layout cares about and fills in the context.
+     * 走一遍这个布局关心的邻居，填好上下文。
      *
-     * <p>The horizontal and vertical axes are taken from the face, then negated for faces that look in
-     * the negative direction — a quad seen from the west is mirrored relative to one seen from the
-     * east. {@code DOWN} needs both axes flipped on top of that, so the texture still reads upright
-     * when the player looks up at it.</p>
+     * <p>水平与竖直两条轴先取自面本身，再对正方向的面做翻转——从东边看过去的面，与从西边看过去的
+     * 面，排布是镜像的。{@code DOWN} 还要在此外把两条轴都翻一次，玩家抬头看时贴图才是正的。</p>
      */
     public CTContext buildContext(BlockAndTintGetter level, BlockPos pos, BlockState state, Direction face,
                                   ContextRequirement requirement) {
         boolean positive = face.getAxisDirection() == Direction.AxisDirection.POSITIVE;
         Direction horizontal = rightDirection(state, face);
         Direction vertical = upDirection(state, face);
-        // Positive faces mirror the horizontal axis: a face seen from the east is not laid out the same
-        // way as one seen from the west, and "right" on the texture follows the viewer, not the world.
+        // 正方向的面要镜像水平轴：从东边看的面与从西边看的面排布不同，「右」跟着观察者走，
+        // 而不是跟着世界坐标走。
         if (positive) {
             horizontal = horizontal.getOpposite();
         }
@@ -137,8 +133,7 @@ public abstract class ConnectedTextureBehaviour {
         if (requirement.right) {
             context.right = test(level, pos, state, face, h, v, sh, 0);
         }
-        // A corner only counts when both of its edges do: a diagonal neighbour with no shared edge is
-        // not something a sheet can draw.
+        // 转角只有在两条相邻边都连通时才算：只有一个斜向邻居、两边都不挨着，是图纸画不出来的情况。
         if (requirement.topLeft) {
             context.topLeft = context.up && context.left && test(level, pos, state, face, h, v, -sh, sv);
         }

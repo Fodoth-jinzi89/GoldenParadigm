@@ -1,10 +1,10 @@
 package net.fodoth.skina.goldenparadigm.ctm;
 
 /**
- * Which of the eight neighbours a layout actually reads.
+ * 一种布局实际要读哪几个邻居。
  *
- * <p>Reading a neighbour costs a block lookup, so a layout that has no use for the diagonals — every
- * 4x4 sheet — declares that here and the corners are never tested at all.</p>
+ * <p>每读一个邻居都要查一次方块，所以用不到对角线的布局（所有 4×4 图纸）在这里声明清楚，
+ * 四个角落根本不会被查询。</p>
  */
 public final class ContextRequirement {
 

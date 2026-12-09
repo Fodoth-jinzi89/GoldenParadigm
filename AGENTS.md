@@ -1,22 +1,31 @@
-# NeoForge 1.21.1 Agent Rules
+# NeoForge 1.21.1 开发规范
 
-## Project Structure
+## 项目结构
 
 src/main/java/net/fodoth/skina/goldenparadigm/
 ├── multiblock/   # 多方块：结构、端口、仓室、成型判定
-├── ctm/          # 连接纹理（CTM）的解析与贴图集 shift
+├── ctm/          # 连接纹理（CTM）的解析与贴图集重映射
 ├── client/       # 客户端渲染与界面
 ├── config/       # 配置
 ├── mixin/        # Mixin 注入
 └── util/         # 共享工具
 
-Resources: src/main/resources/
+资源目录：src/main/resources/
 
 本模组只负责多方块与连接纹理；其它功能留在 GoldenTweaks。
+`docs/` 下除《添加新机壳流程》外，都是描述 **GoldenTweaks 里已跑通、尚未迁到本仓库**的实现：
+`multiblock-host-gui.md`（主机界面）、`multiblock-port-gui.md`（端口）、`multiblock-recipe.md`（配方）、
+`添加新机器流程.md`（整机注册清单）。迁移时注意把 `goldentweaks` 换成 `goldenparadigm`、
+`GT*` 前缀换成 `GP*`。
 
-## Build (JDK 21)
+## 构建（JDK 21）
 
-./gradlew build runClient runServer genIntellijRuns
+```
+gradlew build
+gradlew runClient
+gradlew runServer
+gradlew genIntellijRuns
+```
 
 **Gradle 自身必须运行在 JDK 21 上。** `JAVA_HOME` 指向 25/27 之类的新版本时，首次（冷配置）
 构建会报 `Unsupported class file major version 71`——Gradle 9.2.1 的 Groovy 不支持那个 class
@@ -30,7 +39,7 @@ $env:JAVA_HOME = "C:\Program Files\BellSoft\LibericaJDK-21"
 gradle 用 `127.0.0.1:10809`，git 用 `socks5://127.0.0.1:10808`。不要在项目里重复写代理，
 也不要用 `--offline` 绕过依赖解析。
 
-## Dependencies（本地依赖，不走远端模组仓库）
+## 依赖（本地依赖，不走远端模组仓库）
 
 第三方模组一律从 `libs/` 取，**不要**把模组写成 `maven.modrinth:` 之类的远程坐标：
 
@@ -47,20 +56,22 @@ gradle 用 `127.0.0.1:10809`，git 用 `socks5://127.0.0.1:10808`。不要在项
   `implementation/` 那份。
 - 纯库（没有独立模组 jar 的，如 `icu4j`）才允许写 maven 坐标。
 
-## Code Style
+## 代码风格
 
-- Java 21, preserve existing formatting.
-- PascalCase classes, camelCase methods/fields, UPPER_SNAKE_CASE constants.
-- Use @NotNull/@Nullable; prefer existing dependencies; proper imports (no FQCN in bodies).
+- Java 21，保持现有格式，不做无关的重排版。
+- 类名 PascalCase，方法与字段 camelCase，常量 UPPER_SNAKE_CASE。
+- 使用 `@NotNull` / `@Nullable`；优先复用已有依赖；import 规范，方法体内不写全限定名。
+- **注释与文档注释一律用中文**；标识符、API 名与日志保持原样（日志是为查问题用的，
+  统一用英文，便于对照上游源码）。
 
-### Mixins
+### Mixin
 
-- Under mixin/, use @Mixin, match target package layout.
-- Update goldenparadigm.mixins.json on changes.
-- @Unique members with gp$ prefix.
-- Prefer @Inject(cancellable=true) over @Overwrite (latter needs @author + @reason).
-- Helper classes stay out of mixin/.
-- Fallback: reflection → VarHandle → ASM (last resort). Mixins may target any dependency.
+- 放在 `mixin/` 下，使用 `@Mixin`，包名与目标类保持一致。
+- 改动后同步更新 `goldenparadigm.mixins.json`。
+- `@Unique` 成员以 `gp$` 前缀。
+- 优先 `@Inject(cancellable = true)`，少用 `@Overwrite`（后者必须写 `@author` 与 `@reason`）。
+- 辅助类不要放进 `mixin/`。
+- 兜底顺序：反射 → VarHandle → ASM（最后手段）。Mixin 可以指向任何依赖。
 
 ### CTM
 
@@ -68,36 +79,41 @@ gradle 用 `127.0.0.1:10809`，git 用 `socks5://127.0.0.1:10808`。不要在项
   `_ctm.png` 的名字由方块 id 拼出，不能随便起。
 - **加机壳只需要让方块实现 `CTConnectedBlock`**：模型包装、贴图集解析、邻居判定全部从
   方块注册表自动发现，不需要任何手工列表。
-- 图纸格子布局由 `CTTypes` 决定，方块在注册时声明（`new ShellBlock(props, CTTypes.OMNIDIRECTIONAL)`）。
-  `_ctm.png` 必须按同一布局绘制：8×8 格、47 个有效格。
-- `CTTypes` 的索引公式与 Create 的包装表逐字对应，**不要为了「整理」而改写**——
-  现有 `_ctm` 美术就是按那张表画的，改公式会让所有贴图错位且没有任何报错。
+- 图纸格子布局由 `CTTypes` 决定，方块在注册时声明
+  （`new ShellBlock(props, CTTypes.OMNIDIRECTIONAL)`）。`_ctm.png` 必须按同一布局绘制：
+  8×8 格、47 个有效格。
+- 以性能和可读性为目标做尽可能彻底的优化改写：能证明等价的化简就做，死条件、恒真判断一律清掉，
+  不必为了「与上游一致」保留冗余代码。
+- 但改动索引公式前**必须穷举验证**：枚举全部 256 种邻居组合，对比新旧输出是否完全一致。
+  图纸是按表画的，公式错了不会报任何错，只会让所有贴图悄悄错位。
 - 旧系统里「方块必须手工登记进 `allCasings()`」的坑在这里已经不存在，但如果给方块换了
   别的纹理名（不与 id 同名），仍然会静默失效。
-- 详见 GoldenTweaks 仓库的 `docs/添加新机壳流程.md`。
+- 详见 `docs/添加新机壳流程.md`。
 
-## Agent Constraints
+## 协作约束
 
-- Target: NeoForge 1.21.1 only. No Fabric/multi-loader.
-- Don't touch build.gradle/settings.gradle unless asked.
-- Don't add a remote mod dependency; put the jar in libs/ instead.
-- Surgical edits only — no import reordering, reformatting, or unrelated fixes.
-- Configuration goes in config/, not scattered constants.
-- Smallest working implementation — no speculative abstractions, no unfinished replacements.
-- Keep modules separated; check existing APIs before adding new libs.
-- If working directory vanishes, create a new one.
-- 如果 Bash 报错 `spawn ... ENOENT` 且 cwd 指向不存在的目录，说明上次 `cd` 进了不存在的路径；
-  先创建该目录或用 `cd` 回到存在的目录，再继续执行，不要卡住。
+- 只面向 NeoForge 1.21.1，不做 Fabric／多加载器。
+- 未经要求不要改 `build.gradle` / `settings.gradle`。
+- 不要新增远程模组依赖，把 jar 放进 `libs/` 代替。
+- 只做外科手术式修改：不重排 import、不整体格式化、不顺手修无关问题。
+- 配置项放 `config/`，不要散落成常量。
+- 取能跑通的最小实现，不预留没在用的抽象，不留半成品替换。
+- 模块之间保持边界；新增库之前先确认现有 API 够不够。
+- 工作目录消失时自己重建，不要卡住。
+- 如果 Bash 报错 `spawn ... ENOENT` 且 cwd 指向不存在的目录，说明上次 `cd` 进了不存在的
+  路径；先创建该目录或用 `cd` 回到存在的目录，再继续执行，不要卡住。
 
-## Testing
+## 测试
 
-No formal suite. Verify with:
-- ./gradlew build
-- ./gradlew runClient for gameplay
-- Logs: run/logs/latest.log, run/logs/debug.log, run/crash-reports/
-- For CTM changes: 进游戏看贴图是否连接，不能只看编译是否通过。
+没有正式测试套件。验证手段：
 
-## Git
+- `gradlew build`
+- `gradlew runClient` 进游戏实测
+- 日志：`run/logs/latest.log`、`run/logs/debug.log`、`run/crash-reports/`
+- 改 CTM 时必须进游戏看贴图是否真的连上，编译通过不代表生效；日志里搜 `[GP-CTM]`
+  可以确认机壳数量、图纸宽度与布局。
 
-- Short descriptive commits.
-- PRs: explain what/why; screenshots for visuals.
+## 版本控制
+
+- 提交信息简短、说明做了什么。
+- PR 说明改了什么、为什么；有画面变化的话附截图。

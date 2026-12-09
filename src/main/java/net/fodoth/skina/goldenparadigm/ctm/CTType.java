@@ -3,12 +3,11 @@ package net.fodoth.skina.goldenparadigm.ctm;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * How a connected sheet is laid out and which cell serves a given neighbour pattern.
+ * 连接图纸的排布方式，以及某个邻居形态该取哪一格。
  *
- * <p>A sheet is a square grid of {@link #sheetSize()} by {@link #sheetSize()} cells, each cell one
- * full texture of the block. {@link #textureIndex} answers with a flat cell index for a neighbour
- * pattern; the packing is arbitrary and differs per layout — {@code OMNIDIRECTIONAL} packs 47 useful
- * cells into an 8x8 sheet with arithmetic, not a plain grid.</p>
+ * <p>一张图纸是 {@link #sheetSize()} × {@link #sheetSize()} 的方格，每格正好是一张完整的方块
+ * 贴图。{@link #textureIndex} 给出一个扁平格号；打包方式是各布局自己的事，
+ * {@code OMNIDIRECTIONAL} 就用算术把 47 个有效格塞进 8×8 的图纸，而不是规整排成一行行。</p>
  */
 public interface CTType {
 
