@@ -1,0 +1,9 @@
+{
+  "parent": "goldenparadigm:block/multiblock/gt_port_base",
+  "textures": {
+    "icon": "goldenparadigm:block/multiblock/port/input_item",
+    "ring": "goldenparadigm:block/multiblock/port/level/output",
+    "shell": "goldenparadigm:block/shell_zpm",
+    "particle": "goldenparadigm:block/shell_zpm"
+  }
+}

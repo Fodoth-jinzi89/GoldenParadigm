@@ -22,7 +22,25 @@
 
 ## 当前依赖
 
-`compileOnly/`、`implementation/`：暂无。
+`compileOnly/`（仅编译期可见，运行时由整合包提供）：
+
+| 模组 | 版本 | 文件 | 用途 |
+|---|---|---|---|
+| AE2 | `19.2.18` | `[核心]appliedenergistics2-19.2.18.jar` | 配方栈里 AE 键的解析/展示 |
+| EMI | `1.1.24+1.21.1` | `emi-1.1.24+1.21.1+neoforge.jar` | 配方页、端口/产物栏的悬浮图标与配方跳转 |
+| JEI | `19.27.0.340` | `jei-1.21.1-neoforge-19.27.0.340.jar` | 无 EMI 时的配方页回退 |
+| Jade | `15.10.6` | `Jade-1.21.1-NeoForge-15.10.6.jar` | 主机/端口悬浮面板 |
+
+这些可选模组的具名类型全部放在嵌套桥类里，外层先 `ModList.isLoaded`，
+没有对应模组时相关类不会被解析。
+
+`implementation/`（编译期与运行期都可见）：
+
+| 模组 | 版本 | 文件 | 用途 |
+|---|---|---|---|
+| Mekanism | `1.21.1-10.7.19.85` | `[核心]Mekanism-1.21.1-10.7.19.85.jar` | 化学品端口的 `IChemicalHandler`、配方页化学栈 |
+| Thaumcraft | `0.3.0-port.281-scex...` | `thaumcraft-...jar` | 要素端口的 `IEssentiaTransport`、配方页要素栈 |
+| ThaumicEnergistics | `2.6.10-scex.1` | `ThaumicEnergistics-1.21.1-neoforge-2.6.10-scex.1.jar` | 要素端点 `IEssentiaEndpointProvider` |
 
 `runtimeOnly/`：只用于 `runClient` 测试的客户端模组，从整合包
 `E:\机械动力魔法大冒险\.minecraft\versions\hkx\mods` 取，版本与实例一致：

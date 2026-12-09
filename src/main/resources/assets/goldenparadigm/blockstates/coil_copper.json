@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "goldenparadigm:block/coil_copper"
+    },
+    "lit=true": {
+      "model": "goldenparadigm:block/coil_copper_lit"
+    }
+  }
+}

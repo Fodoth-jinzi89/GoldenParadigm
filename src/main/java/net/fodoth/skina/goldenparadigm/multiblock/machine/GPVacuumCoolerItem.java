@@ -1,0 +1,59 @@
+package net.fodoth.skina.goldenparadigm.multiblock.machine;
+
+import net.fodoth.skina.goldenparadigm.multiblock.item.GPMachineItem;
+import net.minecraft.world.level.block.Block;
+
+import java.util.List;
+
+/**
+ * 真空冷冻机的物品：名称与结构清单都按冷冻机自己的形状描述。
+ *
+ * <p>这台机器的机壳标签故意不含化学品料斗与要素罐，所以清单里也不能列它们。</p>
+ */
+public class GPVacuumCoolerItem extends GPMachineItem {
+
+    private static final String KIND = "tooltip.goldenparadigm.vacuum_cooler.kind.value";
+
+    private static final String PART_INPUT_BUS =
+            "tooltip.goldenparadigm.chemical_reactor.part.input_bus";
+    private static final String PART_FLUID_INPUT =
+            "tooltip.goldenparadigm.chemical_reactor.part.fluid_input";
+    private static final String PART_OUTPUT_BUS =
+            "tooltip.goldenparadigm.chemical_reactor.part.output_bus";
+    private static final String PART_FLUID_OUTPUT =
+            "tooltip.goldenparadigm.chemical_reactor.part.fluid_output";
+    private static final String PART_GENERAL_INPUT =
+            "tooltip.goldenparadigm.chemical_reactor.part.general_input";
+    private static final String PART_GENERAL_OUTPUT =
+            "tooltip.goldenparadigm.chemical_reactor.part.general_output";
+    private static final String PART_ENERGY_INPUT =
+            "tooltip.goldenparadigm.chemical_reactor.part.energy_input";
+
+    public GPVacuumCoolerItem(Block block, Properties properties, String casingKey) {
+        super(block, properties, casingKey);
+    }
+
+    @Override
+    protected String kindKey() {
+        return KIND;
+    }
+
+    @Override
+    protected List<Part> parts() {
+        return List.of(
+                new Part(MIN_SHELLS, casingKey()),
+                new Part(0, PART_INPUT_BUS),
+                new Part(0, PART_FLUID_INPUT),
+                new Part(0, PART_OUTPUT_BUS),
+                new Part(0, PART_FLUID_OUTPUT),
+                new Part(0, PART_GENERAL_INPUT),
+                new Part(0, PART_GENERAL_OUTPUT),
+                new Part(0, PART_ENERGY_INPUT));
+    }
+
+    /** 本机形状没有线圈。 */
+    @Override
+    protected int coilCount() {
+        return 0;
+    }
+}

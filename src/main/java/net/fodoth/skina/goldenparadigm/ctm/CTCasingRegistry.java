@@ -59,6 +59,18 @@ public final class CTCasingRegistry {
         return ids;
     }
 
+    /** 真正以自己的贴图作为底板的方块；端口/主机只是借用某个机壳的底板。 */
+    private static List<Block> ownSheetCasings() {
+        List<Block> found = new ArrayList<>();
+        for (Block block : casings()) {
+            if (block instanceof CTConnectedBlock connected
+                    && connected.casing(block.defaultBlockState()) == block) {
+                found.add(block);
+            }
+        }
+        return found;
+    }
+
     /** 某张精灵是否为机壳的普通贴图，也就是「可以重绘的底板」。 */
     public static boolean isCasingSheet(ResourceLocation sprite) {
         return sheets.containsKey(sprite);
@@ -92,7 +104,7 @@ public final class CTCasingRegistry {
      * 所以「四边形上的图纸」和「状态想要的图纸」互相独立。把全部组合都解析出来，这种用法才不会掉。</p>
      */
     public static void rebuild(TextureAtlas atlas) {
-        List<Block> casings = casings();
+        List<Block> casings = ownSheetCasings();
         Map<ResourceLocation, Block> builtSheets = new HashMap<>();
         Map<Block, CTType> builtTypes = new HashMap<>();
         Map<SheetPair, CTSpriteShift> builtShifts = new HashMap<>();

@@ -1,0 +1,508 @@
+{
+  "variants": {
+    "casing=0,facing=north": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv"
+    },
+    "casing=0,facing=east": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 90,
+      "uvlock": true
+    },
+    "casing=0,facing=south": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 180,
+      "uvlock": true
+    },
+    "casing=0,facing=west": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 270,
+      "uvlock": true
+    },
+    "casing=0,facing=up": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 270,
+      "uvlock": true
+    },
+    "casing=0,facing=down": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 90,
+      "uvlock": true
+    },
+    "casing=1,facing=north": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv"
+    },
+    "casing=1,facing=east": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 90,
+      "uvlock": true
+    },
+    "casing=1,facing=south": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 180,
+      "uvlock": true
+    },
+    "casing=1,facing=west": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 270,
+      "uvlock": true
+    },
+    "casing=1,facing=up": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 270,
+      "uvlock": true
+    },
+    "casing=1,facing=down": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 90,
+      "uvlock": true
+    },
+    "casing=2,facing=north": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv"
+    },
+    "casing=2,facing=east": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 90,
+      "uvlock": true
+    },
+    "casing=2,facing=south": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 180,
+      "uvlock": true
+    },
+    "casing=2,facing=west": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 270,
+      "uvlock": true
+    },
+    "casing=2,facing=up": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 270,
+      "uvlock": true
+    },
+    "casing=2,facing=down": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 90,
+      "uvlock": true
+    },
+    "casing=3,facing=north": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv"
+    },
+    "casing=3,facing=east": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 90,
+      "uvlock": true
+    },
+    "casing=3,facing=south": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 180,
+      "uvlock": true
+    },
+    "casing=3,facing=west": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 270,
+      "uvlock": true
+    },
+    "casing=3,facing=up": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 270,
+      "uvlock": true
+    },
+    "casing=3,facing=down": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 90,
+      "uvlock": true
+    },
+    "casing=4,facing=north": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv"
+    },
+    "casing=4,facing=east": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 90,
+      "uvlock": true
+    },
+    "casing=4,facing=south": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 180,
+      "uvlock": true
+    },
+    "casing=4,facing=west": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 270,
+      "uvlock": true
+    },
+    "casing=4,facing=up": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 270,
+      "uvlock": true
+    },
+    "casing=4,facing=down": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 90,
+      "uvlock": true
+    },
+    "casing=5,facing=north": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv"
+    },
+    "casing=5,facing=east": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 90,
+      "uvlock": true
+    },
+    "casing=5,facing=south": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 180,
+      "uvlock": true
+    },
+    "casing=5,facing=west": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 270,
+      "uvlock": true
+    },
+    "casing=5,facing=up": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 270,
+      "uvlock": true
+    },
+    "casing=5,facing=down": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 90,
+      "uvlock": true
+    },
+    "casing=6,facing=north": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv"
+    },
+    "casing=6,facing=east": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 90,
+      "uvlock": true
+    },
+    "casing=6,facing=south": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 180,
+      "uvlock": true
+    },
+    "casing=6,facing=west": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 270,
+      "uvlock": true
+    },
+    "casing=6,facing=up": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 270,
+      "uvlock": true
+    },
+    "casing=6,facing=down": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 90,
+      "uvlock": true
+    },
+    "casing=7,facing=north": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv"
+    },
+    "casing=7,facing=east": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 90,
+      "uvlock": true
+    },
+    "casing=7,facing=south": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 180,
+      "uvlock": true
+    },
+    "casing=7,facing=west": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 270,
+      "uvlock": true
+    },
+    "casing=7,facing=up": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 270,
+      "uvlock": true
+    },
+    "casing=7,facing=down": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 90,
+      "uvlock": true
+    },
+    "casing=8,facing=north": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv"
+    },
+    "casing=8,facing=east": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 90,
+      "uvlock": true
+    },
+    "casing=8,facing=south": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 180,
+      "uvlock": true
+    },
+    "casing=8,facing=west": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 270,
+      "uvlock": true
+    },
+    "casing=8,facing=up": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 270,
+      "uvlock": true
+    },
+    "casing=8,facing=down": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 90,
+      "uvlock": true
+    },
+    "casing=9,facing=north": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv"
+    },
+    "casing=9,facing=east": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 90,
+      "uvlock": true
+    },
+    "casing=9,facing=south": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 180,
+      "uvlock": true
+    },
+    "casing=9,facing=west": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 270,
+      "uvlock": true
+    },
+    "casing=9,facing=up": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 270,
+      "uvlock": true
+    },
+    "casing=9,facing=down": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 90,
+      "uvlock": true
+    },
+    "casing=10,facing=north": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv"
+    },
+    "casing=10,facing=east": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 90,
+      "uvlock": true
+    },
+    "casing=10,facing=south": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 180,
+      "uvlock": true
+    },
+    "casing=10,facing=west": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 270,
+      "uvlock": true
+    },
+    "casing=10,facing=up": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 270,
+      "uvlock": true
+    },
+    "casing=10,facing=down": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 90,
+      "uvlock": true
+    },
+    "casing=11,facing=north": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv"
+    },
+    "casing=11,facing=east": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 90,
+      "uvlock": true
+    },
+    "casing=11,facing=south": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 180,
+      "uvlock": true
+    },
+    "casing=11,facing=west": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 270,
+      "uvlock": true
+    },
+    "casing=11,facing=up": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 270,
+      "uvlock": true
+    },
+    "casing=11,facing=down": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 90,
+      "uvlock": true
+    },
+    "casing=12,facing=north": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv"
+    },
+    "casing=12,facing=east": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 90,
+      "uvlock": true
+    },
+    "casing=12,facing=south": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 180,
+      "uvlock": true
+    },
+    "casing=12,facing=west": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 270,
+      "uvlock": true
+    },
+    "casing=12,facing=up": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 270,
+      "uvlock": true
+    },
+    "casing=12,facing=down": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 90,
+      "uvlock": true
+    },
+    "casing=13,facing=north": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv"
+    },
+    "casing=13,facing=east": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 90,
+      "uvlock": true
+    },
+    "casing=13,facing=south": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 180,
+      "uvlock": true
+    },
+    "casing=13,facing=west": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 270,
+      "uvlock": true
+    },
+    "casing=13,facing=up": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 270,
+      "uvlock": true
+    },
+    "casing=13,facing=down": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 90,
+      "uvlock": true
+    },
+    "casing=14,facing=north": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv"
+    },
+    "casing=14,facing=east": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 90,
+      "uvlock": true
+    },
+    "casing=14,facing=south": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 180,
+      "uvlock": true
+    },
+    "casing=14,facing=west": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 270,
+      "uvlock": true
+    },
+    "casing=14,facing=up": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 270,
+      "uvlock": true
+    },
+    "casing=14,facing=down": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 90,
+      "uvlock": true
+    },
+    "casing=15,facing=north": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv"
+    },
+    "casing=15,facing=east": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 90,
+      "uvlock": true
+    },
+    "casing=15,facing=south": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 180,
+      "uvlock": true
+    },
+    "casing=15,facing=west": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 270,
+      "uvlock": true
+    },
+    "casing=15,facing=up": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 270,
+      "uvlock": true
+    },
+    "casing=15,facing=down": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 90,
+      "uvlock": true
+    },
+    "casing=16,facing=north": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv"
+    },
+    "casing=16,facing=east": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 90,
+      "uvlock": true
+    },
+    "casing=16,facing=south": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 180,
+      "uvlock": true
+    },
+    "casing=16,facing=west": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 270,
+      "uvlock": true
+    },
+    "casing=16,facing=up": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 270,
+      "uvlock": true
+    },
+    "casing=16,facing=down": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 90,
+      "uvlock": true
+    },
+    "casing=17,facing=north": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv"
+    },
+    "casing=17,facing=east": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 90,
+      "uvlock": true
+    },
+    "casing=17,facing=south": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 180,
+      "uvlock": true
+    },
+    "casing=17,facing=west": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "y": 270,
+      "uvlock": true
+    },
+    "casing=17,facing=up": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 270,
+      "uvlock": true
+    },
+    "casing=17,facing=down": {
+      "model": "goldenparadigm:block/multiblock/gt_port_item_input_uxv",
+      "x": 90,
+      "uvlock": true
+    }
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "type": "goldenparadigm:chemical_reaction",
+  "inputs": [
+    {
+      "item": "minecraft:wither_skeleton_skull",
+      "count": 3,
+      "chance": 0.8
+    },
+    {
+      "item": "minecraft:soul_sand",
+      "count": 4,
+      "chance": 0.6
+    },
+    {
+      "essentia": "thaumcraft:perditio",
+      "amount": 5,
+      "chance": 0.1
+    },
+    {
+      "fluid": "minecraft:lava",
+      "amount": 1000,
+      "chance": 0.0
+    }
+  ],
+  "outputs": [
+    {
+      "item": "minecraft:nether_star",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "item": "forbiddenmagic:pride_shard",
+      "count": 2,
+      "chance": 0.5
+    },
+    {
+      "essentia": "thaumcraft:infernus",
+      "amount": 10,
+      "chance": 0.1
+    },
+    {
+      "fluid": "minecraft:water",
+      "amount": 800,
+      "chance": 0.01
+    }
+  ],
+  "processing_time": 20,
+  "energy_per_tick": 480
+}

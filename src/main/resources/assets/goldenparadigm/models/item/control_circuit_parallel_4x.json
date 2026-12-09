@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "goldenparadigm:item/multiblock/control_circuit_base",
+    "layer1": "goldenparadigm:item/multiblock/cc_parallel_4x"
+  }
+}

@@ -3,12 +3,19 @@
   "minVersion": "0.8",
   "package": "net.fodoth.skina.goldenparadigm.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [],
+  "mixins": [
+    "jade.GeneralPortMekanismDataMixin",
+    "jade.GeneralPortMekanismPanelMixin",
+    "jade.GeneralPortStoragePanelMixin",
+    "tmrv.TmrvRecipeSetPluginMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   },
   "overwrites": {
     "requireAnnotations": true
   },
-  "client": []
+  "client": [
+    "emi.GPReactionScrollMixin"
+  ]
 }

@@ -1,0 +1,30 @@
+{
+  "layers": [
+    [
+      "xxx",
+      "xxx",
+      "xxx"
+    ],
+    [
+      "xxx",
+      "xox",
+      "xax"
+    ],
+    [
+      "xxx",
+      "xbx",
+      "xxx"
+    ]
+  ],
+  "keys": {
+    "a": {
+      "block": "goldenparadigm:chemical_plant_controller"
+    },
+    "b": {
+      "block": "goldenparadigm:coil_copper"
+    },
+    "x": "#goldenparadigm:multiblock/casing"
+  },
+  "master": "a",
+  "any": "o"
+}

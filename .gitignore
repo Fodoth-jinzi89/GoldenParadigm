@@ -28,6 +28,7 @@ replay_pid*
 # =========================
 run/
 runs/
+run-gametest/
 logs/
 crash-reports/
 saves/

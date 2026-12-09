@@ -105,11 +105,17 @@ gradle 用 `127.0.0.1:10809`，git 用 `socks5://127.0.0.1:10808`。不要在项
 
 ## 测试
 
-没有正式测试套件。验证手段：
+正式的机器逻辑验证走 NeoForge GameTest（`gradlew runGameTestServer`），
+测试类放在 `gametest/`，使用 `data/goldenparadigm/structure/empty.nbt` 模板。
+`build.gradle` 里的 `gameTestServer` run 就是为此存在的。
+
+常用验证手段：
 
 - `gradlew build`
-- `gradlew runClient` 进游戏实测
-- 日志：`run/logs/latest.log`、`run/logs/debug.log`、`run/crash-reports/`
+- `gradlew runGameTestServer`：多方块成型、端口取放、配方开工与产物断言
+- `gradlew runClient` 进游戏实测界面与贴图
+- 日志：`run/logs/latest.log`、`run/logs/debug.log`、`run/crash-reports/`、
+  `run-gametest/logs/`
 - 改 CTM 时必须进游戏看贴图是否真的连上，编译通过不代表生效；日志里搜 `[GP-CTM]`
   可以确认机壳数量、图纸宽度与布局。
 

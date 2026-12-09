@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "#goldenparadigm:multiblock/ports",
+    "goldenparadigm:shell_pe"
+  ]
+}

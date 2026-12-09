@@ -8,6 +8,7 @@ NeoForge 1.21.1 的多方块结构与连接纹理（CTM）实现，从 GoldenTwe
 
 ```
 gradlew build
+gradlew runGameTestServer
 gradlew runClient
 gradlew runServer
 ```
@@ -34,6 +35,18 @@ src/main/java/net/fodoth/skina/goldenparadigm/
 ├── mixin/        Mixin 注入
 └── util/         共享工具
 ```
+
+## 测试
+
+正式的机器逻辑验证走 NeoForge GameTest：
+
+```
+gradlew runGameTestServer
+```
+
+测试类在 `src/main/java/net/fodoth/skina/goldenparadigm/gametest/`，使用
+`data/goldenparadigm/structure/empty.nbt` 模板。现有 `GPReactorGameTests` 会搭出
+3×3×3 基础反应釜、注入铁/水/能量，并断言产出金锭与岩浆。
 
 ## 运行时测试（runClient）
 
