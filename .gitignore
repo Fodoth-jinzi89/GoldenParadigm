@@ -1,0 +1,116 @@
+# =========================
+# IntelliJ IDEA
+# =========================
+.idea/
+.idea_modules/
+*.iml
+out/
+
+# =========================
+# Gradle
+# =========================
+.gradle/
+build/
+**/build/
+bin/
+
+# Gradle Wrapper
+!gradlew
+!gradlew.bat
+!gradle/wrapper/gradle-wrapper.properties
+
+# JVM crash logs
+hs_err_pid*
+replay_pid*
+
+# =========================
+# Minecraft / NeoForge
+# =========================
+run/
+runs/
+logs/
+crash-reports/
+saves/
+screenshots/
+
+# Local runtime/cache
+local/
+kubejs/exported/
+
+# Generated game data
+generated/
+src/generated/
+
+# =========================
+# Forge / NeoForge cache
+# =========================
+.minecraftforge/
+libraries/
+
+# =========================
+# VSCode / Eclipse / OS
+# =========================
+.vscode/
+.eclipse/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# =========================
+# Temporary files
+# =========================
+*.log
+*.tmp
+*.temp
+*.bak
+*.swp
+*.class
+*.hprof
+*.lck
+
+# =========================
+# Packaging
+# =========================
+*.jar
+
+# 保留 Gradle Wrapper（libs/ 下的第三方模组 jar 不随仓库分发，见 libs/README.md）
+!gradle/wrapper/gradle-wrapper.jar
+
+# =========================
+# 本地编译依赖（第三方模组 jar，不随仓库分发）
+# =========================
+libs/*
+!libs/README.md
+
+# =========================
+# Environment files
+# =========================
+.env
+.env.*
+
+# 发布平台凭证（CurseForge / Modrinth token）
+publish-credentials.properties
+
+# =========================
+# Python
+# =========================
+__pycache__/
+*.py[cod]
+
+# =========================
+# 本地工具/Agent 配置
+# =========================
+.deepcode/
+.commandcode/
+.mixin.out/
+
+# =========================
+# 美术源文件（绘制工程，不入库；成品在 src/main/resources 下）
+# =========================
+/arts/
+
+# =========================
+# 根目录随手草稿（txt / html）
+# =========================
+/*.txt
+/*.html
