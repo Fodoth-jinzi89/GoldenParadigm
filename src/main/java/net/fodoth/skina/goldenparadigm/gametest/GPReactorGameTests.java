@@ -1,18 +1,13 @@
 package net.fodoth.skina.goldenparadigm.gametest;
-
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
+import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBE;
+import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBlock;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.*;
+import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureOrientation;
+import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePattern;
+import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePatterns;
 import net.fodoth.skina.goldenparadigm.registry.GPBlocks;
-import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockOrientation;
-import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockPattern;
-import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockPatterns;
-import net.fodoth.skina.goldenparadigm.multiblock.api.PortKind;
-import net.fodoth.skina.goldenparadigm.multiblock.api.PortMode;
-import net.fodoth.skina.goldenparadigm.multiblock.api.PortTier;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.block.GPCoilBlock;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.block.GPBasicChemicalReactorBlock;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.be.GPBasicChemicalReactorBE;
-import net.fodoth.skina.goldenparadigm.multiblock.port.block.GPPortBlock;
-import net.fodoth.skina.goldenparadigm.multiblock.port.be.GPPortBlockEntity;
+import net.fodoth.skina.goldenparadigm.impl.common.shell.block.GPCoilBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -56,14 +51,14 @@ public final class GPReactorGameTests {
     private static void runReactor(GameTestHelper helper, boolean general) {
         ServerLevel level = helper.getLevel();
         BlockPos master = helper.absolutePos(MASTER_RELATIVE);
-        MultiblockPattern pattern = MultiblockPatterns.layout(
+        GPStructurePattern pattern = GPStructurePatterns.layout(
                 ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID, "chemical_reactor"));
         helper.assertTrue(pattern != null, "chemical_reactor structure must be loaded");
 
-        Direction forwards = MultiblockOrientation.patternForwards(Direction.NORTH);
+        Direction forwards = GPStructureOrientation.patternForwards(Direction.NORTH);
         Direction up = Direction.UP;
-        MultiblockPattern.Master masterCell = pattern.master();
-        BlockPos anchor = MultiblockOrientation.frontTopLeft(master, forwards, up, false,
+        GPStructurePattern.Master masterCell = pattern.master();
+        BlockPos anchor = GPStructureOrientation.frontTopLeft(master, forwards, up, false,
                 masterCell.column(), pattern.height() - 1 - masterCell.layer(),
                 pattern.depth() - 1 - masterCell.row());
 
@@ -73,7 +68,7 @@ public final class GPReactorGameTests {
             for (int row = 0; row < pattern.depth(); row++) {
                 for (int column = 0; column < pattern.width(); column++) {
                     char symbol = pattern.symbolAt(column, layer, row);
-                    BlockPos pos = MultiblockOrientation.cell(anchor, forwards, up, false,
+                    BlockPos pos = GPStructureOrientation.cell(anchor, forwards, up, false,
                             pattern.height(), pattern.depth(), column, layer, row);
                     if (pattern.isWildcard(symbol)) {
                         level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
@@ -83,15 +78,15 @@ public final class GPReactorGameTests {
                         level.setBlock(pos, GPBlocks.COIL_COPPER.get().defaultBlockState()
                                 .setValue(GPCoilBlock.LIT, false), 3);
                     } else if (portIndex < 5) {
-                        PortKind kind = general
-                                ? PortKind.GENERAL
+                        GPPortKind kind = general
+                                ? GPPortKind.GENERAL
                                 : switch (portIndex) {
-                                    case 0, 3 -> PortKind.ITEM;
-                                    case 1, 4 -> PortKind.FLUID;
-                                    default -> PortKind.ENERGY;
+                                    case 0, 3 -> GPPortKind.ITEM;
+                                    case 1, 4 -> GPPortKind.FLUID;
+                                    default -> GPPortKind.ENERGY;
                                 };
-                        PortMode mode = portIndex < 3 ? PortMode.INPUT : PortMode.OUTPUT;
-                        PortTier tier = general ? PortTier.MV : PortTier.ULV;
+                        GPPortMode mode = portIndex < 3 ? GPPortMode.INPUT : GPPortMode.OUTPUT;
+                        GPPortTier tier = general ? GPPortTier.MV : GPPortTier.ULV;
                         Block block = GPBlocks.PORT_BLOCKS.get(kind)
                                 .get(mode).get(tier).get();
                         level.setBlock(pos, portState(block), 3);
@@ -105,9 +100,9 @@ public final class GPReactorGameTests {
         }
 
         helper.runAfterDelay(10, () -> {
-            helper.assertTrue(level.getBlockEntity(master) instanceof GPBasicChemicalReactorBE,
+            helper.assertTrue(level.getBlockEntity(master) instanceof AbstractGPHostBE,
                     "controller block entity must exist");
-            GPBasicChemicalReactorBE machine = (GPBasicChemicalReactorBE) level.getBlockEntity(master);
+            AbstractGPHostBE machine = (AbstractGPHostBE) level.getBlockEntity(master);
             helper.assertTrue(machine.formStructure(null), "structure must form");
             helper.assertTrue(machine.isFormed(), "machine must report formed");
             machine.refreshStructure();
@@ -115,9 +110,9 @@ public final class GPReactorGameTests {
 
         long[] waterBefore = new long[1];
         helper.runAfterDelay(20, () -> {
-            GPPortBlockEntity itemIn = (GPPortBlockEntity) level.getBlockEntity(ports[0]);
-            GPPortBlockEntity fluidIn = (GPPortBlockEntity) level.getBlockEntity(ports[1]);
-            GPPortBlockEntity energyIn = (GPPortBlockEntity) level.getBlockEntity(ports[2]);
+            AbstractGPPortBE itemIn = (AbstractGPPortBE) level.getBlockEntity(ports[0]);
+            AbstractGPPortBE fluidIn = (AbstractGPPortBE) level.getBlockEntity(ports[1]);
+            AbstractGPPortBE energyIn = (AbstractGPPortBE) level.getBlockEntity(ports[2]);
             itemIn.itemHandler().insertItem(0, new ItemStack(Items.IRON_INGOT, 4), false);
             // 总成按格分配容量，单次 fill 可能只进一部分；补到 1000 mB 为止。
             for (int i = 0; i < 20; i++) {
@@ -130,7 +125,7 @@ public final class GPReactorGameTests {
             for (int i = 0; i < 200 && energyIn.energyStorage().receiveEnergy(100000, false) > 0; i++) {
                 // 每次只接收 transfer，循环灌满。
             }
-            if (level.getBlockEntity(master) instanceof GPBasicChemicalReactorBE machine) {
+            if (level.getBlockEntity(master) instanceof AbstractGPHostBE machine) {
                 machine.refreshStructure();
             }
         });
@@ -142,7 +137,7 @@ public final class GPReactorGameTests {
             helper.assertTrue(fluid.getFluid() == Fluids.LAVA && fluid.getAmount() == 500,
                     "expected 500 mB lava, got " + fluid);
             // 跨格扣水：总成把水拆在多个格里，消耗必须把 1000 mB 全部扣掉。
-            GPPortBlockEntity fluidIn = (GPPortBlockEntity) level.getBlockEntity(ports[1]);
+            AbstractGPPortBE fluidIn = (AbstractGPPortBE) level.getBlockEntity(ports[1]);
             long left = totalFluid(fluidIn, general, Fluids.WATER);
             helper.assertTrue(left == waterBefore[0] - 1000,
                     "expected 1000 mB water consumed, before=" + waterBefore[0]
@@ -151,7 +146,7 @@ public final class GPReactorGameTests {
         });
     }
 
-    private static long totalFluid(GPPortBlockEntity port, boolean general,
+    private static long totalFluid(AbstractGPPortBE port, boolean general,
                                    net.minecraft.world.level.material.Fluid wanted) {
         IFluidHandler handler = general ? port.generalStorage().fluids() : port.fluidHandler();
         if (handler == null) {
@@ -169,7 +164,7 @@ public final class GPReactorGameTests {
 
     private static ItemStack firstItem(ServerLevel level, BlockPos[] ports, boolean general) {
         for (int index = 3; index < ports.length; index++) {
-            if (!(level.getBlockEntity(ports[index]) instanceof GPPortBlockEntity port)) {
+            if (!(level.getBlockEntity(ports[index]) instanceof AbstractGPPortBE port)) {
                 continue;
             }
             if (!general) {
@@ -195,7 +190,7 @@ public final class GPReactorGameTests {
     private static FluidStack firstFluid(ServerLevel level, BlockPos[] ports, boolean general,
                                          net.minecraft.world.level.material.Fluid wanted) {
         for (int index = 3; index < ports.length; index++) {
-            if (!(level.getBlockEntity(ports[index]) instanceof GPPortBlockEntity port)) {
+            if (!(level.getBlockEntity(ports[index]) instanceof AbstractGPPortBE port)) {
                 continue;
             }
             IFluidHandler handler = general ? port.generalStorage().fluids() : port.fluidHandler();
@@ -214,15 +209,15 @@ public final class GPReactorGameTests {
 
     private static BlockState controllerState() {
         return GPBlocks.BASIC_REACTOR.get().defaultBlockState()
-                .setValue(GPBasicChemicalReactorBlock.FACING, Direction.NORTH)
-                .setValue(GPBasicChemicalReactorBlock.MIRRORED, false)
-                .setValue(GPBasicChemicalReactorBlock.ROLL, 0)
-                .setValue(GPBasicChemicalReactorBlock.FORMED, false);
+                .setValue(AbstractGPHostBlock.FACING, Direction.NORTH)
+                .setValue(AbstractGPHostBlock.MIRRORED, false)
+                .setValue(AbstractGPHostBlock.ROLL, 0)
+                .setValue(AbstractGPHostBlock.FORMED, false);
     }
 
     private static BlockState portState(Block block) {
         return block.defaultBlockState()
-                .setValue(GPPortBlock.FACING, Direction.NORTH)
-                .setValue(GPPortBlock.CASING, 0);
+                .setValue(AbstractGPPortBlock.FACING, Direction.NORTH)
+                .setValue(AbstractGPPortBlock.CASING, 0);
     }
 }

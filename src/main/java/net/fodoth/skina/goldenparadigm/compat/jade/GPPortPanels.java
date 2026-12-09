@@ -1,7 +1,7 @@
 package net.fodoth.skina.goldenparadigm.compat.jade;
 
-import net.fodoth.skina.goldenparadigm.multiblock.api.PortKind;
-import net.fodoth.skina.goldenparadigm.multiblock.port.block.GPPortBlock;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortKind;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.AbstractGPPortBlock;
 import snownee.jade.api.Accessor;
 import snownee.jade.api.BlockAccessor;
 
@@ -13,7 +13,7 @@ public final class GPPortPanels {
 
     public static boolean isAssembly(Accessor<?> accessor) {
         return accessor instanceof BlockAccessor block
-                && block.getBlock() instanceof GPPortBlock port
-                && port.kind() == PortKind.GENERAL;
+                && block.getBlock() instanceof AbstractGPPortBlock port
+                && port.kind() == GPPortKind.GENERAL;
     }
 }

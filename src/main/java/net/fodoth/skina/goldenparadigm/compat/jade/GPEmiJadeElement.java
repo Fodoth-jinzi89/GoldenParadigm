@@ -3,7 +3,7 @@ package net.fodoth.skina.goldenparadigm.compat.jade;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.emi.emi.api.stack.EmiIngredient;
 import net.fodoth.skina.goldenparadigm.compat.emi.GPEmiStacks;
-import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPRecipeStack;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.phys.Vec2;

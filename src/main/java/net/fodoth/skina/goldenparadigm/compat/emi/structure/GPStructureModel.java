@@ -1,9 +1,9 @@
 package net.fodoth.skina.goldenparadigm.compat.emi.structure;
 
-import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockCandidates;
-import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockPattern;
-import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockPatterns;
-import net.fodoth.skina.goldenparadigm.multiblock.projector.GPMultiblockBuilder;
+import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureCandidates;
+import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePattern;
+import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePatterns;
+import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -65,7 +65,7 @@ public final class GPStructureModel {
 
     @Nullable
     public static GPStructureModel of(ResourceLocation structureId) {
-        MultiblockPattern pattern = MultiblockPatterns.layout(structureId);
+        GPStructurePattern pattern = GPStructurePatterns.layout(structureId);
         if (pattern == null) {
             return null;
         }
@@ -85,7 +85,7 @@ public final class GPStructureModel {
                     BlockPos pos = new BlockPos(column, layer, row);
                     BlockState drawn = pattern.stateAt(symbol) == null
                             ? faceCamera(state)
-                            : GPMultiblockBuilder.applyDeclaredState(pattern.stateAt(symbol),
+                            : GPStructureBuilder.applyDeclaredState(pattern.stateAt(symbol),
                                     state.getBlock());
                     cells.add(new Cell(pos, drawn, candidates(pattern.keyAt(symbol))));
                 }
@@ -94,7 +94,7 @@ public final class GPStructureModel {
         if (cells.isEmpty()) {
             return null;
         }
-        MultiblockPattern.Master master = pattern.master();
+        GPStructurePattern.Master master = pattern.master();
         return new GPStructureModel(cells,
                 new BlockPos(master.column(), master.layer(), master.row()),
                 pattern.width(), pattern.height(), pattern.depth());
@@ -188,7 +188,7 @@ public final class GPStructureModel {
     }
 
     private static List<ItemStack> candidates(@Nullable String key) {
-        return MultiblockCandidates.forKey(key);
+        return GPStructureCandidates.forKey(key);
     }
 
     @Nullable
@@ -205,7 +205,7 @@ public final class GPStructureModel {
             return null;
         }
         return BuiltInRegistries.BLOCK.getOptional(id)
-                .map(block -> GPMultiblockBuilder.applyDeclaredState(declared, block))
+                .map(block -> GPStructureBuilder.applyDeclaredState(declared, block))
                 .orElse(null);
     }
 

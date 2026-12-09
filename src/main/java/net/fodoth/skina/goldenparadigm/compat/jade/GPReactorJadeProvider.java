@@ -1,8 +1,8 @@
 package net.fodoth.skina.goldenparadigm.compat.jade;
+import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBE;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.be.GPBasicChemicalReactorBE;
-import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPRecipeStack;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -54,7 +54,7 @@ public final class GPReactorJadeProvider implements IServerDataProvider<BlockAcc
 
     @Override
     public void appendServerData(CompoundTag tag, BlockAccessor accessor) {
-        if (!(accessor.getBlockEntity() instanceof GPBasicChemicalReactorBE machine)) {
+        if (!(accessor.getBlockEntity() instanceof AbstractGPHostBE machine)) {
             return;
         }
 

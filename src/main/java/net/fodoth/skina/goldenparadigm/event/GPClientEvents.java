@@ -1,14 +1,14 @@
 package net.fodoth.skina.goldenparadigm.event;
-import net.fodoth.skina.goldenparadigm.client.gui.GPPortScreens;
+import net.fodoth.skina.goldenparadigm.api.multiblock.gui.port.GPPortScreens;
 import net.fodoth.skina.goldenparadigm.registry.GPBlocks;
 import net.fodoth.skina.goldenparadigm.registry.GPItems;
 import net.fodoth.skina.goldenparadigm.registry.GPMenus;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.client.gui.GPAdvancedReactorScreen;
-import net.fodoth.skina.goldenparadigm.client.gui.GPMachineScreen;
-import net.fodoth.skina.goldenparadigm.client.gui.GPVacuumCoolerScreen;
-import net.fodoth.skina.goldenparadigm.multiblock.api.PortTier;
+import net.fodoth.skina.goldenparadigm.impl.client.gui.GPAdvancedReactorScreen;
+import net.fodoth.skina.goldenparadigm.impl.client.gui.GPBasicChemicalReactorScreen;
+import net.fodoth.skina.goldenparadigm.impl.client.gui.GPVacuumCoolerScreen;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortTier;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -33,7 +33,7 @@ public final class GPClientEvents {
 
     @SubscribeEvent
     public static void registerScreens(RegisterMenuScreensEvent event) {
-        event.register(GPMenus.BASIC_REACTOR.get(), GPMachineScreen::new);
+        event.register(GPMenus.BASIC_REACTOR.get(), GPBasicChemicalReactorScreen::new);
         event.register(GPMenus.ADVANCED_REACTOR.get(), GPAdvancedReactorScreen::new);
         event.register(GPMenus.VACUUM_COOLER.get(), GPVacuumCoolerScreen::new);
         event.register(GPMenus.PORT.get(), GPPortScreens::create);
@@ -45,7 +45,7 @@ public final class GPClientEvents {
      * <p>MAX 返回白色：它的环是自带颜色的动画贴图，染色会把它压暗并把某一瞬间的光谱
      * 烘进网格里（网格只建一次）。{@code fixedColour} 正好就是那个平的白色。</p>
      */
-    private static int tintOf(PortTier tier) {
+    private static int tintOf(GPPortTier tier) {
         return 0xFF000000 | tier.colours().fixedColour();
     }
 

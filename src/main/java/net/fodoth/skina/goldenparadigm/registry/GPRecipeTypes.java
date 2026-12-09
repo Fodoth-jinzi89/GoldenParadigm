@@ -4,7 +4,7 @@ import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPRecipe;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipe;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredRegister;

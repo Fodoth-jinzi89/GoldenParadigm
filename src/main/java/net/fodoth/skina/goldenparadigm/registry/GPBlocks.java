@@ -1,18 +1,20 @@
 package net.fodoth.skina.goldenparadigm.registry;
+import net.fodoth.skina.goldenparadigm.api.ctm.CTConnectedBlock;
+import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBlock;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.ctm.CTTypes;
-import net.fodoth.skina.goldenparadigm.multiblock.api.ColorTier;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.block.GPBasicChemicalReactorBlock;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.be.GPBasicChemicalReactorBE;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.be.GPAdvancedChemicalReactorBlockBE;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.be.GPVacuumCoolerBlockBE;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.block.GPCoilBlock;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.block.GPShellBlock;
-import net.fodoth.skina.goldenparadigm.multiblock.api.PortKind;
-import net.fodoth.skina.goldenparadigm.multiblock.api.PortMode;
-import net.fodoth.skina.goldenparadigm.multiblock.api.PortTier;
-import net.fodoth.skina.goldenparadigm.multiblock.port.block.GPPortBlock;
+import net.fodoth.skina.goldenparadigm.api.ctm.CTTypes;
+import net.fodoth.skina.goldenparadigm.api.multiblock.tier.GPColorTier;
+import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPBasicChemicalReactorBE;
+import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPAdvancedChemicalReactorBlockBE;
+import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPVacuumCoolerBlockBE;
+import net.fodoth.skina.goldenparadigm.impl.common.shell.block.GPCoilBlock;
+import net.fodoth.skina.goldenparadigm.impl.common.shell.block.GPShellBlock;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortKind;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortMode;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortTier;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.AbstractGPPortBlock;
+import net.fodoth.skina.goldenparadigm.impl.common.port.GPPortBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -37,7 +39,7 @@ public final class GPBlocks {
      * 全部机壳，顺序就是创造栏里的顺序：先是通用仓，然后是十五级电压机壳，最后是三种旧材质。
      *
      * <p>顺序只决定创造栏的排列。注册一种机壳依然是「实现
-     * {@link net.fodoth.skina.goldenparadigm.ctm.CTConnectedBlock}」就够了：模型包装与贴图解析看的是
+     * {@link CTConnectedBlock}」就够了：模型包装与贴图解析看的是
      * 方块注册表，不是这张表。</p>
      *
      * <p>id 沿用旧模组是有意的，因为机壳绘制的贴图由 id 推导——
@@ -82,26 +84,26 @@ public final class GPBlocks {
 
     public static final Map<String, DeferredBlock<GPShellBlock>> CASINGS;
 
-    public static final DeferredBlock<GPBasicChemicalReactorBlock> BASIC_REACTOR =
+    public static final DeferredBlock<AbstractGPHostBlock> BASIC_REACTOR =
             BLOCKS.register("chemical_plant_controller",
-                    () -> new GPBasicChemicalReactorBlock(properties(),
+                    () -> new AbstractGPHostBlock(properties(),
                             "chemical_reactor", GPBasicChemicalReactorBE::new,
                             GPBlocks.SHELL_PE));
 
-    public static final DeferredBlock<GPBasicChemicalReactorBlock> ADVANCED_REACTOR =
+    public static final DeferredBlock<AbstractGPHostBlock> ADVANCED_REACTOR =
             BLOCKS.register("advanced_chemical_plant_controller",
-                    () -> new GPBasicChemicalReactorBlock(properties(),
+                    () -> new AbstractGPHostBlock(properties(),
                             "advanced_chemical_reactor", GPAdvancedChemicalReactorBlockBE::new,
                             GPBlocks.SHELL_PP));
 
-    public static final DeferredBlock<GPBasicChemicalReactorBlock> VACUUM_COOLER =
+    public static final DeferredBlock<AbstractGPHostBlock> VACUUM_COOLER =
             BLOCKS.register("vacuum_cooler_controller",
-                    () -> new GPBasicChemicalReactorBlock(properties(),
+                    () -> new AbstractGPHostBlock(properties(),
                             "vacuum_cooler", GPVacuumCoolerBlockBE::new,
                             GPBlocks.SHELL_ALUMINUM));
 
     /** 电压机壳的 id 到等级；旧材质与通用仓不在其中，它们没有电压。 */
-    static final Map<String, ColorTier> TIER_BY_ID = buildTierIds();
+    static final Map<String, GPColorTier> TIER_BY_ID = buildTierIds();
 
     static {
         Map<String, DeferredBlock<GPShellBlock>> blocks = new LinkedHashMap<>();
@@ -124,7 +126,7 @@ public final class GPBlocks {
         all.add(SHELL_PE);
         all.add(SHELL_PP);
         all.add(SHELL_ALUMINUM);
-        for (ColorTier tier : ColorTier.values()) {
+        for (GPColorTier tier : GPColorTier.values()) {
             all.add(CASINGS.get("shell_" + tier.id()));
         }
         PORT_CASINGS = List.copyOf(all);
@@ -133,15 +135,15 @@ public final class GPBlocks {
     public static final DeferredBlock<GPCoilBlock> COIL_COPPER =
             BLOCKS.register("coil_copper", () -> new GPCoilBlock(properties()));
 
-    public static final Map<PortKind, Map<PortMode, Map<PortTier, DeferredBlock<GPPortBlock>>>> PORT_BLOCKS =
-            new EnumMap<>(PortKind.class);
+    public static final Map<GPPortKind, Map<GPPortMode, Map<GPPortTier, DeferredBlock<AbstractGPPortBlock>>>> PORT_BLOCKS =
+            new EnumMap<>(GPPortKind.class);
 
     static {
-        for (PortKind kind : PortKind.values()) {
-            Map<PortMode, Map<PortTier, DeferredBlock<GPPortBlock>>> modes = new EnumMap<>(PortMode.class);
-            for (PortMode mode : PortMode.values()) {
-                Map<PortTier, DeferredBlock<GPPortBlock>> blocks = new EnumMap<>(PortTier.class);
-                for (PortTier tier : PortTier.values()) {
+        for (GPPortKind kind : GPPortKind.values()) {
+            Map<GPPortMode, Map<GPPortTier, DeferredBlock<AbstractGPPortBlock>>> modes = new EnumMap<>(GPPortMode.class);
+            for (GPPortMode mode : GPPortMode.values()) {
+                Map<GPPortTier, DeferredBlock<AbstractGPPortBlock>> blocks = new EnumMap<>(GPPortTier.class);
+                for (GPPortTier tier : GPPortTier.values()) {
                     String name = "gt_port_" + kind.id() + "_" + mode.name().toLowerCase(java.util.Locale.ROOT)
                             + "_" + tier.id();
                     blocks.put(tier, BLOCKS.register(name,
@@ -156,9 +158,9 @@ public final class GPBlocks {
     private GPBlocks() {
     }
 
-    private static Map<String, ColorTier> buildTierIds() {
-        Map<String, ColorTier> map = new LinkedHashMap<>();
-        for (ColorTier tier : ColorTier.values()) {
+    private static Map<String, GPColorTier> buildTierIds() {
+        Map<String, GPColorTier> map = new LinkedHashMap<>();
+        for (GPColorTier tier : GPColorTier.values()) {
             map.put("shell_" + tier.id(), tier);
         }
         return Collections.unmodifiableMap(map);
@@ -195,17 +197,17 @@ public final class GPBlocks {
 
     private static final int TIERED_CASING_OFFSET = 3;
 
-    public static int tierShellIndex(ColorTier tier) {
+    public static int tierShellIndex(GPColorTier tier) {
         return TIERED_CASING_OFFSET + tier.ordinal();
     }
 
-    public static Block tierShell(ColorTier tier) {
+    public static Block tierShell(GPColorTier tier) {
         return casingAt(tierShellIndex(tier));
     }
 
     public static void logSummary() {
         GoldenParadigm.LOGGER.info("[GP-MB] ports registered: {} kinds x {} modes x {} tiers",
-                PortKind.values().length, PortMode.values().length, PortTier.values().length);
+                GPPortKind.values().length, GPPortMode.values().length, GPPortTier.values().length);
     }
     public static void register(IEventBus modBus) {
         BLOCKS.register(modBus);

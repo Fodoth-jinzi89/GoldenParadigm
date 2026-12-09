@@ -10,7 +10,7 @@ import mekanism.api.MekanismAPI;
 import mekanism.client.recipe_viewer.emi.ChemicalEmiStack;
 import mekanism.client.recipe_viewer.emi.MekanismEmiHelper;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPRecipeStack;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;

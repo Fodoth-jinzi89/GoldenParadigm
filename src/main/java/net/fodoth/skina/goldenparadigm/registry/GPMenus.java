@@ -3,9 +3,10 @@ package net.fodoth.skina.goldenparadigm.registry;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.inventory.MenuType;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.inventory.GPMultiblockMenu;
-import net.fodoth.skina.goldenparadigm.multiblock.api.PortKind;
-import net.fodoth.skina.goldenparadigm.multiblock.port.inventory.GPPortMenu;
+import net.fodoth.skina.goldenparadigm.impl.common.host.inventory.GPMultiblockMenu;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortKind;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.AbstractGPPortMenu;
+import net.fodoth.skina.goldenparadigm.impl.common.port.GPPortMenu;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.bus.api.IEventBus;
@@ -34,10 +35,10 @@ public final class GPMenus {
                             GPMultiblockMenu.create(vacuumMenuType(), containerId, inventory,
                                     data.readBlockPos())));
 
-    public static final DeferredHolder<MenuType<?>, MenuType<GPPortMenu>> PORT =
+    public static final DeferredHolder<MenuType<?>, MenuType<AbstractGPPortMenu>> PORT =
             MENU_TYPES.register("gt_port", () -> IMenuTypeExtension.create(
                     (id, inventory, data) -> new GPPortMenu(id, inventory,
-                            data.readBlockPos(), data.readEnum(PortKind.class),
+                            data.readBlockPos(), data.readEnum(GPPortKind.class),
                             data.readVarInt())));
     private static MenuType<?> advancedMenuType() {
         return ADVANCED_REACTOR.get();

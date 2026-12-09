@@ -7,9 +7,9 @@ import dev.emi.emi.api.widget.SlotWidget;
 import dev.emi.emi.api.widget.Widget;
 import dev.emi.emi.api.widget.WidgetHolder;
 import net.fodoth.skina.goldenparadigm.registry.GPItems;
-import net.fodoth.skina.goldenparadigm.multiblock.api.PortKind;
-import net.fodoth.skina.goldenparadigm.multiblock.api.PortMode;
-import net.fodoth.skina.goldenparadigm.multiblock.port.block.GPPortBlock;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortKind;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortMode;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.AbstractGPPortBlock;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -44,9 +44,9 @@ public class GPStructureCandidateColumn extends Widget {
     private static final int SECOND_ROW_HEIGHT = 17;
 
     /** 家族顺序，和主项目一致：先物品，再流体、能量、化学品、源质、通用。 */
-    private static final PortKind[] FAMILY_KINDS = {
-            PortKind.ITEM, PortKind.FLUID, PortKind.ENERGY, PortKind.CHEMICAL,
-            PortKind.ESSENTIA, PortKind.GENERAL};
+    private static final GPPortKind[] FAMILY_KINDS = {
+            GPPortKind.ITEM, GPPortKind.FLUID, GPPortKind.ENERGY, GPPortKind.CHEMICAL,
+            GPPortKind.ESSENTIA, GPPortKind.GENERAL};
 
     private final int x;
     private final int y;
@@ -130,8 +130,8 @@ public class GPStructureCandidateColumn extends Widget {
         this.casings = List.copyOf(shellEntries);
 
         List<ItemStack> familyEntries = new ArrayList<>();
-        for (PortKind kind : FAMILY_KINDS) {
-            for (PortMode mode : PortMode.values()) {
+        for (GPPortKind kind : FAMILY_KINDS) {
+            for (GPPortMode mode : GPPortMode.values()) {
                 if (!acceptsFamily(kind, mode)) {
                     continue;
                 }
@@ -333,7 +333,7 @@ public class GPStructureCandidateColumn extends Widget {
         List<ItemStack> ports = new ArrayList<>();
         for (ItemStack stack : this.accepted) {
             if (stack.getItem() instanceof BlockItem item
-                    && item.getBlock() instanceof GPPortBlock port) {
+                    && item.getBlock() instanceof AbstractGPPortBlock port) {
                 String id = familyId(port.kind(), port.mode());
                 if (id.equals(key)) {
                     ports.add(stack);
@@ -343,10 +343,10 @@ public class GPStructureCandidateColumn extends Widget {
         return ports;
     }
 
-    private boolean acceptsFamily(PortKind kind, PortMode mode) {
+    private boolean acceptsFamily(GPPortKind kind, GPPortMode mode) {
         for (ItemStack stack : this.accepted) {
             if (stack.getItem() instanceof BlockItem item
-                    && item.getBlock() instanceof GPPortBlock port
+                    && item.getBlock() instanceof AbstractGPPortBlock port
                     && port.kind() == kind && port.mode() == mode) {
                 return true;
             }
@@ -359,7 +359,7 @@ public class GPStructureCandidateColumn extends Widget {
         if (!(stack.getItem() instanceof BlockItem item)) {
             return false;
         }
-        return !(item.getBlock() instanceof GPPortBlock) && !isPlaceholder(stack);
+        return !(item.getBlock() instanceof AbstractGPPortBlock) && !isPlaceholder(stack);
     }
 
     private static boolean isPlaceholder(ItemStack stack) {
@@ -370,7 +370,7 @@ public class GPStructureCandidateColumn extends Widget {
                 .startsWith("port_placeholder_");
     }
 
-    private static ItemStack placeholderFor(PortKind kind, PortMode mode) {
+    private static ItemStack placeholderFor(GPPortKind kind, GPPortMode mode) {
         var item = GPItems.CASING_ITEMS.get("port_placeholder_" + familyId(kind, mode));
         return item == null ? ItemStack.EMPTY : new ItemStack(item.get());
     }
@@ -381,7 +381,7 @@ public class GPStructureCandidateColumn extends Widget {
         return id.substring("port_placeholder_".length());
     }
 
-    private static String familyId(PortKind kind, PortMode mode) {
+    private static String familyId(GPPortKind kind, GPPortMode mode) {
         return kind.name().toLowerCase(Locale.ROOT) + "_"
                 + mode.name().toLowerCase(Locale.ROOT);
     }

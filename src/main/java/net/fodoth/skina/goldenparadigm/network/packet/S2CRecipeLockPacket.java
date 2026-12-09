@@ -1,7 +1,7 @@
 package net.fodoth.skina.goldenparadigm.network.packet;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPRecipeLocks;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeLocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;

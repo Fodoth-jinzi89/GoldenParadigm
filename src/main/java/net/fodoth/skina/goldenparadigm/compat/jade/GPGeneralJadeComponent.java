@@ -2,11 +2,11 @@ package net.fodoth.skina.goldenparadigm.compat.jade;
 
 import mekanism.api.MekanismAPI;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.multiblock.api.PortKind;
-import net.fodoth.skina.goldenparadigm.multiblock.port.be.GPPortBlockEntity;
-import net.fodoth.skina.goldenparadigm.multiblock.port.core.GPPortGeneralStorage;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortKind;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.AbstractGPPortBE;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortGeneralStorage;
 import net.fodoth.skina.goldenparadigm.compat.thaumcraft.GPAspectName;
-import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPRecipeStack;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
 import net.fodoth.skina.goldenparadigm.util.GPEnergyFormat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -51,8 +51,8 @@ public final class GPGeneralJadeComponent implements IBlockComponentProvider {
 
     @Override
     public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
-        if (!(accessor.getBlockEntity() instanceof GPPortBlockEntity port)
-                || port.kind() != PortKind.GENERAL) {
+        if (!(accessor.getBlockEntity() instanceof AbstractGPPortBE port)
+                || port.kind() != GPPortKind.GENERAL) {
             return;
         }
         GPPortGeneralStorage assembly = port.generalStorage();

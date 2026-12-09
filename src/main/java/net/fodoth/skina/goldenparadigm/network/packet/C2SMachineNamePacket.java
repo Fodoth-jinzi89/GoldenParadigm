@@ -1,7 +1,7 @@
 package net.fodoth.skina.goldenparadigm.network.packet;
+import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBE;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.be.GPBasicChemicalReactorBE;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -53,7 +53,7 @@ public record C2SMachineNamePacket(BlockPos pos, String name) implements CustomP
                 return;
             }
             if (player.level().getBlockEntity(pkt.pos())
-                    instanceof GPBasicChemicalReactorBE machine) {
+                    instanceof AbstractGPHostBE machine) {
                 // 空名称会清掉覆盖名，这也正是清空输入框应当做的事。
                 machine.setCustomName(pkt.name().isBlank()
                         ? null : Component.literal(pkt.name()));

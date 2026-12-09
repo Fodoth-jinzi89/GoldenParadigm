@@ -11,9 +11,9 @@ import net.fodoth.skina.goldenparadigm.registry.GPItems;
 import net.fodoth.skina.goldenparadigm.registry.GPMenus;
 import net.fodoth.skina.goldenparadigm.registry.GPRecipeSerializers;
 import net.fodoth.skina.goldenparadigm.registry.GPRecipeTypes;
-import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockPatterns;
-import net.fodoth.skina.goldenparadigm.multiblock.port.capability.GPPortCapabilities;
-import net.fodoth.skina.goldenparadigm.multiblock.port.compat.GPPortEssentiaEndpointProvider;
+import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePatterns;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortCapabilities;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortEssentiaEndpointProvider;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
@@ -62,7 +62,7 @@ public class GoldenParadigm {
                 GPConfigState.setReady());
 
         NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) ->
-                event.addListener(new MultiblockPatterns.ReloadListener()));
+                event.addListener(new GPStructurePatterns.ReloadListener()));
         if (FMLEnvironment.dist.isClient()) {
             modEventBus.addListener(GoldenParadigm::registerClientReloadListeners);
         }
@@ -79,6 +79,6 @@ public class GoldenParadigm {
 
     private static void registerClientReloadListeners(
             RegisterClientReloadListenersEvent event) {
-        event.registerReloadListener(new MultiblockPatterns.ReloadListener());
+        event.registerReloadListener(new GPStructurePatterns.ReloadListener());
     }
 }

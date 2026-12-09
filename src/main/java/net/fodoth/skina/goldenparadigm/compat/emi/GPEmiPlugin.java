@@ -9,11 +9,12 @@ import dev.emi.emi.api.recipe.EmiRecipeCategory;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.Bounds;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.client.gui.GPAdvancedReactorScreen;
-import net.fodoth.skina.goldenparadigm.client.gui.GPMachineScreen;
-import net.fodoth.skina.goldenparadigm.client.gui.GPVacuumCoolerScreen;
+import net.fodoth.skina.goldenparadigm.api.multiblock.gui.host.AbstractGPHostScreen;
+import net.fodoth.skina.goldenparadigm.impl.client.gui.GPAdvancedReactorScreen;
+import net.fodoth.skina.goldenparadigm.impl.client.gui.GPBasicChemicalReactorScreen;
+import net.fodoth.skina.goldenparadigm.impl.client.gui.GPVacuumCoolerScreen;
 import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureEmiRecipe;
-import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPRecipe;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipe;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
@@ -72,7 +73,7 @@ public final class GPEmiPlugin implements EmiPlugin {
                 "block.goldenparadigm.vacuum_cooler_controller");
 
         // EMI 按屏幕类精确匹配 bounds provider，三个窗口各登记一次。
-        registry.addScreenBoundsProvider(GPMachineScreen.class, GPEmiPlugin::kettleBounds);
+        registry.addScreenBoundsProvider(GPBasicChemicalReactorScreen.class, GPEmiPlugin::kettleBounds);
         registry.addScreenBoundsProvider(GPAdvancedReactorScreen.class, GPEmiPlugin::kettleBounds);
         registry.addScreenBoundsProvider(GPVacuumCoolerScreen.class, GPEmiPlugin::kettleBounds);
     }
@@ -99,7 +100,7 @@ public final class GPEmiPlugin implements EmiPlugin {
                 "gui.goldenparadigm.multiblock_info." + structure));
     }
 
-    private static Bounds kettleBounds(GPMachineScreen screen) {
+    private static Bounds kettleBounds(AbstractGPHostScreen screen) {
         return new Bounds(screen.panelLeft(), screen.panelTop(),
                 screen.sidebarRight() - screen.panelLeft(),
                 screen.sidebarBottom() - screen.panelTop());

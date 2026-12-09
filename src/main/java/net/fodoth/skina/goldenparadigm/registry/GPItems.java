@@ -1,16 +1,16 @@
 package net.fodoth.skina.goldenparadigm.registry;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.multiblock.api.ColorTier;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.item.GPBasicChemicalReactorItem;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.item.GPAdvancedChemicalReactorItem;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.item.GPVacuumCoolerItem;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.item.GPShellItem;
-import net.fodoth.skina.goldenparadigm.multiblock.api.PortKind;
-import net.fodoth.skina.goldenparadigm.multiblock.api.PortMode;
-import net.fodoth.skina.goldenparadigm.multiblock.api.PortTier;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.item.GPProjectorItem;
-import net.fodoth.skina.goldenparadigm.multiblock.port.item.GPPortItem;
+import net.fodoth.skina.goldenparadigm.api.multiblock.tier.GPColorTier;
+import net.fodoth.skina.goldenparadigm.impl.common.host.item.GPBasicChemicalReactorItem;
+import net.fodoth.skina.goldenparadigm.impl.common.host.item.GPAdvancedChemicalReactorItem;
+import net.fodoth.skina.goldenparadigm.impl.common.host.item.GPVacuumCoolerItem;
+import net.fodoth.skina.goldenparadigm.impl.common.shell.item.GPShellItem;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortKind;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortMode;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortTier;
+import net.fodoth.skina.goldenparadigm.impl.common.projector.GPProjectorItem;
+import net.fodoth.skina.goldenparadigm.impl.common.port.GPPortItem;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
@@ -46,7 +46,7 @@ public final class GPItems {
     static {
         Map<String, DeferredItem<BlockItem>> items = new LinkedHashMap<>();
         for (String id : GPBlocks.CASING_ORDER) {
-            ColorTier tier = GPBlocks.TIER_BY_ID.get(id);
+            GPColorTier tier = GPBlocks.TIER_BY_ID.get(id);
             items.put(id, ITEMS.register(id, () -> tier == null
                     ? new BlockItem(GPBlocks.CASINGS.get(id).get(), new Item.Properties())
                     : new GPShellItem(GPBlocks.CASINGS.get(id).get(), new Item.Properties(), tier)));
@@ -69,14 +69,14 @@ public final class GPItems {
     public static final DeferredItem<Item> PROJECTOR =
             ITEMS.register("projector", () -> new GPProjectorItem(new Item.Properties()));
 
-    public static final Map<PortKind, Map<PortMode, Map<PortTier, DeferredItem<BlockItem>>>> PORT_ITEMS =
-            new EnumMap<>(PortKind.class);
+    public static final Map<GPPortKind, Map<GPPortMode, Map<GPPortTier, DeferredItem<BlockItem>>>> PORT_ITEMS =
+            new EnumMap<>(GPPortKind.class);
 
     static {
-        for (PortKind kind : PortKind.values()) {
-            Map<PortMode, Map<PortTier, DeferredItem<BlockItem>>> modes = new EnumMap<>(PortMode.class);
+        for (GPPortKind kind : GPPortKind.values()) {
+            Map<GPPortMode, Map<GPPortTier, DeferredItem<BlockItem>>> modes = new EnumMap<>(GPPortMode.class);
             GPBlocks.PORT_BLOCKS.get(kind).forEach((mode, tiers) -> {
-                Map<PortTier, DeferredItem<BlockItem>> tierItems = new EnumMap<>(PortTier.class);
+                Map<GPPortTier, DeferredItem<BlockItem>> tierItems = new EnumMap<>(GPPortTier.class);
                 tiers.forEach((tier, block) -> {
                     String name = "gt_port_" + kind.id() + "_" + mode.name().toLowerCase(java.util.Locale.ROOT)
                             + "_" + tier.id();

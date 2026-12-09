@@ -1,7 +1,7 @@
 package net.fodoth.skina.goldenparadigm.network.packet;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.multiblock.port.be.GPPortBlockEntity;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.AbstractGPPortBE;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -19,7 +19,7 @@ import org.jetbrains.annotations.NotNull;
  *
  * <p>服务端会重新校验一切。文本框自己的长度限制是给玩家的便利，不是保证——改过的客户端能发任意字符串。</p>
  */
-public record C2SPortTextPacket(BlockPos pos, GPPortBlockEntity.Field field, String value)
+public record C2SPortTextPacket(BlockPos pos, AbstractGPPortBE.Field field, String value)
         implements CustomPacketPayload {
 
     public static final Type<C2SPortTextPacket> TYPE =
@@ -34,9 +34,9 @@ public record C2SPortTextPacket(BlockPos pos, GPPortBlockEntity.Field field, Str
                 @Override
                 public C2SPortTextPacket decode(FriendlyByteBuf buffer) {
                     BlockPos pos = buffer.readBlockPos();
-                    GPPortBlockEntity.Field field =
-                            buffer.readEnum(GPPortBlockEntity.Field.class);
-                    String value = buffer.readUtf(GPPortBlockEntity.TEXT_LIMIT);
+                    AbstractGPPortBE.Field field =
+                            buffer.readEnum(AbstractGPPortBE.Field.class);
+                    String value = buffer.readUtf(AbstractGPPortBE.TEXT_LIMIT);
                     return new C2SPortTextPacket(pos, field, value);
                 }
 
@@ -44,7 +44,7 @@ public record C2SPortTextPacket(BlockPos pos, GPPortBlockEntity.Field field, Str
                 public void encode(FriendlyByteBuf buffer, C2SPortTextPacket packet) {
                     buffer.writeBlockPos(packet.pos());
                     buffer.writeEnum(packet.field());
-                    buffer.writeUtf(packet.value(), GPPortBlockEntity.TEXT_LIMIT);
+                    buffer.writeUtf(packet.value(), AbstractGPPortBE.TEXT_LIMIT);
                 }
             };
 
@@ -66,7 +66,7 @@ public record C2SPortTextPacket(BlockPos pos, GPPortBlockEntity.Field field, Str
                     pkt.pos().getX() + 0.5D, pkt.pos().getY() + 0.5D, pkt.pos().getZ() + 0.5D) > 64.0D) {
                 return;
             }
-            if (player.level().getBlockEntity(pkt.pos()) instanceof GPPortBlockEntity port) {
+            if (player.level().getBlockEntity(pkt.pos()) instanceof AbstractGPPortBE port) {
                 port.setText(pkt.field(), pkt.value());
             }
         });

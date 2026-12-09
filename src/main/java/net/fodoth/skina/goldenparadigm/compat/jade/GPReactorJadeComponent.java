@@ -3,11 +3,11 @@ package net.fodoth.skina.goldenparadigm.compat.jade;
 import mekanism.api.MekanismAPI;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.fodoth.skina.goldenparadigm.compat.emi.GPEmiStacks;
-import net.fodoth.skina.goldenparadigm.multiblock.api.PortTier;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.inventory.GPMultiblockMenu;
-import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockStatus;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortTier;
+import net.fodoth.skina.goldenparadigm.impl.common.host.inventory.GPMultiblockMenu;
+import net.fodoth.skina.goldenparadigm.api.multiblock.host.GPHostStatus;
 import net.fodoth.skina.goldenparadigm.compat.thaumcraft.GPAspectName;
-import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPRecipeStack;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
 import net.fodoth.skina.goldenparadigm.util.GPDurationFormat;
 import net.fodoth.skina.goldenparadigm.util.GPEnergyFormat;
 import net.minecraft.ChatFormatting;
@@ -71,8 +71,8 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
             return;
         }
 
-        MultiblockStatus status = statusOf(root);
-        boolean running = status == MultiblockStatus.PROCESSING;
+        GPHostStatus status = statusOf(root);
+        boolean running = status == GPHostStatus.PROCESSING;
 
         int structureTier = root.getInt(GPReactorJadeProvider.STRUCTURE_TIER);
         if (structureTier > 0) {
@@ -96,7 +96,7 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
 
         int energyTier = root.getInt(GPReactorJadeProvider.ENERGY_TIER);
         if (energyTier > 0) {
-            PortTier tier = PortTier.byLevel(energyTier);
+            GPPortTier tier = GPPortTier.byLevel(energyTier);
             tooltip.add(Component.translatable("gui.goldenparadigm.jade.energy_tier.label")
                     .withStyle(ChatFormatting.GREEN)
                     .append(Component.literal(tier.code())
@@ -136,15 +136,15 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
                         .withStyle(ChatFormatting.AQUA));
     }
 
-    private static MultiblockStatus statusOf(CompoundTag root) {
+    private static GPHostStatus statusOf(CompoundTag root) {
         try {
-            return MultiblockStatus.valueOf(root.getString(GPReactorJadeProvider.STATUS));
+            return GPHostStatus.valueOf(root.getString(GPReactorJadeProvider.STATUS));
         } catch (IllegalArgumentException unknown) {
-            return MultiblockStatus.OTHER;
+            return GPHostStatus.OTHER;
         }
     }
 
-    private static Component statusLine(CompoundTag root, MultiblockStatus status) {
+    private static Component statusLine(CompoundTag root, GPHostStatus status) {
         String key = switch (status) {
             case IDLE -> "gui.goldenparadigm.chemical_reactor.status.idle";
             case PROCESSING -> "gui.goldenparadigm.chemical_reactor.status.processing";
@@ -155,11 +155,11 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
             case INSUFFICIENT_ENERGY_HATCH ->
                     "gui.goldenparadigm.chemical_reactor.status.insufficient_energy_hatch";
         };
-        if (status == MultiblockStatus.PROCESSING) {
+        if (status == GPHostStatus.PROCESSING) {
             return Component.translatable("gui.goldenparadigm.jade.status.processing")
                     .withStyle(ChatFormatting.GREEN);
         }
-        if (status == MultiblockStatus.INSUFFICIENT_ENERGY_HATCH) {
+        if (status == GPHostStatus.INSUFFICIENT_ENERGY_HATCH) {
             return Component.translatable(key,
                             GPEnergyFormat.formatExpanded(
                                     root.getInt(GPReactorJadeProvider.REFUSED_COST)))

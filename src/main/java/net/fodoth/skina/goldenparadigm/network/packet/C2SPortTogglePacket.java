@@ -1,7 +1,7 @@
 package net.fodoth.skina.goldenparadigm.network.packet;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.multiblock.port.be.GPPortBlockEntity;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.AbstractGPPortBE;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -66,7 +66,7 @@ public record C2SPortTogglePacket(BlockPos pos, Target target) implements Custom
                     pkt.pos().getX() + 0.5D, pkt.pos().getY() + 0.5D, pkt.pos().getZ() + 0.5D) > 64.0D) {
                 return;
             }
-            if (player.level().getBlockEntity(pkt.pos()) instanceof GPPortBlockEntity port) {
+            if (player.level().getBlockEntity(pkt.pos()) instanceof AbstractGPPortBE port) {
                 switch (pkt.target()) {
                     case ENABLED -> port.setEnabled(!port.isEnabled());
                     case STACK_MODE -> port.toggleSingleCell();

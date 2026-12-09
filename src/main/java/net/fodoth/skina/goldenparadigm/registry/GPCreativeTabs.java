@@ -1,9 +1,9 @@
 package net.fodoth.skina.goldenparadigm.registry;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.multiblock.api.PortKind;
-import net.fodoth.skina.goldenparadigm.multiblock.api.PortMode;
-import net.fodoth.skina.goldenparadigm.multiblock.api.PortTier;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortKind;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortMode;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortTier;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
@@ -53,9 +53,9 @@ public final class GPCreativeTabs {
                     () -> CreativeModeTab.builder()
                             .title(Component.translatable("itemGroup.goldenparadigm.ports"))
                             .icon(() -> new ItemStack(GPItems.PORT_ITEMS
-                                    .get(PortKind.ITEM)
-                                    .get(PortMode.INPUT)
-                                    .get(PortTier.LV)
+                                    .get(GPPortKind.ITEM)
+                                    .get(GPPortMode.INPUT)
+                                    .get(GPPortTier.LV)
                                     .get()))
                             .displayItems((parameters, output) ->
                                     GPItems.PORT_ITEMS.values().forEach(modes ->

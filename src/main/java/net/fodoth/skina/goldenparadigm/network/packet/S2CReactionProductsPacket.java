@@ -1,8 +1,8 @@
 package net.fodoth.skina.goldenparadigm.network.packet;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPRecipeProducts;
-import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPRecipeStack;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeProduct;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -56,15 +56,15 @@ public record S2CReactionProductsPacket(BlockPos pos, List<GPRecipeStack> output
     public static void handle(S2CReactionProductsPacket packet, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (packet.outputs().isEmpty()) {
-                GPRecipeProducts.put(packet.pos().asLong(), List.of());
+                GPRecipeProduct.put(packet.pos().asLong(), List.of());
                 return;
             }
-            List<GPRecipeProducts.Line> lines = new ArrayList<>(packet.outputs().size());
+            List<GPRecipeProduct.Line> lines = new ArrayList<>(packet.outputs().size());
             for (GPRecipeStack output : packet.outputs()) {
-                lines.add(new GPRecipeProducts.Line(
+                lines.add(new GPRecipeProduct.Line(
                         output, output.amount(), packet.processingTime()));
             }
-            GPRecipeProducts.put(packet.pos().asLong(), lines);
+            GPRecipeProduct.put(packet.pos().asLong(), lines);
         });
     }
 }

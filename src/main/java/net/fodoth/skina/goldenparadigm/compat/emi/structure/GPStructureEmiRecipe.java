@@ -10,8 +10,8 @@ import dev.emi.emi.api.widget.Widget;
 import dev.emi.emi.api.widget.WidgetHolder;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.fodoth.skina.goldenparadigm.compat.emi.GPReactionPagedGrid;
-import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockPatterns;
-import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPRecipeStack;
+import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePatterns;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -81,7 +81,7 @@ public final class GPStructureEmiRecipe implements EmiRecipe {
 
     public GPStructureEmiRecipe(ResourceLocation id) {
         this.id = id;
-        this.tierCount = MultiblockPatterns.layout(T2) != null ? 2 : 1;
+        this.tierCount = GPStructurePatterns.layout(T2) != null ? 2 : 1;
         this.scene = new GPStructureScene(0, TITLE_HEIGHT, SCENE_WIDTH, SCENE_HEIGHT);
         this.candidates = new GPStructureCandidateColumn(SCENE_WIDTH, TITLE_HEIGHT, SCENE_HEIGHT);
         int sliderX = 3 * 18 + 2 + 10 + SLIDER_GAP;

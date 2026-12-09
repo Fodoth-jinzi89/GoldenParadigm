@@ -1,13 +1,13 @@
 package net.fodoth.skina.goldenparadigm.event;
+import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBE;
+import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBlock;
+import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureOrientation;
+import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePattern;
+import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePatterns;
 import net.fodoth.skina.goldenparadigm.registry.GPItems;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockOrientation;
-import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockPattern;
-import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockPatterns;
-import net.fodoth.skina.goldenparadigm.multiblock.projector.GPMultiblockBuilder;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.block.GPBasicChemicalReactorBlock;
-import net.fodoth.skina.goldenparadigm.multiblock.machine.be.GPBasicChemicalReactorBE;
+import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureBuilder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -43,7 +43,7 @@ public final class GPCommonEvents {
             return;
         }
         BlockState state = event.getLevel().getBlockState(event.getPos());
-        if (!(state.getBlock() instanceof GPBasicChemicalReactorBlock)) {
+        if (!(state.getBlock() instanceof AbstractGPHostBlock)) {
             return;
         }
 
@@ -76,7 +76,7 @@ public final class GPCommonEvents {
         Level level = event.getLevel();
         BlockPos pos = event.getPos();
         BlockState state = level.getBlockState(pos);
-        if (!(state.getBlock() instanceof GPBasicChemicalReactorBlock)) {
+        if (!(state.getBlock() instanceof AbstractGPHostBlock)) {
             return;
         }
 
@@ -88,7 +88,7 @@ public final class GPCommonEvents {
 
         if (!level.isClientSide) {
             level.setBlock(pos, rotated, 3);
-            if (level.getBlockEntity(pos) instanceof GPBasicChemicalReactorBE machine) {
+            if (level.getBlockEntity(pos) instanceof AbstractGPHostBE machine) {
                 // 朝向变了，旧结构的匹配不再成立，必须重新扫一次。
                 machine.reorient();
             }
@@ -103,15 +103,15 @@ public final class GPCommonEvents {
     /** 潜行切镜像；点别的面把那一面变成正面；点正面则 roll 加一。 */
     private static @NotNull BlockState rotateHost(BlockState state, Direction clickedFace, boolean mirror) {
         if (mirror) {
-            return state.setValue(GPBasicChemicalReactorBlock.MIRRORED,
-                    !state.getValue(GPBasicChemicalReactorBlock.MIRRORED));
+            return state.setValue(AbstractGPHostBlock.MIRRORED,
+                    !state.getValue(AbstractGPHostBlock.MIRRORED));
         }
-        Direction facing = state.getValue(GPBasicChemicalReactorBlock.FACING);
+        Direction facing = state.getValue(AbstractGPHostBlock.FACING);
         if (clickedFace != facing) {
-            return state.setValue(GPBasicChemicalReactorBlock.FACING, clickedFace);
+            return state.setValue(AbstractGPHostBlock.FACING, clickedFace);
         }
-        int roll = state.getValue(GPBasicChemicalReactorBlock.ROLL);
-        return state.setValue(GPBasicChemicalReactorBlock.ROLL, (roll + 1) % 4);
+        int roll = state.getValue(AbstractGPHostBlock.ROLL);
+        return state.setValue(AbstractGPHostBlock.ROLL, (roll + 1) % 4);
     }
 
     private static boolean isProjector(ItemStack stack) {
@@ -121,25 +121,25 @@ public final class GPCommonEvents {
     /** 按背包里的机壳把结构补全；端口格留给玩家。 */
     private static void build(Level level, BlockPos pos, Player player) {
         BlockState state = level.getBlockState(pos);
-        MultiblockPattern layout = layoutOf(state);
+        GPStructurePattern layout = layoutOf(state);
         if (layout == null) {
             player.displayClientMessage(
                     Component.translatable("gui.goldenparadigm.chemical_reactor.build_no_casing"),
                     true);
             return;
         }
-        Direction forwards = MultiblockOrientation.patternForwards(
-                state.getValue(GPBasicChemicalReactorBlock.FACING));
-        Direction up = MultiblockOrientation.up(
-                state.getValue(GPBasicChemicalReactorBlock.FACING), state.getValue(GPBasicChemicalReactorBlock.ROLL));
+        Direction forwards = GPStructureOrientation.patternForwards(
+                state.getValue(AbstractGPHostBlock.FACING));
+        Direction up = GPStructureOrientation.up(
+                state.getValue(AbstractGPHostBlock.FACING), state.getValue(AbstractGPHostBlock.ROLL));
 
-        GPMultiblockBuilder.Result result = GPMultiblockBuilder.build(
-                level, pos, layout, forwards, up, state.getValue(GPBasicChemicalReactorBlock.MIRRORED), player);
+        GPStructureBuilder.Result result = GPStructureBuilder.build(
+                level, pos, layout, forwards, up, state.getValue(AbstractGPHostBlock.MIRRORED), player);
         if (result.placed() > 0) {
             player.displayClientMessage(Component.translatable(
                     "gui.goldenparadigm.chemical_reactor.built", result.placed())
                     .withStyle(ChatFormatting.GREEN), true);
-            if (level.getBlockEntity(pos) instanceof GPBasicChemicalReactorBE machine) {
+            if (level.getBlockEntity(pos) instanceof AbstractGPHostBE machine) {
                 machine.refreshStructure();
             }
         } else {
@@ -150,11 +150,11 @@ public final class GPCommonEvents {
     }
 
     @Nullable
-    private static MultiblockPattern layoutOf(BlockState state) {
-        if (!(state.getBlock() instanceof GPBasicChemicalReactorBlock host)) {
+    private static GPStructurePattern layoutOf(BlockState state) {
+        if (!(state.getBlock() instanceof AbstractGPHostBlock host)) {
             return null;
         }
         ResourceLocation id = host.structureId();
-        return id == null ? null : MultiblockPatterns.layout(id);
+        return id == null ? null : GPStructurePatterns.layout(id);
     }
 }
