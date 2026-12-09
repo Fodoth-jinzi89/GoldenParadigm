@@ -16,34 +16,30 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Container menu of the basic chemical reaction kettle.
+ * 基础化学反应釜的容器菜单。
  *
- * <p>Layout follows the vanilla chest, only the panel is wider: the player inventory keeps the
- * usual eighteen pixel pitch starting at {@code (9, 95)}, the hotbar sits at {@code (9, 153)} and
- * the kettle adds a single controller slot at {@code (180, 146)}. Slot coordinates are item
- * positions, so each one is the top left pixel of its eighteen pixel slot frame plus one.</p>
+ * <p>布局沿用原版箱子，只是面板更宽：玩家背包保持通常的十八像素间距并从 {@code (9, 95)} 开始，
+ * 快捷栏位于 {@code (9, 153)}，反应釜在 {@code (180, 146)} 增加一个控制器槽。
+ * 槽坐标是物品位置，因此每个都是其十八像素槽框左上角像素加一。</p>
  *
- * <p>The kettle is deliberately a one slot container. It holds the machine's own controller item
- * so that breaking the block can return what was stored in it; {@code Containers
- * .dropContentsOnDestroy} reads exactly this view. The slot stacks like ordinary storage, up to
- * {@link GPMachineBlockEntity#CONTROLLER_SLOT_LIMIT}.</p>
+ * <p>反应釜有意是单槽容器。它保存机器自己的控制器物品，以便破坏方块时能归还其中存放的东西；
+ * {@code Containers.dropContentsOnDestroy} 读取的正是这个视图。该槽与普通存储一样可叠放，
+ * 上限为 {@link GPMachineBlockEntity#CONTROLLER_SLOT_LIMIT}。</p>
  *
- * <p>Energy is not buffered inside the kettle: {@link
- * GPMachineBlockEntity#getEnergyCapacity()} is zero and the totals reported here
- * come from the energy input ports of the assembled structure. The menu only mirrors them to the
- * client, split into two shorts because {@code ClientboundContainerSetDataPacket} truncates its
- * values to sixteen bits.</p>
+ * <p>反应釜内部不缓冲能量：{@link GPMachineBlockEntity#getEnergyCapacity()} 为零，
+ * 此处报告的合计来自已装配结构的能源输入端口。菜单只把它们镜像到客户端，
+ * 拆成两个 short，因为 {@code ClientboundContainerSetDataPacket} 会把值截断到十六位。</p>
  */
 public class GPMachineMenu extends AbstractContainerMenu {
 
-    /** Widget identifiers shared with {@code GPMachineScreen}. */
+    /** 与 {@code GPMachineScreen} 共用的控件标识。 */
     public static final int BUTTON_TOGGLE_LOCK = 0;
     public static final int BUTTON_TOGGLE_VOID = 1;
     public static final int BUTTON_TOGGLE_BATCH = 2;
     public static final int BUTTON_REFRESH = 3;
     public static final int BUTTON_TOGGLE_RUNNING = 4;
     public static final int BUTTON_DISMANTLE = 5;
-    /** Fourth add-on toggle, drawn beside batch mode. */
+    /** 第四个附加开关，画在批次模式旁边。 */
     public static final int BUTTON_TOGGLE_ISOLATE = 6;
 
     public static final int DATA_STORED_LO = 0;
@@ -53,28 +49,28 @@ public class GPMachineMenu extends AbstractContainerMenu {
     public static final int DATA_FLAGS = 4;
     public static final int DATA_RATE_LO = 5;
     public static final int DATA_RATE_HI = 6;
-    /** Ordinal of {@link GPReactorStatus}, so the screen can phrase the status line. */
+    /** {@link GPReactorStatus} 的序号，供界面组织状态行的措辞。 */
     public static final int DATA_STATUS = 7;
     public static final int DATA_PROGRESS = 8;
     public static final int DATA_LENGTH = 9;
-    /** The group the running craft belongs to, or {@link #NO_CHANNEL} when there is none. */
+    /** 正在进行的合成所属的组，没有时为 {@link #NO_CHANNEL}。 */
     public static final int DATA_CHANNEL = 10;
-    /** How far the machine may overclock; {@code -1} for no ceiling. */
+    /** 机器最多可超频多少；{@code -1} 表示无上限。 */
     public static final int DATA_OVERCLOCK = 11;
-    /** Parallel ceiling; {@code 0} means "always at maximum". */
+    /** 并行上限；{@code 0} 表示"总是最大"。 */
     public static final int DATA_PARALLEL = 12;
-    /** Cost of the cheapest rejected recipe, split into two halves like the energy counters. */
+    /** 最便宜的被拒配方成本，与能量计数一样拆成两半。 */
     public static final int DATA_REFUSED_LO = 13;
     public static final int DATA_REFUSED_HI = 14;
     public static final int DATA_COUNT = 15;
 
-    /** Sentinel for "no channel": a real channel is any int, so it needs an out-of-band value. */
+    /** "无频道"的哨兵值：真实频道可以是任意 int，因此需要带外的值。 */
     public static final int NO_CHANNEL = Integer.MIN_VALUE;
 
-    /** Machine state is mirrored to the client once per second. */
+    /** 机器状态每秒向客户端镜像一次。 */
     public static final int DATA_SYNC_INTERVAL_TICKS = 20;
 
-    /** Ticks until the next periodic sync; starts at zero so the first broadcast fills the data. */
+    /** 距下次周期同步的 tick 数；从零开始，使第一次广播就填充数据。 */
     private int dataSyncCountdown;
 
     public static final int FLAG_LOCK_RECIPE = 1;
@@ -102,16 +98,16 @@ public class GPMachineMenu extends AbstractContainerMenu {
 
     private final ContainerData data = new SimpleContainerData(DATA_COUNT);
 
-    /** Client side constructor: the block entity is resolved from the position sent by the server. */
+    /** 客户端构造器：方块实体由服务器发来的位置解析。 */
     public GPMachineMenu(int containerId, Inventory inventory, BlockPos pos) {
         this(containerId, inventory, resolveContainer(inventory, pos), resolveTile(inventory, pos));
     }
 
     /**
-     * Opens the window for a machine that is not the basic kettle.
+     * 为非基础反应釜的机器打开窗口。
      *
-     * <p>The menu type is what the client uses to pick a screen class, so each machine's factory
-     * has to name its own. Resolving the tile happens the same way it does for the basic one.</p>
+     * <p>菜单类型是客户端用来挑选界面类的依据，因此每台机器的工厂必须给出自己的类型。
+     * 解析方块实体的方式与基础反应釜相同。</p>
      */
     public static GPMachineMenu create(MenuType<?> type, int containerId,
                                                Inventory inventory, BlockPos pos) {
@@ -120,10 +116,9 @@ public class GPMachineMenu extends AbstractContainerMenu {
     }
 
     /**
-     * The same, for a caller that already holds the tile.
+     * 同上，供已经持有方块实体的调用方使用。
      *
-     * <p>{@code createMenu} is handed the entity, so looking it up by position again would be a
-     * redundant walk of the chunk.
+     * <p>{@code createMenu} 已经拿到实体，再按位置查一次只是对区块的多余遍历。</p>
      */
     public static GPMachineMenu create(MenuType<?> type, int containerId,
                                                Inventory inventory,
@@ -131,7 +126,7 @@ public class GPMachineMenu extends AbstractContainerMenu {
         return new GPMachineMenu(type, containerId, inventory, tile, tile);
     }
 
-    /** Server side constructor, used by {@link GPMachineBlockEntity#createMenu}. */
+    /** 服务器端构造器，由 {@link GPMachineBlockEntity#createMenu} 使用。 */
     public GPMachineMenu(int containerId, Inventory inventory, GPMachineBlockEntity tile) {
         this(containerId, inventory, tile, tile);
     }
@@ -142,10 +137,9 @@ public class GPMachineMenu extends AbstractContainerMenu {
     }
 
     /**
-     * The constructor a second machine uses.
+     * 第二种机器使用的构造器。
      *
-     * <p>The menu type is what tells the client which window class to open, so the advanced kettle
-     * has to pass its own; everything below is shared.</p>
+     * <p>菜单类型决定客户端打开哪个窗口类，因此高级反应釜必须传入自己的类型；下面的一切都是共用的。</p>
      */
     protected GPMachineMenu(MenuType<?> type, int containerId, Inventory inventory,
                                     Container container,
@@ -195,35 +189,35 @@ public class GPMachineMenu extends AbstractContainerMenu {
         return combine(DATA_CAPACITY_LO, DATA_CAPACITY_HI);
     }
 
-    /** Total energy the machine can accept per tick, summed over its energy input ports. */
+    /** 机器每 tick 可接受的能量的总量，按其能源输入端口求和。 */
     public int getInputEnergyRate() {
         return combine(DATA_RATE_LO, DATA_RATE_HI);
     }
 
-    /** Current status of the machine, for the line under the title. */
+    /** 机器当前状态，用于标题下方那一行。 */
     public GPReactorStatus getStatus() {
         int ordinal = this.data.get(DATA_STATUS);
         GPReactorStatus[] values = GPReactorStatus.values();
         return ordinal >= 0 && ordinal < values.length ? values[ordinal] : GPReactorStatus.IDLE;
     }
 
-    /** Position of the machine, or {@code null} when the tile is not available on this side. */
+    /** 机器的位置，本侧没有方块实体时为 {@code null}。 */
     @Nullable
     public BlockPos getMachinePos() {
         return this.tile == null ? null : this.tile.getBlockPos();
     }
 
-    /** Elapsed ticks of the active recipe. */
+    /** 当前配方已过去的 tick 数。 */
     public int getRecipeProgress() {
         return this.data.get(DATA_PROGRESS);
     }
 
-    /** Length of the active recipe in ticks. */
+    /** 当前配方的时长（tick）。 */
     public int getRecipeLength() {
         return this.data.get(DATA_LENGTH);
     }
 
-    /** The group the running craft belongs to, or {@code null} when the machine is idle. */
+    /** 正在进行的合成所属的组，机器空闲时为 {@code null}。 */
     @Nullable
     public Integer getActiveChannel() {
         int value = this.data.get(DATA_CHANNEL);
@@ -231,10 +225,10 @@ public class GPMachineMenu extends AbstractContainerMenu {
     }
 
     /**
-     * Filled cells of the energy trough, out of the twenty the fill sprite provides.
+     * 能量槽已填充的格数，总量为填充贴图提供的二十格。
      *
-     * <p>Each cell is five percent, so the count is the percentage divided by five rounded down:
-     * seven percent lights one cell and ninety nine percent lights nineteen.</p>
+     * <p>每格代表百分之五，因此格数是百分比除以五向下取整：
+     * 百分之七点亮一格，百分之九十九点亮十九格。</p>
      */
     public int getEnergyCells() {
         int capacity = getEnergyCapacity();
@@ -262,7 +256,7 @@ public class GPMachineMenu extends AbstractContainerMenu {
         return hasFlag(FLAG_RUNNING);
     }
 
-    /** Whether the machine is in the "input isolated" state; the button on the panel toggles it. */
+    /** 机器是否处于"输入隔离"状态；面板上的按钮用于切换。 */
     public boolean isIsolateInput() {
         return hasFlag(FLAG_ISOLATE_INPUT);
     }
@@ -283,26 +277,25 @@ public class GPMachineMenu extends AbstractContainerMenu {
             return false;
         }
         boolean handled = this.tile.handleMenuButton(player, id);
-        // The switch, the flags and the energy totals can all change without touching a slot, so
-        // push a fresh snapshot right away instead of waiting for the next periodic sync.
+        // 开关、标志与能量合计都可能在不动任何槽的情况下变化，
+        // 因此立刻推送一份新快照，而不是等下一次周期同步。
         forceSync();
         return handled;
     }
 
     /**
-     * Periodically mirrors the machine state to the client, once per
-     * {@value #DATA_SYNC_INTERVAL_TICKS} ticks.
+     * 每 {@value #DATA_SYNC_INTERVAL_TICKS} tick 一次，把机器状态周期性镜像到客户端。
      *
-     * <p>Vanilla calls this every tick, and {@code SimpleContainerData.set} marks its slot dirty
-     * unconditionally, so writing the values here would send five packets per tick even when
-     * nothing changed. The values only move at the speed of the machine's own ten second structure
-     * scan and of port energy, so a one second cadence is plenty and keeps the traffic flat.</p>
+     * <p>原版每 tick 调用一次，而 {@code SimpleContainerData.set} 会无条件把槽标脏，
+     * 因此在这里写值会每 tick 发送五个包，即使什么都没有变。
+     * 这些值的变化速度只跟机器自己十秒一次的结构扫描与端口能量相当，
+     * 因此一秒一次的节奏足够，也能让流量保持平稳。</p>
      */
     @Override
     public void broadcastChanges() {
         if (this.tile != null) {
-            // The status line counts up while a recipe runs, so it is refreshed every tick. Those
-            // slots are two bytes and one ordinal, which is far cheaper than the energy totals.
+            // 配方运行时状态行会走动，因此每 tick 都刷新。
+            // 这些槽只是两个字节与一个序号，比能量合计便宜得多。
             syncStatus();
             if (--this.dataSyncCountdown <= 0) {
                 syncData();
@@ -312,7 +305,7 @@ public class GPMachineMenu extends AbstractContainerMenu {
         super.broadcastChanges();
     }
 
-    /** Mirrors the status line only; cheap enough to run every tick. */
+    /** 只镜像状态行；每 tick 执行也足够便宜。 */
     private void syncStatus() {
         assert this.tile != null;
         this.data.set(DATA_STATUS, this.tile.getStatus().ordinal());
@@ -320,63 +313,60 @@ public class GPMachineMenu extends AbstractContainerMenu {
         this.data.set(DATA_LENGTH, this.tile.getRecipeLength());
         Integer channel = this.tile.activeChannel();
         this.data.set(DATA_CHANNEL, channel == null ? NO_CHANNEL : channel);
-        // Synced here, not only in the one-second pass: the status can flip to "not enough power"
-        // on any tick, and the line quotes this figure — a stale zero would be printed for up to a
-        // second before the real number arrived.
+        // 在此同步而不是只在一秒一次的那趟里同步：状态可能在任何 tick 翻成"电力不足"，
+        // 而状态行会引用这个数字——陈旧的零会在真实数字到达前被打印最多一秒。
         int refused = this.tile.refusedCost();
         this.data.set(DATA_REFUSED_LO, refused & 0xFFFF);
         this.data.set(DATA_REFUSED_HI, (refused >>> 16) & 0xFFFF);
     }
 
-    /** The overclock setting as the side pane shows it; {@code -1} means automatic. */
+    /** 侧栏显示的过超频设置；{@code -1} 表示自动。 */
     public int getOverclockLimit() {
         return this.data.get(DATA_OVERCLOCK);
     }
 
     /**
-     * The overclock levels actually in force.
+     * 实际生效的超频级数。
      *
-     * <p>Not the same as {@link #getOverclockLimit}: the setting may say automatic, and either way
-     * the energy ports cap it. The side pane shows this one, because it is what the machine runs
-     * at and what the cost is billed against.</p>
+     * <p>与 {@link #getOverclockLimit} 不同：设置可能是自动，而且无论如何能源端口都会钳制它。
+     * 侧栏显示这一个，因为它是机器实际运行的级数，也是成本计费的依据。</p>
      */
     @SuppressWarnings("unused")
     public int getOverclockSteps() {
         return this.tile == null ? 0 : this.tile.effectiveOverclock();
     }
 
-    /** The highest overclock this machine's energy hatches can support at all. */
+    /** 本机能源仓最多能支持的超频级数。 */
     public int getReachableOverclock() {
         return this.tile == null ? 0 : this.tile.reachableOverclock();
     }
 
-    /** The cap on what the overclock box may hold, independent of the setting it edits. */
+    /** 超频输入框可以容纳的上限，与它编辑的设置无关。 */
     public int getOverclockCeiling() {
         return this.tile == null ? 0 : this.tile.overclockCeiling();
     }
 
     /**
-     * The parallel copies this machine's hardware grants, or zero when it imposes no ceiling.
+     * 本机硬件给出的并行份数，不设上限时为 0。
      *
-     * <p>Read straight from the tile rather than recomputed from a voltage tier here: the arithmetic
-     * belongs to the machine that applies it, and duplicating it in the window is how the figure the
-     * player sees drifts away from the figure the scheduler uses.</p>
+     * <p>直接读自方块实体，而不是在这里按电压等级重算：算术属于应用它的那台机器，
+     * 在窗口里重复一份正是玩家看到的数字与调度器使用的数字开始分岔的原因。</p>
      */
     public int getMachineParallelCeiling() {
         return this.tile == null ? 0 : this.tile.machineParallelCeiling();
     }
 
-    /** Cheapst recipe the last search turned down for cost, in FE per tick; zero when none. */
+    /** 上次搜索因成本拒绝的最便宜配方，单位 FE/t；没有时为 0。 */
     public int getRefusedCost() {
         return combine(DATA_REFUSED_LO, DATA_REFUSED_HI);
     }
 
-    /** The parallel ceiling as the side pane shows it; {@code 0} means "always at maximum". */
+    /** 侧栏显示的并行上限；{@code 0} 表示"总是最大"。 */
     public int getParallelLimit() {
         return this.data.get(DATA_PARALLEL);
     }
 
-    /** Writes the current machine state into the synced data slots. */
+    /** 把当前机器状态写入同步的数据槽。 */
     private void syncData() {
         if (this.tile == null) {
             return;
@@ -396,7 +386,7 @@ public class GPMachineMenu extends AbstractContainerMenu {
         syncStatus();
     }
 
-    /** Syncs immediately, then restarts the one second cadence. */
+    /** 立即同步，然后重新开始一秒一次的节奏。 */
     public void forceSync() {
         if (this.tile == null) {
             return;
@@ -407,11 +397,10 @@ public class GPMachineMenu extends AbstractContainerMenu {
     }
 
     /**
-     * Shift-click routing: the machine slot is the first destination for everything.
+     * Shift 点击的路由：机器槽是所有东西的第一目的地。
      *
-     * <p>Shifting out of the machine slot returns the item to the player. Shifting from the
-     * player inventory first tries the machine slot, then falls back to moving between the
-     * inventory and the hotbar.</p>
+     * <p>从机器槽 Shift 取出会把物品还给玩家。从玩家背包 Shift 时先试机器槽，
+     * 失败再回退到在背包与快捷栏之间移动。</p>
      */
     @Override
     public @NotNull ItemStack quickMoveStack(@NotNull Player player, int index) {
@@ -449,15 +438,14 @@ public class GPMachineMenu extends AbstractContainerMenu {
     @Override
     public boolean stillValid(@NotNull Player player) {
         if (this.tile != null) {
-            // The dismantle button removes the host, and a removed block entity keeps its old
-            // level and position, so these two checks are what close the screen over the air.
+            // 拆除按钮会移除主机，而被移除的方块实体仍保留其旧的世界与位置，
+            // 因此这两项检查才是隔空关闭界面的东西。
             if (this.tile.isRemoved()) {
                 return false;
             }
-            // The host block class, not one machine's id: both kettles share the class, so naming
-            // the basic id invalidated the advanced window on the tick it opened and vanilla shut
-            // it again. A dismantled host becomes air or casing, neither of that class, so the
-            // teardown case still closes the window.
+            // 检查主机方块类，而不是某台机器的 id：两个反应釜共用该类，
+            // 若写基础 id 会让高级窗口在打开的同一 tick 就失效并被原版关掉。
+            // 被拆除的主机会变成空气或机壳，都不属于该类，因此拆除情形仍会关闭窗口。
             if (this.tile.getLevel() != null
                     && !(this.tile.getLevel().getBlockState(this.tile.getBlockPos())
                             .getBlock() instanceof GPMachineBlock)) {

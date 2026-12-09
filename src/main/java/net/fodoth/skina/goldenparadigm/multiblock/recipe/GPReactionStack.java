@@ -9,6 +9,7 @@ import com.mojang.serialization.RecordBuilder;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -20,20 +21,17 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
- * One end of a reaction: a kind-independent stack that may be an item, a fluid, a Mekanism chemical
- * or any other AE key.
+ * 反应的一端：一个与种类无关的栈，可以是物品、流体、Mekanism 化学品或其他 AE key。
  *
- * <p>The recipe class lives in the {@code avaritia_more_items} compat package, so it has to stay
- * loadable with 原实现 alone. Naming {@code ChemicalStack} or {@code AEKey} here would make
- * "原实现 but no Mekanism" fail at class load, so only registry ids and a raw NBT tag are stored;
- * {@link GPReactionStacks} turns them into real stacks on the client and in the machine, where the
- * optional mods are already known to be present.</p>
+ * <p>配方类位于 {@code avaritia_more_items} 兼容包里，因此必须在仅有原实现时也能加载。在这里
+ * 点名 {@code ChemicalStack} 或 {@code AEKey}，会让“有原实现但没有 Mekanism”在类加载时就失败，
+ * 所以只存注册表 id 与一份原始 NBT tag；在客户端与机器里把它们变成
+ * 真正的栈，那里的可选模组已确定存在。</p>
  *
- * <p>Each entry names its own kind with the field key, which keeps the data pack readable:</p>
+ * <p>每个条目用字段名声明自己的种类，数据包因此可读：</p>
  * <pre>
  * {"item": "minecraft:iron_ingot", "count": 4}
  * {"fluid": "minecraft:water", "amount": 1000}
@@ -42,24 +40,22 @@ import java.util.stream.Stream;
  * {"item": "minecraft:wither_skeleton_skull", "count": 3, "chance": 0.8}
  * </pre>
  *
- * <p>{@code chance} is the probability this entry takes part in a run, in {@code [0, 1]}; omitted it
- * means {@code 1}. On an input it decides whether the entry is <em>consumed</em> — it still has to be
- * present to start the craft, so a {@code 0} chance entry works as a catalyst. On an output it decides
- * whether the entry is produced at all. The roll happens once per run and covers every copy of it,
- * which is what keeps a batch from being 100 independent gambles.</p>
+ * <p>{@code chance} 是该条目参与一次运行的概率，取值 {@code [0, 1]}，省略即为 {@code 1}。
+ * 在输入端它决定该条目是否<em>被消耗</em>——它仍须存在才能开合成，所以 {@code 0} 概率的条目
+ * 相当于催化剂。在输出端它决定该条目是否产出。掷点每次运行一次并覆盖其所有份数，这正是让一个批次
+ * 不至于变成 100 次独立赌博的原因。</p>
  */
-public record GPReactionStack(Kind kind, ResourceLocation id, long amount, Optional<CompoundTag> tag,
-                              double chance) {
+public record GPReactionStack(Kind kind, ResourceLocation id, long amount,
+                              @Nullable CompoundTag tag, double chance) {
 
     public enum Kind {
         ITEM,
         FLUID,
         CHEMICAL,
         /**
-         * Thaumcraft essentia.
+         * 神秘要素。
          *
-         * <p>Appended rather than inserted: the ordinal is what the wire codec writes, so
-         * reordering would make a client on the old build misread every entry.</p>
+         * <p>追加在末尾而非插入：序数由线路编解码器写出，重排会让旧版本客户端误读每一个条目。</p>
          */
         ESSENTIA,
         AE
@@ -76,36 +72,34 @@ public record GPReactionStack(Kind kind, ResourceLocation id, long amount, Optio
     private static final String FIELD_CHANCE = "chance";
 
     /**
-     * Marks an item entry as matching by id alone, ignoring data components.
+     * 把物品条目标记为只按 id 匹配，忽略数据组件。
      *
-     * <p>Carried inside the existing tag slot rather than as a record component, so the wire format
-     * and every constructor stay as they are. The flag is read only for items.</p>
+     * <p>放在既有的 tag 槽里而不是做成 record 组件，线路格式与所有构造函数因此保持原样。
+     * 该标志只对物品读取。</p>
      *
-     * <p>What it is for: a used reactor coolant cell differs from a fresh one only by its stored-heat
-     * component, so an exact-component match could never accept "any wear". A recipe that repairs such
-     * an item asks for it with {@code "any_components": true} and a clean output.</p>
+     * <p>用途：用过的反应堆冷却剂单元与全新单元只差一个储热组件，精确组件匹配永远无法接受
+     * “任意磨损”。修复此类物品的配方用 {@code "any_components": true} 索取它，并给出干净输出。</p>
      */
     private static final String FIELD_ANY_COMPONENTS = "any_components";
     private static final String TAG_ANY_COMPONENTS = "goldenparadigm:any_components";
 
     /**
-     * Carries an item's data components inside the entry's tag slot.
+     * 把物品的数据组件装进条目的 tag 槽。
      *
-     * <p>The same slot already holds {@link #TAG_ANY_COMPONENTS}, so the two are kept under separate
-     * keys: a recipe never sets both, and a port's snapshot only ever sets this one.</p>
+     * <p>同一个槽里已放有 {@link #TAG_ANY_COMPONENTS}，所以两者分键存放：配方不会同时设置二者，
+     * 端口的快照只会设置这一个。</p>
      */
     private static final String TAG_COMPONENTS = "goldenparadigm:components";
 
-    /** Placeholder id for AE entries: an AE key carries its own identity inside the NBT tag. */
+    /** AE 条目的占位 id：AE key 的身份写在自身的 NBT tag 里。 */
     public static final ResourceLocation AE_PLACEHOLDER_ID =
             ResourceLocation.fromNamespaceAndPath("ae2", "generic");
 
     /**
-     * Reads whichever kind field is present.
+     * 读取当前出现的那一个种类字段。
      *
-     * <p>Written by hand rather than with {@code Codec.mapEither}: the recorded form has to encode
-     * back to the same shape it was read from, and an either-chain always encodes through its first
-     * branch.</p>
+     * <p>手写而不用 {@code Codec.mapEither}：记录形态必须能编码回它被读取时的形状，而 either 链
+     * 总是经它的第一个分支编码。</p>
      */
     public static final MapCodec<GPReactionStack> MAP_CODEC = new MapCodec<>() {
 
@@ -138,7 +132,7 @@ public record GPReactionStack(Kind kind, ResourceLocation id, long amount, Optio
 
         private <T> DataResult<GPReactionStack> decodeSimple(
                 DynamicOps<T> ops, T idElement, MapLike<T> input, Kind kind) {
-            // Items count in whole items, so they read "count"; the bulk kinds read "amount".
+            // 物品以整件计数，故读 "count"；大批量种类读 "amount"。
             boolean counted = kind == Kind.ITEM;
             long fallback = counted ? 1L : 1000L;
             T sizeElement = input.get(counted ? FIELD_COUNT : FIELD_AMOUNT);
@@ -153,25 +147,25 @@ public record GPReactionStack(Kind kind, ResourceLocation id, long amount, Optio
             if (value == null) {
                 return DataResult.error(() -> "reaction stack names an invalid id");
             }
-            if (kind == Kind.ITEM && net.minecraft.core.registries.BuiltInRegistries.ITEM
+            if (kind == Kind.ITEM && BuiltInRegistries.ITEM
                     .getOptional(value).isEmpty()) {
                 return DataResult.error(() -> "reaction names unknown item " + value);
             }
-            if (kind == Kind.FLUID && net.minecraft.core.registries.BuiltInRegistries.FLUID
+            if (kind == Kind.FLUID && BuiltInRegistries.FLUID
                     .getOptional(value).isEmpty()) {
                 return DataResult.error(() -> "reaction names unknown fluid " + value);
             }
 
-            // Only items carry components, so the flag is meaningless for the bulk kinds; ignoring it
-            // there keeps a stray field from silently changing how a fluid is matched.
+            // 只有物品携带组件，所以该标志对大批量种类无意义；在那里忽略它，可避免多余的字段
+            // 悄悄改变流体的匹配方式。
             boolean anyComponents = counted && isAnyComponents(ops, input);
             double chance = readChance(ops, input);
 
             return size.map(count -> new GPReactionStack(kind, value, count,
-                    anyComponents ? Optional.of(anyComponentsTag()) : Optional.empty(), chance));
+                    anyComponents ? anyComponentsTag() : null, chance));
         }
 
-        /** Reads the {@code chance} field, falling back to a certainty when it is absent. */
+        /** 读取 {@code chance} 字段，缺失时按必定参与处理。 */
         private static <T> double readChance(DynamicOps<T> ops, MapLike<T> input) {
             T element = input.get(FIELD_CHANCE);
             if (element == null) {
@@ -180,7 +174,7 @@ public record GPReactionStack(Kind kind, ResourceLocation id, long amount, Optio
             return Codec.DOUBLE.parse(ops, element).result().orElse(1.0D);
         }
 
-        /** Reads the {@code any_components} flag, tolerating its absence. */
+        /** 读取 {@code any_components} 标志，缺失时容忍。 */
         private static <T> boolean isAnyComponents(DynamicOps<T> ops, MapLike<T> input) {
             T element = input.get(FIELD_ANY_COMPONENTS);
             if (element == null) {
@@ -189,7 +183,7 @@ public record GPReactionStack(Kind kind, ResourceLocation id, long amount, Optio
             return Codec.BOOL.parse(ops, element).result().orElse(false);
         }
 
-        /** The marker stored in the tag slot for an any-components entry. */
+        /** 仅按组件匹配的条目存进 tag 槽的标记。 */
         private static CompoundTag anyComponentsTag() {
             CompoundTag tag = new CompoundTag();
             tag.putBoolean(TAG_ANY_COMPONENTS, true);
@@ -206,15 +200,14 @@ public record GPReactionStack(Kind kind, ResourceLocation id, long amount, Optio
                 long size = tag1.contains(FIELD_AMOUNT) ? tag1.getLong(FIELD_AMOUNT) : 1L;
                 double chance = tag1.contains(FIELD_CHANCE) ? tag1.getDouble(FIELD_CHANCE) : 1.0D;
                 return DataResult.success(new GPReactionStack(
-                        Kind.AE, AE_PLACEHOLDER_ID, Math.max(1L, size), Optional.of(tag1.getCompound(FIELD_KEY)),
+                        Kind.AE, AE_PLACEHOLDER_ID, Math.max(1L, size), tag1.getCompound(FIELD_KEY),
                         chance));
             });
         }
 
         @Override
         public <T> RecordBuilder<T> encode(GPReactionStack stack, DynamicOps<T> ops, RecordBuilder<T> prefix) {
-            // Written only when it is not the default, so a recipe that never opted in keeps the
-            // exact shape it was authored with.
+            // 只在不是默认值时才写，这样从未启用过它的配方保持原有的确切形状。
             if (stack.chance() < 1.0D) {
                 prefix.add(FIELD_CHANCE, Codec.DOUBLE.encodeStart(ops, stack.chance()));
             }
@@ -225,13 +218,13 @@ public record GPReactionStack(Kind kind, ResourceLocation id, long amount, Optio
                     if (stack.anyComponents()) {
                         prefix.add(FIELD_ANY_COMPONENTS, Codec.BOOL.encodeStart(ops, true));
                     }
-                    // A port's snapshot carries the real components; they have to be written back or
-                    // the entry would encode as a plain stack and the window would show a fresh part.
-                    stack.tag().map(tag -> tag.get(TAG_COMPONENTS))
-                            .filter(CompoundTag.class::isInstance)
-                            .map(CompoundTag.class::cast)
-                            .ifPresent(components -> prefix.add(
-                                    TAG_COMPONENTS, CompoundTag.CODEC.encodeStart(ops, components)));
+                    // 端口快照携带真实组件；必须写回，否则条目会被编码成普通栈，窗口里显示成全新零件。
+                    CompoundTag extra = stack.tag();
+                    if (extra != null
+                            && extra.get(TAG_COMPONENTS) instanceof CompoundTag components) {
+                        prefix.add(TAG_COMPONENTS,
+                                CompoundTag.CODEC.encodeStart(ops, components));
+                    }
                 }
                 case FLUID -> {
                     prefix.add(FIELD_FLUID, ResourceLocation.CODEC.encodeStart(ops, stack.id()));
@@ -247,7 +240,9 @@ public record GPReactionStack(Kind kind, ResourceLocation id, long amount, Optio
                 }
                 case AE -> {
                     CompoundTag wrapper = new CompoundTag();
-                    stack.tag().ifPresent(tag -> wrapper.put(FIELD_KEY, tag));
+                    if (stack.tag() != null) {
+                        wrapper.put(FIELD_KEY, stack.tag());
+                    }
                     wrapper.putLong(FIELD_AMOUNT, stack.amount());
                     prefix.add(FIELD_AE, CompoundTag.CODEC.encodeStart(ops, wrapper));
                 }
@@ -259,15 +254,14 @@ public record GPReactionStack(Kind kind, ResourceLocation id, long amount, Optio
     public static final Codec<GPReactionStack> CODEC = MAP_CODEC.codec();
 
     /**
-     * Wire form.
+     * 线路形态。
      *
-     * <p>A flat encoding on purpose: the record is small and closed, and a hand-written codec keeps
-     * the AE tag from dragging in AE2's own stream codec (which would tie this class to AE2 being
-     * installed on both ends of the connection).</p>
+     * <p>刻意做成扁平编码：record 小且封闭，手写编解码器也避免 AE tag 把 AE2 自己的流式编解码器
+     * 拉进来（那会让这个类依赖连接两端都装了 AE2）。</p>
      *
-     * <p>Typed on plain {@code FriendlyByteBuf} rather than {@code RegistryFriendlyByteBuf}: nothing
-     * here resolves through a registry, and the narrower type is what
-     * {@code FriendlyByteBuf#readList}/{@code writeCollection} accept.</p>
+     * <p>类型参数用普通的 {@code FriendlyByteBuf} 而非 {@code RegistryFriendlyByteBuf}：这里没有
+     * 任何东西经注册表解析，而更窄的类型正是 {@code FriendlyByteBuf#readList} /
+     * {@code writeCollection} 接受的。</p>
      */
     public static final StreamCodec<FriendlyByteBuf, GPReactionStack> STREAM_CODEC =
             new StreamCodec<>() {
@@ -278,7 +272,7 @@ public record GPReactionStack(Kind kind, ResourceLocation id, long amount, Optio
                     long amount = buffer.readVarLong();
                     CompoundTag tag = buffer.readNbt();
                     double chance = buffer.readDouble();
-                    return new GPReactionStack(kind, id, amount, Optional.ofNullable(tag), chance);
+                    return new GPReactionStack(kind, id, amount, tag, chance);
                 }
 
                 @Override
@@ -286,19 +280,18 @@ public record GPReactionStack(Kind kind, ResourceLocation id, long amount, Optio
                     buffer.writeEnum(stack.kind());
                     buffer.writeResourceLocation(stack.id());
                     buffer.writeVarLong(stack.amount());
-                    buffer.writeNbt(stack.tag().orElse(null));
+                    buffer.writeNbt(stack.tag());
                     buffer.writeDouble(stack.chance());
                 }
             };
 
     public GPReactionStack {
-        // Data packs are hand-written, so a bad amount is clamped rather than thrown: an exception
-        // here fails the whole recipe file and it would silently vanish from the viewer.
+        // 数据包是手写的，所以数量不合法时就夹紧而不是抛异常：抛出去会让整个配方文件失效，
+        // 并从查看器里悄悄消失。
         if (amount <= 0) {
             amount = 1L;
         }
-        // Same reasoning for the chance. NaN reads as "always" rather than as zero: a missing or
-        // malformed field must not silently turn an authored ingredient into a free one.
+        // 概率同理。NaN 按“必定”读而不是按零：缺失或畸形的字段，不能把一条写好的原料悄悄变成免费的。
         if (Double.isNaN(chance)) {
             chance = 1.0D;
         } else if (chance < 0.0D) {
@@ -308,12 +301,13 @@ public record GPReactionStack(Kind kind, ResourceLocation id, long amount, Optio
         }
     }
 
-    /** An entry that always takes part, the shape every caller written before chances existed uses. */
-    public GPReactionStack(Kind kind, ResourceLocation id, long amount, Optional<CompoundTag> tag) {
+    /** 必定参与的条目，也就是概率字段出现之前所有调用方使用的形状。 */
+    public GPReactionStack(Kind kind, ResourceLocation id, long amount,
+                           @Nullable CompoundTag tag) {
         this(kind, id, amount, tag, 1.0D);
     }
 
-    /** The item this stack names, or {@code null} when it is another kind or the id is unknown. */
+    /** 该栈点名的物品；属于其他种类或 id 未知时返回 {@code null}。 */
     public Item item() {
         if (this.kind != Kind.ITEM) {
             return null;
@@ -322,69 +316,64 @@ public record GPReactionStack(Kind kind, ResourceLocation id, long amount, Optio
     }
 
     /**
-     * Whether this item entry matches by id alone, ignoring data components.
+     * 该物品条目是否只按 id 匹配、忽略数据组件。
      *
-     * <p>Always false for the non-item kinds: they have no components to ignore.</p>
+     * <p>非物品种类永远为假：它们没有可忽略的组件。</p>
      */
     public boolean anyComponents() {
         return this.kind == Kind.ITEM
-                && this.tag.isPresent()
-                && this.tag.get().getBoolean(TAG_ANY_COMPONENTS);
+                && this.tag != null
+                && this.tag.getBoolean(TAG_ANY_COMPONENTS);
     }
 
     /**
-     * Whether this entry takes part in a run, given one roll.
+     * 给定一次掷点，该条目是否参与本次运行。
      *
-     * <p>The roll has to be made once per run and shared by every copy of it — that is what makes a
-     * batch of ten either consume all ten copies' worth or none, rather than ten independent
-     * gambles. Callers therefore roll once and pass the result down, instead of calling this per
-     * copy.</p>
+     * <p>掷点必须在每次运行时只做一次，并由其所有份数共用——这才让十连要么消耗全部十份的量、
+     * 要么一份都不消耗，而不是十次独立赌博。因此调用方掷一次并把结果往下传，而不是逐份调用这里。</p>
      */
     public boolean joins(double roll) {
         return this.chance >= 1.0D || roll < this.chance;
     }
 
-    /** This entry with a different chance, keeping everything else. */
+    /** 其余不变、只改概率的同一形状条目。 */
     public GPReactionStack withChance(double newChance) {
         return new GPReactionStack(this.kind, this.id, this.amount, this.tag, newChance);
     }
 
     /**
-     * The essentia tag this stack names, e.g. {@code aer}, or {@code null} for the other kinds.
+     * 该栈点名的要素标签，例如 {@code aer}；其他种类返回 {@code null}。
      *
-     * <p>Stored in the id field as a path with no namespace: essentia is not a registry entry, and
-     * a bare tag is the only name Thaumcraft has for it.</p>
+     * <p>以不带命名空间的 path 存在 id 字段里：要素不是注册表条目，裸标签是神秘模组给它的唯一名字。</p>
      */
     public String essentiaTag() {
         return this.kind == Kind.ESSENTIA ? this.id.getPath() : null;
     }
 
-    /** Builds an essentia entry from a Thaumcraft aspect tag. */
+    /** 由神秘要素标签构造一个要素条目。 */
     public static GPReactionStack essentia(String tag, int amount) {
         return new GPReactionStack(Kind.ESSENTIA,
                 ResourceLocation.fromNamespaceAndPath("thaumcraft", tag),
-                amount, Optional.empty());
+                amount, null);
     }
 
     /**
-     * An item entry that remembers the stack's data components.
+     * 记住物品栈数据组件的物品条目。
      *
-     * <p>Needed wherever a real stack is being described rather than asked for: the port window lists
-     * what it holds, and a worn part must not be listed as a fresh one. A stack with no components of
-     * its own carries no tag, so a plain item round-trips exactly as before.</p>
+     * <p>凡是在描述一份真实栈而不是索取它时都需要：端口窗口列出它装了什么，磨损的零件不能被列成
+     * 全新的。自身没有组件的栈不携带 tag，普通物品因此与以前完全一样往返。</p>
      */
     public static GPReactionStack item(ItemStack stack) {
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
         CompoundTag components = componentsOf(stack);
-        return new GPReactionStack(Kind.ITEM, id, stack.getCount(),
-                components == null ? Optional.empty() : Optional.of(components));
+        return new GPReactionStack(Kind.ITEM, id, stack.getCount(), components);
     }
 
     /**
-     * The stack's components as a tag, or {@code null} when it has none.
+     * 物品栈的组件，编码成 tag；没有组件时返回 {@code null}。
      *
-     * <p>Encoded through {@code DataComponents.CODEC} rather than copied by hand so the whole component
-     * map travels, including modded ones this class has never heard of.</p>
+     * <p>经 {@code DataComponents.CODEC} 编码而不是手工拷贝，整个组件表因此都能传递，包括这个类
+     * 从未听说过的模组组件。</p>
      */
     @Nullable
     private static CompoundTag componentsOf(ItemStack stack) {
@@ -392,7 +381,7 @@ public record GPReactionStack(Kind kind, ResourceLocation id, long amount, Optio
             return null;
         }
         DataResult<Tag> encoded = DataComponentPatch.CODEC.encodeStart(
-                net.minecraft.nbt.NbtOps.INSTANCE, stack.getComponentsPatch());
+                NbtOps.INSTANCE, stack.getComponentsPatch());
         Tag tag = encoded.result().orElse(null);
         if (!(tag instanceof CompoundTag compound)) {
             return null;
@@ -402,7 +391,7 @@ public record GPReactionStack(Kind kind, ResourceLocation id, long amount, Optio
         return wrapper;
     }
 
-    /** The fluid this stack names, or {@code null} when it is another kind or the id is unknown. */
+    /** 该栈点名的流体；属于其他种类或 id 未知时返回 {@code null}。 */
     public Fluid fluid() {
         if (this.kind != Kind.FLUID) {
             return null;
@@ -410,7 +399,7 @@ public record GPReactionStack(Kind kind, ResourceLocation id, long amount, Optio
         return BuiltInRegistries.FLUID.getOptional(this.id).orElse(null);
     }
 
-    /** Expands an item stack, or {@code ItemStack.EMPTY} for the other kinds. */
+    /** 展开成物品栈；其他种类返回 {@code ItemStack.EMPTY}。 */
     public ItemStack toItemStack() {
         Item item = item();
         if (item == null) {
@@ -422,13 +411,13 @@ public record GPReactionStack(Kind kind, ResourceLocation id, long amount, Optio
     }
 
     /**
-     * Puts this entry's recorded components back onto a freshly built stack.
+     * 把条目记录的组件放回新建的栈上。
      *
-     * <p>A no-op unless the entry was built by {@link #item(ItemStack)} or names components in its
-     * recipe: the {@code any_components} marker is not a component set, so it is passed over.</p>
+     * <p>除非条目由 {@link #item(ItemStack)} 构造或在配方里写明了组件，否则是空操作：
+     * {@code any_components} 标记不是一组组件，会被跳过。</p>
      */
     private void applyComponents(ItemStack stack) {
-        CompoundTag wrapper = this.tag.orElse(null);
+        CompoundTag wrapper = this.tag;
         if (wrapper == null) {
             return;
         }
@@ -437,11 +426,11 @@ public record GPReactionStack(Kind kind, ResourceLocation id, long amount, Optio
             return;
         }
         DataResult<DataComponentPatch> parsed = DataComponentPatch.CODEC.parse(
-                net.minecraft.nbt.NbtOps.INSTANCE, compound);
+                NbtOps.INSTANCE, compound);
         parsed.result().ifPresent(stack::applyComponents);
     }
 
-    /** Expands a fluid stack, or {@code FluidStack.EMPTY} for the other kinds. */
+    /** 展开成流体栈；其他种类返回 {@code FluidStack.EMPTY}。 */
     public FluidStack toFluidStack() {
         Fluid fluid = fluid();
         if (fluid == null) {

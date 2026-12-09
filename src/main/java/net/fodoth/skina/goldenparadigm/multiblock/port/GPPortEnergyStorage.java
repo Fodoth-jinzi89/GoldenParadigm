@@ -6,30 +6,27 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 import java.math.BigInteger;
 
 /**
- * Energy store behind an energy port.
+ * 能量端口背后的能量存储。
  *
- * <p>The two limits are deliberately not symmetric. {@link #receiveEnergy} caps at the port's
- * transfer rate, so an external cable feeds the port at the same rate a native 原实现 port would.
- * {@link #extractEnergy} has no rate cap at all, and that asymmetry is the whole point: the
- * multiblock draws a whole tick's energy cost in one call and treats anything short of the full
- * amount as "no power", switching itself off. A symmetric cap of {@code transfer} (which is 100 FE
- * for a tier I port) made any recipe costing more than that look unpowered even with a full port.</p>
+ * <p>两个上限刻意并不对称。{@link #receiveEnergy} 按端口的传输速率封顶，这样外部线缆给端口供能的
+ * 速率与 GT 原实现的原生端口相同。{@link #extractEnergy} 完全没有速率上限，这种不对称正是关键：
+ * 多方块会在一次调用里取走整 tick 的能量开销，并把不足全额的任何情况当作“没有能量”而自我停机。
+ * 若两个方向都按 {@code transfer} 封顶（I 级端口是 100 FE），那么任何开销超过该值的配方即使端口已
+ * 满也会显得没电。</p>
  *
- * <p>The rate cap on insertion is kept because it is what the port's capacity table is calibrated
- * against — a port is meant to throttle how fast energy arrives, not how fast its owner consumes
- * what has already arrived.</p>
+ * <p>保留插入侧的速率上限，是因为端口的容量表正是据此标定的——端口的作用是限制能量进来的快慢，
+ * 而不是限制主人消耗已经到货的那部分有多快。</p>
  */
 public class GPPortEnergyStorage implements IEnergyStorage {
 
     private static final String TAG_ENERGY = "Energy";
 
     /**
-     * Held as {@code BigInteger} even though the API speaks {@code int}.
+     * 即便 API 只讲 {@code int}，这里也以 {@code BigInteger} 保存。
      *
-     * <p>The upper tiers hold far more than an {@code int}, and then more than a {@code long}, so
-     * neither width is a safe container: clamping on the way in would cap a MAX hatch at two
-     * billion FE, and a long would only postpone the same problem by thirty tiers. The API
-     * conversions saturate at the boundary; the store itself has no ceiling.</p>
+     * <p>高等级端口远超一个 {@code int}，再往上还超过一个 {@code long}，所以两种宽度都不是安全的
+     * 容器：写入时截断会把 MAX 舱室封顶在二十亿 FE，而用 long 也只是把这个同样的问题往后拖三十级。
+     * 与 API 的换算在边界处饱和，存储本身则没有天花板。</p>
      */
     private final BigInteger capacity;
     private final BigInteger transfer;
@@ -89,12 +86,12 @@ public class GPPortEnergyStorage implements IEnergyStorage {
         return saturated(this.capacity);
     }
 
-    /** The exact stored amount, for the port's own display. */
+    /** 精确的存储量，供端口自身的显示使用。 */
     public BigInteger storedExact() {
         return this.energy;
     }
 
-    /** The exact capacity, for the port's own display. */
+    /** 精确的容量，供端口自身的显示使用。 */
     public BigInteger capacityExact() {
         return this.capacity;
     }
@@ -116,16 +113,15 @@ public class GPPortEnergyStorage implements IEnergyStorage {
     }
 
     public void save(CompoundTag tag) {
-        // Written as a string: NBT's largest integer is a long, and the whole point of this store
-        // is that its contents can exceed one.
+        // 写成字符串：NBT 最大的整数类型是 long，而这个存储的全部意义就在于内容可能超过它。
         tag.putString(TAG_ENERGY, this.energy.toString());
     }
 
     public void load(CompoundTag tag) {
-        // Clamped rather than trusted: the tier can shrink between sessions, and a stale value
-        // larger than the new capacity would let the gauge show more than it can hold.
-        // Three shapes in the wild: the original int, the short-lived long, and the string this
-        // writes now. Accepted in that order rather than assuming a fresh save.
+        // 截断而不信任：等级可能在两次会话之间变小，比新容量更大的陈旧数值会让进度条显示出
+        // 它装不下的量。
+        // 现存的三种形态：最初的 int、短暂出现过的 long，以及现在写入的字符串。按这个顺序都接受，
+        // 而不是假定存档一定是新的。
         BigInteger stored;
         int type = tag.contains(TAG_ENERGY) ? tag.getTagType(TAG_ENERGY) : 0;
         if (type == 8) {

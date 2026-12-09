@@ -140,6 +140,9 @@ public final class GPMultiblockBlocks {
     private GPMultiblockBlocks() {
     }
 
+    // DataFixer 类型传 null 是原版的约定：这个 BlockEntity 没有数据修复 schema，
+    // 构造器本身接受 null，而签名被默认注解标成了非空。（构造器内部对 null 有分支处理。）
+    @SuppressWarnings("null")
     public static void register(IEventBus eventBus) {
         PORT_ENTITY = GPBlocks.BLOCK_ENTITIES.register("gt_port",
                 () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(

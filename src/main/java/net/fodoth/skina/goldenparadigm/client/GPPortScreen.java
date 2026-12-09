@@ -8,11 +8,6 @@ import dev.emi.emi.api.EmiApi;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.config.EmiConfig;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.client.GPButton;
-import net.fodoth.skina.goldenparadigm.client.GPEchoField;
-import net.fodoth.skina.goldenparadigm.client.GPEnergyTrough;
-import net.fodoth.skina.goldenparadigm.client.GPScrollRail;
-import net.fodoth.skina.goldenparadigm.client.GPStackCell;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SPortTextPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SPortTogglePacket;
 import net.fodoth.skina.goldenparadigm.util.GPNumberInput;
@@ -21,7 +16,6 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -36,33 +30,30 @@ import java.util.ArrayList;
 import java.util.List;
 import net.fodoth.skina.goldenparadigm.util.GPEnergyFormat;
 import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPReactionStack;
+import dev.emi.emi.runtime.EmiFavorites;
 
 /**
- * Shared frame of every port window.
+ * 所有端口窗口共用的框架。
  *
- * <p>Three sheets exist, and each has its own subclass: {@code gt_port_io} for item and fluid
- * ports (a 3 by 3 storage grid), {@code gt_port_energy} for energy ports (an upright trough where
- * that grid would be), and {@code gt_port_io_general} for a general assembly, which draws both
- * halves and carries a third switch plate.</p>
+ * <p>一共有三张图，各自有对应的子类：{@code gt_port_io} 用于物品与流体端口（3×3 存储网格），
+ * {@code gt_port_energy} 用于能量端口（在网格的位置换成竖直槽体），{@code gt_port_io_general}
+ * 用于通用总成，它同时画出这两半，并多一块开关面板。</p>
  *
- * <p>Only the middle and the switches differ. The name strip, the three text fields, the run
- * switch, the player's slots, the scrolling and the EMI hover are the same everywhere and live
- * here; a subclass supplies its sheet, its middle, its switches and its caption lines.</p>
+ * <p>只有中部和开关不同。名称条、三个文本框、运行开关、玩家槽位、滚动与 EMI 悬停各处相同，
+ * 都住在这里；子类只需提供自己的图集、中部、开关和说明文字。</p>
  *
- * <p>Positions come from the artwork rather than being computed, so each sheet keeps its own
- * numbers. Where a plate sits is a question this class asks and the subclass answers, and the
- * drawing, the click handler and the tooltip all go through that one answer — which is what stops
- * a plate from being painted in one place and answering the cursor in another.</p>
+ * <p>坐标取自美术素材而不是计算得出，所以每张图保留自己的数值。某块面板坐在哪里，是本类提问、
+ * 由子类回答的问题，而绘制、点击处理与提示框都走同一个答案——这正是避免面板画在一处、却对另一处
+ * 的光标作出反应的原因。</p>
  *
- * <p>Contents are drawn the way EMI draws a recipe's slots: an icon with its amount on the corner.
- * The grid is a fixed 3 by 3 viewport onto however many entries the port holds, so it scrolls on
- * the wheel and its rail jumps on a click, the same interaction the recipe pages offer.</p>
+ * <p>内容按 EMI 画配方槽位的方式绘制：一个图标，角上带数量。网格只是固定 3×3 的视口，用来观察端口
+ * 持有的若干条目，因此它随滚轮滚动、点击时导轨跳转，与配方页面提供的交互一致。</p>
  */
 public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
 
-    // ---- panel measurements, all in sheet pixels ----
+    // ---- 面板尺寸，全部以图集像素为单位 ----
 
-    /** The three free-form fields. */
+    /** 三个自由输入框。 */
     protected static final int FIELD_X = 9;
     protected static final int FIELD_WIDTH = 61;
     protected static final int FIELD_HEIGHT = 9;
@@ -71,82 +62,79 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
     protected static final int FIELD_PRIORITY_Y = 77;
     protected static final int LABEL_GAP = 2;
 
-    /** The port's name, in the black strip across the top middle. */
+    /** 端口名称，位于顶部中央的黑色条带里。 */
     protected static final int NAME_X = 70;
     protected static final int NAME_Y = 11;
     protected static final int NAME_WIDTH = 70;
 
-    /** Capacity readout, to the right of the name. */
+    /** 容量读数，位于名称右侧。 */
     protected static final int CAPTION_X = 146;
     protected static final int CAPTION_Y = 9;
 
-    /** Secondary captions are drawn smaller so two of them fit under their headings. */
+    /** 次级说明文字画得更小，好让两条都塞在各自标题下面。 */
     protected static final float CAPTION_SCALE = 0.75F;
 
     /**
-     * The storage grid's scroll rail, in panel coordinates.
+     * 存储网格的滚动导轨，以面板坐标计。
      *
-     * <p>The rail owns its own geometry and hit test, so nothing outside this line needs the raw
-     * numbers: the drawing, the click and the scroll-to-row all ask the component.</p>
+     * <p>导轨自己拥有几何与命中测试，所以这一行之外没有任何地方需要那些原始数字：绘制、点击和
+     * 滚动到某一行都向该组件询问。</p>
      */
     private static final GPScrollRail RAIL = GPScrollRail.bordered(
             140, 28, 8, 58,
             0xFF8B8B8B, 0xFF373737, 0xFFC6C6C6, 10);
 
     /**
-     * The horizontal energy trough.
+     * 水平的能量槽体。
      *
-     * <p>Where it sits is per sheet; the cell arithmetic is shared with the machine window, since
-     * the two troughs are the same shape.</p>
+     * <p>它坐在哪里按图集而定；格子的算法与机器窗口共用，因为两种槽体形状相同。</p>
      */
     protected static final int TROUGH_HEIGHT = GPEnergyTrough.HEIGHT;
     protected static final int TROUGH_SPRITE_U = 86;
     protected static final int TROUGH_SPRITE_WIDTH = 61;
 
-    // ---- the run switch ----
+    // ---- 运行开关 ----
 
     protected static final int RUN_X = 178;
     protected static final int RUN_WIDTH = 20;
     protected static final int RUN_HEIGHT = 9;
     protected static final int RUN_SPRITE_U = 0;
     protected static final int RUN_SPRITE_PRESSED_U = 22;
-    /** The base sprite is 22 by 11 with a transparent margin around the 20 by 9 cell. */
+    /** 底板精灵为 22×11，20×9 的格子四周有一圈透明边距。 */
     protected static final int RUN_SPRITE_WIDTH = 22;
     protected static final int RUN_SPRITE_HEIGHT = 11;
     protected static final int RUN_SPRITE_DX = -1;
     protected static final int RUN_SPRITE_DY = -1;
 
     /**
-     * The icon overlay, on the same 22 by 11 footprint as the base plate.
+     * 覆盖在图标层，与底板共用同一块 22×11 的足迹。
      *
-     * <p>The icons are drawn at the plate's size with transparent padding around them, so they can
-     * simply be layered over the plate at the same offset rather than positioned by hand. Green
-     * triple arrow while the port takes part, yellow pause bar while it does not.</p>
+     * <p>图标按底板尺寸绘制，四周带透明留白，所以可以直接以相同偏移叠在底板上，不必手工定位。
+     * 端口参与时是绿色三箭头，不参与时是黄色暂停条。</p>
      */
     protected static final int RUN_ICON_U_RUN = 0;
     protected static final int RUN_ICON_U_STOP = 22;
     protected static final int RUN_ICON_WIDTH = 22;
     protected static final int RUN_ICON_HEIGHT = 11;
 
-    // ---- colours ----
+    // ---- 颜色 ----
 
-    /** Text drawn directly on the light panel, which needs the darker ink to stay readable. */
+    /** 直接画在浅色面板上的文字，需要更深的墨色才读得清。 */
     protected static final int INK_COLOUR = 0xFF404040;
-    /** White, for text drawn inside the dark wells. */
+    /** 白色，用于画在深色凹槽内的文字。 */
     protected static final int TEXT_COLOUR = 0xFFFFFFFF;
-    /** Resting state of a field: a dim grey, clearly apart from the white used while editing. */
+    /** 输入框的静止状态：暗灰，与编辑时的白色明显区分。 */
     protected static final int INACTIVE_TEXT_COLOUR = 0xFF8A8A8A;
     protected static final int LABEL_COLOUR = INK_COLOUR;
     protected static final int CAPTION_COLOUR = INK_COLOUR;
 
-    // ---- state ----
+    // ---- 状态 ----
 
     /**
-     * The four editable fields, each carrying the value it has sent but not yet seen come back.
+     * 四个可编辑输入框，各自记录它已发出但还没看到回音的值。
      *
-     * <p>Built in {@code init()}, because the boxes take this screen's font and the font is only
-     * assigned when the screen is initialised. The echo bookkeeping lives with the box, so there is
-     * no second map to keep in step.</p>
+     * <p>在 {@code init()} 里构建，因为输入框要拿本屏幕的字体，而字体只在屏幕初始化时才会赋值。
+     * 回音记账跟着输入框走，因此不需要第二张表来保持同步。</p>
      */
     @Nullable
     private GPEchoField nameField;
@@ -158,26 +146,24 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
     private GPEchoField priorityField;
     private List<GPEchoField> fields = List.of();
 
-    /** First visible row of the storage grid. */
+    /** 存储网格的首个可见行。 */
     protected final GPStackGrid grid =
             new GPStackGrid(GPPortMenu.STORAGE_COLUMNS, GPPortMenu.STORAGE_ROWS);
 
     /**
-     * Cursor position from the last frame, in panel coordinates.
+     * 上一帧的光标位置，以面板坐标计。
      *
-     * <p>Recorded here because a key press callback carries no coordinates, and the hover code
-     * needs to know which stack the player is pointing at when a recipe key is pressed.</p>
+     * <p>记在这里是因为按键回调不携带坐标，而悬停代码在按下配方键时需要知道玩家正指着哪一堆。</p>
      */
     private double lastMouseX = -1;
     private double lastMouseY = -1;
 
     /**
-     * Which button the cursor is holding down, or {@code -1} when none.
+     * 光标当前按住的是哪个键，没有时为 {@code -1}。
      *
-     * <p>Tracked here because the screen has no other way to ask: every switch draws a pressed
-     * plate while it is being clicked, and neither the render callback nor the widget classes carry
-     * the mouse's button state. Hovering alone is not a press — showing the pressed plate on hover
-     * made every switch look permanently held down.</p>
+     * <p>记在这里是因为屏幕没有别的办法询问：每个开关在被点击时都会画出按下态的面板，而渲染回调
+     * 和控件类都不携带鼠标的按键状态。仅仅悬停并不是按下——曾经悬停就显示按下态，结果每个开关
+     * 看起来都像被一直按住。</p>
      */
     private int heldButton = -1;
 
@@ -185,84 +171,80 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
         super(menu, inventory, title);
         this.imageWidth = GPPortMenu.IMAGE_WIDTH;
         this.imageHeight = sheetHeight();
-        // The text boxes are built in init(), not here: they take this screen's font, and the font
-        // is only assigned when the screen is initialised. Building them now would pass null and
-        // crash the first time one was rendered.
+        // 文本框在 init() 里构建，而不是这里：它们要拿本屏幕的字体，而字体只在屏幕初始化时才会
+        // 赋值。此刻构建会传入 null，并在第一次渲染时崩溃。
     }
 
-    // ---- what a subclass answers ----
+    // ---- 由子类回答的部分 ----
 
-    /** The sheet this window draws itself from. */
+    /** 本窗口绘制自身所用的图集。 */
     protected abstract ResourceLocation sheet();
 
-    /** How tall that sheet's panel is. */
+    /** 该图集的面板有多高。 */
     protected abstract int sheetHeight();
 
-    /** The middle of the window: the storage grid, or the energy trough. */
+    /** 窗口的中部：存储网格，或能量槽体。 */
     protected abstract void drawMiddle(GuiGraphics graphics);
 
-    /** The switches this kind of window carries, drawn over the panel. */
+    /** 这类窗口携带的开关，画在面板之上。 */
     protected abstract void drawSwitches(GuiGraphics graphics, int mouseX, int mouseY);
 
     /**
-     * The switches this kind of window carries, for the tooltip walk.
+     * 这类窗口携带的开关，供提示框遍历使用。
      *
-     * <p>Each button owns its own wording, so the window only has to name them; the run switch is
-     * added by this class.</p>
+     * <p>每个按钮自带措辞，所以窗口只需要把它们列出来；运行开关由本类追加。</p>
      */
     protected abstract List<GPButton> switches();
 
     /**
-     * Anything with a tooltip that is not a switch — a trough, a cell.
+     * 任何带提示框但不是开关的东西——槽体、格子。
      *
-     * <p>Default: nothing. A window with a plain grid has nothing else to explain.</p>
+     * <p>默认：什么都不做。只有普通网格的窗口没有别的东西需要解释。</p>
      */
     protected void renderExtraTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
     }
 
-    /** Consumes a click that landed on one of this window's switches. */
+    /** 消费一次落在本窗口某个开关上的点击。 */
     protected abstract boolean clickSwitch(double mouseX, double mouseY, int button);
 
-    /** The capacity readout beside the name. */
+    /** 名称旁的容量读数。 */
     protected abstract void drawCapacity(GuiGraphics graphics);
 
-    /** Whether this window pages its contents at all. */
+    /** 本窗口是否会对内容翻页。 */
     protected boolean scrolls() {
         return true;
     }
 
-    /** The row the run switch's base plate is cut from on this sheet. */
+    /** 本图集上运行开关底板所在的行。 */
     protected int runSpriteV() {
         return 178;
     }
 
-    /** The row the run switch's icon is cut from on this sheet. */
+    /** 本图集上运行开关图标所在的行。 */
     protected int runIconV() {
         return 189;
     }
 
-    /** The row the run switch sits on. */
+    /** 运行开关所在的纵坐标。 */
     protected int runY() {
         return 95;
     }
 
-    // ---- setup ----
+    // ---- 初始化 ----
 
     private GPEchoField makeField(GPPortBlockEntity.Field field, String initial,
                                   GPEchoField.Kind kind) {
-        // The field is labelled but drawn without a border: the panel already draws the well it
-        // sits in, so a second box would double the outline.
+        // 输入框有标签但不画边框：面板已经画出了它所在的凹槽，再加一个框会让轮廓重叠。
         EditBox box = new EditBox(this.font, 0, 0, FIELD_WIDTH, FIELD_HEIGHT,
                 Component.translatable("gui.goldenparadigm.port.field." + field.name().toLowerCase()));
         box.setMaxLength(GPPortBlockEntity.TEXT_LIMIT);
         box.setBordered(false);
-        // Two colours: white while the field is the one being edited, and a dimmer grey otherwise.
-        // The uneditable colour is what a field that is not focused is drawn with, so that is the
-        // one to set for the resting state.
+        // 两种颜色：正在编辑的那个框用白色，其余用更暗的灰。不可编辑色正是未获焦点的框所用之色，
+        // 所以静止状态应当设成它。
         box.setTextColor(TEXT_COLOUR);
         box.setTextColorUneditable(INACTIVE_TEXT_COLOUR);
         box.setValue(initial);
-        // Typing only updates the box; the server hears about it on commit.
+        // 打字只更新输入框；提交时服务端才会知道。
         box.setResponder(value -> {
         });
         return new GPEchoField(box, kind);
@@ -272,8 +254,8 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
     protected void init() {
         super.init();
         this.nameField = makeNameField();
-        // Priority is the one numeric counter here; mode and channel only happen to contain digits
-        // among separators, so grouping them would be wrong.
+        // 优先级是这里唯一真正的数字计数器；模式与频道只是碰巧在分隔符之间含有数字，
+        // 给它们加分组分隔符是错的。
         this.modeField = makeField(GPPortBlockEntity.Field.MODE,
                 this.menu.modeText(), GPEchoField.Kind.TEXT);
         this.channelField = makeField(GPPortBlockEntity.Field.CHANNEL,
@@ -290,11 +272,10 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
     }
 
     /**
-     * Greys the channel field out while a craft is running.
+     * 合成进行期间把频道输入框置灰。
      *
-     * <p>The field still shows its value and still commits on close, but it refuses focus and
-     * swallows typing — the server refuses the edit too, so a modified client gains nothing. The
-     * other two fields stay live: they carry no meaning to the matcher yet.</p>
+     * <p>输入框仍显示其值，也仍会在关闭时提交，但它拒绝获得焦点并吞掉输入——服务端同样拒绝这次修改，
+     * 所以改动过的客户端什么也得不到。另外两个框保持可用：它们对匹配器还没有意义。</p>
      */
     private void refreshChannelLock() {
         if (this.channelField == null) {
@@ -307,10 +288,10 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
     }
 
     /**
-     * The renaming box, laid over the name strip.
+     * 重命名框，覆盖在名称条带上。
      *
-     * <p>Same styling as the three counters but a different footprint: it spans the strip the title
-     * used to be drawn in, so renaming replaces the label rather than sitting beside it.</p>
+     * <p>样式与三个计数器相同，但足迹不同：它铺满原先画标题的那条带，所以重命名是取代标签，
+     * 而不是坐在标签旁边。</p>
      */
     private GPEchoField makeNameField() {
         EditBox box = new EditBox(this.font, 0, 0, NAME_WIDTH, this.font.lineHeight,
@@ -345,11 +326,11 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
         this.addRenderableWidget(box);
     }
 
-    // ---- text field plumbing ----
+    // ---- 文本框管线 ----
 
     private void commit() {
-        // Guarded because the boxes only exist after init(): a screen that is closed without ever
-        // being initialised would otherwise reach for them here.
+        // 加守卫是因为输入框只在 init() 之后才存在：一个从未初始化就被关闭的屏幕，
+        // 否则会在这里去够它们。
         if (this.modeField == null || this.channelField == null || this.priorityField == null) {
             return;
         }
@@ -361,10 +342,9 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
     }
 
     /**
-     * The grouped form of a stored priority, or the text itself when it is not a number.
+     * 已存优先级的带分组形式；不是数字时返回文本本身。
      *
-     * <p>The box shows a number the way the player reads it — {@code 1,600} — while the port keeps
-     * the plain integer.</p>
+     * <p>输入框按玩家阅读的方式显示数字——{@code 1,600}——而端口保存的是普通整数。</p>
      */
     private static String displayedPriority(String stored) {
         Integer value = GPNumberInput.parseInt(stored);
@@ -372,11 +352,10 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
     }
 
     /**
-     * The plain integer a typed priority means.
+     * 输入的优先级所代表的普通整数。
      *
-     * <p>Suffixes ({@code 1.6k}, {@code 16M}) and grouping separators are accepted, since the box
-     * shows them back. Text that is not a number is sent unchanged, so the port's own fallback
-     * still decides what a typo means.</p>
+     * <p>接受后缀（{@code 1.6k}、{@code 16M}）与分组分隔符，因为输入框会把这些回显出来。
+     * 不是数字的文本原样发出，这样端口自身的回退逻辑仍决定笔误意味着什么。</p>
      */
     private static String canonicalPriority(String typed) {
         Integer value = GPNumberInput.parseInt(typed);
@@ -384,11 +363,10 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
     }
 
     /**
-     * Sends the name if it differs from what the port currently reports.
+     * 当名称与端口当前报告的不同时发送它。
      *
-     * <p>Compared against the entity's display name rather than a stored string: an empty box means
-     * "no custom name", which reads back as the default wording, so the comparison has to be made
-     * against that same wording.</p>
+     * <p>与实体的显示名称比较，而不是与某个已存字符串比较：空输入框意味着“没有自定义名称”，
+     * 它会回读为默认措辞，因此比较必须针对同一措辞进行。</p>
      */
     private void commitName() {
         GPPortBlockEntity port = this.menu.port();
@@ -400,7 +378,7 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
         boolean clearing = typed.isBlank() && port.getCustomName() != null;
         boolean renaming = !typed.isBlank() && !typed.equals(shown);
         if (clearing || renaming) {
-            // A cleared name reads back as the default wording, not as empty text.
+            // 清空的名称会回读为默认措辞，而不是空文本。
             this.nameField.sent(clearing ? "" : typed);
             PacketDistributor.sendToServer(
                     new C2SPortTextPacket(port.getBlockPos(), GPPortBlockEntity.Field.NAME,
@@ -421,21 +399,19 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
             case PRIORITY -> port.priorityText();
         };
         if (!current.equals(value)) {
-            // Compared against the in-flight value as well: after a rejected entry the box and the
-            // port disagree, and comparing only with the port would treat the correction as
-            // "unchanged" and send nothing.
+            // 也要与在途值比较：某次输入被拒绝后，输入框与端口会不一致，
+            // 只看端口会把这次修正当成“没有变化”而什么都不发。
             if (held.matches(value)) {
                 return;
             }
-            // Stored in the form the box will show, not the form that goes on the wire: the echo
-            // compares against the displayed text, and a bare integer would never match a group
-            // like "1,600", leaving this field pinned to its pending value for good.
+            // 以输入框将要显示的形式记录，而不是以发出的形式：回音比较的是显示文本，
+            // 裸整数永远匹配不上 “1,600” 这样的分组，会让这个框永久卡在待定值上。
             held.sent(field == GPPortBlockEntity.Field.PRIORITY ? displayedPriority(value) : value);
             PacketDistributor.sendToServer(new C2SPortTextPacket(port.getBlockPos(), field, value));
         }
     }
 
-    /** The field backing one wire field, or {@code null} before {@code init()}. */
+    /** 某个传输字段对应的输入框，{@code init()} 之前为 {@code null}。 */
     @Nullable
     private GPEchoField fieldOf(GPPortBlockEntity.Field field) {
         return switch (field) {
@@ -459,27 +435,26 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
     }
 
     /**
-     * Whether a switch is being pressed right now.
+     * 某个开关此刻是否被按下。
      *
-     * <p>Held, not hovered: the plate is the button's own feedback for a click, and lighting it up
-     * for a mere hover made every switch look stuck down. The cursor must also still be inside the
-     * plate — dragging off it releases the press visually, which is what a button does.</p>
+     * <p>要求按住而非悬停：面板是按钮对一次点击的反馈，仅仅悬停就点亮它会让每个开关看起来像卡住了。
+     * 光标还必须仍在面板之内——拖出去在视觉上就松开，这正是按钮的行为。</p>
      */
     protected boolean isPressed(int x, int y, int width, int height, int mouseX, int mouseY) {
         return this.heldButton >= 0 && over(x, y, width, height, mouseX, mouseY);
     }
 
-    /** Whether a point is inside a rectangle. */
+    /** 某个点是否落在矩形内。 */
     private static boolean over(int x, int y, int width, int height, int mouseX, int mouseY) {
         return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
     }
 
-    /** Whether the cursor is over a switch, for the click handler and for its tooltip. */
-    protected boolean hits(int x, int y, int width, int height, double mouseX, double mouseY) {
-        return over(x, y, width, height, (int) mouseX, (int) mouseY);
+    /** 光标是否在某个开关上，供点击处理与其提示框使用。 */
+    protected boolean hits(int x, int y, double mouseX, double mouseY) {
+        return over(x, y, GPPortScreen.TROUGH_SPRITE_WIDTH, GPPortScreen.TROUGH_HEIGHT, (int) mouseX, (int) mouseY);
     }
 
-    /** Sends a switch's flip to the server and lets the new state come back. */
+    /** 把开关的翻转发给服务端，再让新状态回传。 */
     protected void toggle(C2SPortTogglePacket.Target target) {
         GPPortBlockEntity port = this.menu.port();
         if (port != null) {
@@ -499,13 +474,12 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
         }
         if (!insideField) {
             commit();
-            // Through the screen, not the field: Screen keeps its own pointer to the focused
-            // listener, and clearing the field alone leaves it stale, after which clicking that
-            // same field again is ignored because the screen believes it is still focused.
+            // 通过屏幕而不是输入框来清除：Screen 自己保存着指向焦点监听器的指针，
+            // 只清空输入框会让它变成陈旧引用，之后再点同一个框会被忽略，因为屏幕以为它仍有焦点。
             this.setFocused(null);
         }
 
-        // A click on a stack belongs to EMI, not to the panel: left asks for recipes, right for uses.
+        // 点在某堆上属于 EMI，而不是面板：左键查配方，右键查用途。
         if (clickStack(mouseX, mouseY, button)) {
             return true;
         }
@@ -514,14 +488,14 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
             return true;
         }
 
-        // Clicking the rail jumps to that position, the way a page scrollbar behaves.
+        // 点击导轨会跳到该位置，就像页面滚动条那样。
         if (button == 0 && scrolls()
                 && RAIL.hits(mouseX, mouseY, this.leftPos, this.topPos)) {
             scrollTo(mouseY);
             return true;
         }
 
-        // The run switch flips participation; the server applies the change and reports it back.
+        // 运行开关翻转参与状态；服务端应用改动并回报。
         if (button == 0 && runButton().hits(mouseX, mouseY, this.leftPos, this.topPos)) {
             toggle(C2SPortTogglePacket.Target.ENABLED);
             return true;
@@ -531,13 +505,13 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        // R and U only mean anything while the cursor is over a stack, and only when no text box
-        // has focus — otherwise typing an "r" into a field would open a recipe page.
+        // R 与 U 只有在光标位于某堆之上、且没有文本框获得焦点时才有意义——
+        // 否则在输入框里打一个 "r" 就会打开配方页面。
         if (!this.fields.isEmpty() && !anyFieldFocused() && keyOverStack(keyCode, scanCode)) {
             return true;
         }
         if (this.getFocused() == null
-                && dev.emi.emi.config.EmiConfig.favorite.matchesKey(keyCode, scanCode)
+                && EmiConfig.favorite.matchesKey(keyCode, scanCode)
                 && favoriteHovered()) {
             return true;
         }
@@ -553,14 +527,13 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
-    // ---- hover and recipe lookup ----
+    // ---- 悬停与配方查找 ----
 
     /**
-     * Which entry of the storage grid the cursor is over, or {@code -1}.
+     * 光标落在存储网格的哪个条目上，没有则为 {@code -1}。
      *
-     * <p>The grid is drawn as plain icons rather than EMI widgets, so hover has to be resolved by
-     * hand here: only entries that are actually drawn can be hovered, which is why the index is
-     * bounded by the contents size and not by the cell count.</p>
+     * <p>网格是按普通图标绘制的，而不是 EMI 控件，所以悬停必须在这里手工解析：只有真正画出来的条目
+     * 才能被悬停，这就是下标以内容数量为界、而不是以格子数为界的原因。</p>
      */
     private int hoveredStack(double mouseX, double mouseY) {
         if (!scrolls()) {
@@ -588,11 +561,10 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
     }
 
     /**
-     * The cell each entry starts at, in the same walk the grid uses.
+     * 每个条目起始的格子，使用与网格相同的遍历方式。
      *
-     * <p>Shared rather than recomputed: hover used to assume one entry per cell, so as soon as an
-     * entry spanned several the two disagreed — the drawn grid and the tooltip pointed at different
-     * entries, and the entries past the first few cells could not be hovered at all.</p>
+     * <p>共用而不是各自计算：悬停曾经假设一个条目占一格，于是一旦某条目跨占多格，两者就不一致——
+     * 画出来的网格与提示框指向不同条目，而最初几格之后的内容根本悬停不到。</p>
      */
     private int[] cellOfEntry(List<GPReactionStack> rows) {
         int[] cells = new int[rows.size()];
@@ -606,7 +578,7 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
         return cells;
     }
 
-    /** How many cells one entry claims. */
+    /** 一个条目占多少格。 */
     protected static int spanOf(GPReactionStack stack, int perSlot, boolean single) {
         if (single) {
             return 1;
@@ -619,20 +591,23 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
         return this.menu.contents();
     }
 
-    /** The EMI form of one entry, or {@code null} when EMI is absent or cannot build it. */
+    /** 某个条目的 EMI 形式；EMI 缺失或无法构建时为 {@code null}。 */
     @Nullable
     private EmiIngredient ingredientOf(GPReactionStack stack) {
-        EmiIngredient converted = GPStackCell.ingredient(stack,
-                this.minecraft.level == null ? null : this.minecraft.level.registryAccess());
+        EmiIngredient converted = null;
+        if (this.minecraft != null) {
+            converted = GPStackCell.ingredient(stack,
+                    this.minecraft.level == null ? null : this.minecraft.level.registryAccess());
+        }
         return converted == null || converted.isEmpty()
                 ? GPStackCell.ingredientOf(stack) : converted;
     }
 
     /**
-     * Shows the stack's own tooltip, the same one EMI shows in a recipe page.
+     * 显示这一堆自身的提示框，与 EMI 在配方页面里显示的相同。
      *
-     * <p>Built from the EMI stack rather than from the item, so a fluid or a chemical gets the
-     * tooltip it would have there instead of a bare name.</p>
+     * <p>从 EMI 堆叠构建而不是从物品构建，这样流体或化学品得到的是它在那边会有的提示框，
+     * 而不是一个光秃秃的名字。</p>
      */
     protected void renderStackTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         int index = hoveredStack(mouseX, mouseY);
@@ -640,19 +615,20 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
             return;
         }
         GPReactionStack stack = contents().get(index);
-        graphics.renderComponentTooltip(this.font,
-                GPStackCell.tooltip(stack,
-                        this.minecraft.level == null ? null : this.minecraft.level.registryAccess()),
-                mouseX, mouseY);
+        if (this.minecraft != null) {
+            graphics.renderComponentTooltip(this.font,
+                    GPStackCell.tooltip(stack,
+                            this.minecraft.level == null ? null : this.minecraft.level.registryAccess()),
+                    mouseX, mouseY);
+        }
     }
 
     /**
-     * The run switch.
+     * 运行开关。
      *
-     * <p>The cell the cursor answers to is the visible 20 by 9 button; the sprites are one pixel
-     * larger on every side because their art carries a transparent margin, so they are painted at
-     * that same origin with the margin hanging outside. Keeping the hit box at the cell is what
-     * lets the click, the tooltip and the plate all agree on where the button is.</p>
+     * <p>光标应答的格子是可见的 20×9 按钮；精灵每边都大一个像素，因为美术自带透明边距，
+     * 所以它们以同一原点绘制，边距挂在外侧。把命中框留在格子上，才能让点击、提示框和面板
+     * 对按钮位置的判断保持一致。</p>
      */
     protected GPButton runButton() {
         return new GPButton(
@@ -667,12 +643,12 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
                         : "gui.goldenparadigm.port.running.off")));
     }
 
-    /** The run switch's plate and icon, from this window's own sheet. */
+    /** 运行开关的面板与图标，取自本窗口自己的图集。 */
     protected void drawRunButton(GuiGraphics graphics, int mouseX, int mouseY) {
         GPButton button = runButton();
         boolean held = isPressed(this.leftPos + button.x(), this.topPos + button.y(),
                 RUN_WIDTH, RUN_HEIGHT, mouseX, mouseY);
-        // Sprites are one pixel larger on every side; the margin hangs outside the hit box.
+        // 精灵每边都大一个像素；边距挂在命中框之外。
         int x = this.leftPos + button.x() + RUN_SPRITE_DX;
         int y = this.topPos + button.y() + RUN_SPRITE_DY;
         boolean enabled = this.menu.port() != null && this.menu.port().isEnabled();
@@ -684,7 +660,7 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
                 RUN_ICON_WIDTH, RUN_ICON_HEIGHT);
     }
 
-    /** Whether any of the text boxes currently has focus. */
+    /** 当前是否有任一文本框获得焦点。 */
     private boolean anyFieldFocused() {
         for (GPEchoField field : this.fields) {
             if (field.box().isFocused()) {
@@ -695,14 +671,12 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
     }
 
     /**
-     * Opens recipes or uses for the stack under the cursor, if the key is the one EMI is bound to.
+     * 为光标下的堆叠打开配方或用途，前提是按下的正是 EMI 绑定的键。
      *
-     * <p>Bound through {@code EmiConfig} rather than by comparing against R and U: those are only
-     * the defaults, and a player who rebound them would otherwise get nothing here. The mouse
-     * position is read from the screen rather than passed in, because a key press carries no
-     * coordinates.</p>
+     * <p>通过 {@code EmiConfig} 绑定，而不是硬比 R 与 U：它们只是默认值，改过键的玩家否则在这里
+     * 什么也得不到。鼠标位置从屏幕读取而不是传入，因为按键不携带坐标。</p>
      *
-     * @return whether the key was handled, so it does not also reach the panel behind
+     * @return 按键是否已被处理，以免它再传到后面的面板
      */
     private boolean keyOverStack(int keyCode, int scanCode) {
         if (!ModList.get().isLoaded("emi")) {
@@ -728,10 +702,9 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
     }
 
     /**
-     * Answers a click on a stack the way EMI does: left for recipes, right for uses.
+     * 按 EMI 的方式回应点击某堆：左键查配方，右键查用途。
      *
-     * <p>Returns whether the click was consumed, so the window does not also treat it as a click on
-     * the panel behind.</p>
+     * <p>返回点击是否已被消费，这样窗口就不会再把它当成对后面面板的点击。</p>
      */
     private boolean clickStack(double mouseX, double mouseY, int button) {
         if (button != 0 && button != 1) {
@@ -753,9 +726,9 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
         return true;
     }
 
-    // ---- scrolling ----
+    // ---- 滚动 ----
 
-    /** Rows the grid needs for the current contents. */
+    /** 当前内容所需的行数。 */
     protected int totalRows() {
         return Math.max(1, this.grid.totalRows(contents().size()));
     }
@@ -769,13 +742,12 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
         if (!scrolls() || scrollY == 0.0D) {
             return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
         }
-        // One notch moves one row: a short list needs only a nudge, and a long one still travels
-        // quickly because the wheel repeats.
+        // 一档滚一行：短列表只需轻推，长列表因为滚轮会连发也依然走得快。
         this.grid.scrollBy(scrollY > 0 ? -1 : 1, contents().size());
         return true;
     }
 
-    /** Jumps to the row under {@code mouseY}, for a click on the rail. */
+    /** 跳到 {@code mouseY} 之下那一行，供点击导轨使用。 */
     protected void scrollTo(double mouseY) {
         if (maxScrollRow() <= 0) {
             this.grid.reset();
@@ -785,7 +757,7 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
         this.grid.scrollTo(progress, contents().size());
     }
 
-    // ---- drawing ----
+    // ---- 绘制 ----
 
     @Override
     public void render(@NotNull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
@@ -797,8 +769,7 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
         super.render(graphics, mouseX, mouseY, partialTick);
         renderTooltip(graphics, mouseX, mouseY);
         renderStackTooltip(graphics, mouseX, mouseY);
-        // Every switch explains itself; the run switch is the one this class owns, and the subclass
-        // adds its own to the same walk.
+        // 每个开关都自带说明；运行开关是本类自己拥有的，子类再把它们自己的加进同一次遍历。
         List<GPButton> buttons = new ArrayList<>(switches());
         buttons.add(runButton());
         GPButton.renderTooltips(graphics, this.font, buttons, mouseX, mouseY,
@@ -818,16 +789,15 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
 
     @Override
     protected void renderLabels(@NotNull GuiGraphics graphics, int mouseX, int mouseY) {
-        // The pose is already translated to the panel origin here, so these use panel coordinates.
+        // 这里姿势已经平移到面板原点，所以这些使用面板坐标。
         drawCapacity(graphics);
     }
 
     /**
-     * Shows the stored channel in the field once the server has normalised it.
+     * 服务端规范化之后，把已存的频道写回输入框。
      *
-     * <p>A mistyped list is corrected to {@code 0} on save, and without this the box would keep
-     * showing the mistake while the port actually behaves as a wildcard. The field is only
-     * rewritten when it is not being edited, so a correction never fights the cursor.</p>
+     * <p>打错的列表会在保存时被修正为 {@code 0}，没有这一步，输入框会一直显示那个错误，而端口实际
+     * 按通配符工作。只在输入框没有被编辑时才重写，因此修正永远不会和光标打架。</p>
      */
     private void syncChannelEcho() {
         if (this.channelField == null || this.channelField.box().isFocused()) {
@@ -843,8 +813,8 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
 
         if (this.nameField != null && !this.nameField.box().isFocused()) {
             String shown = port.getDisplayName().getString();
-            // A cleared name reads back as the block's default wording, so the round trip is
-            // confirmed by the custom name being gone rather than by the text matching.
+            // 清空后的名称会回读为方块的默认措辞，所以这趟往返是以自定义名称消失来确认的，
+            // 而不是靠文本相符。
             this.nameField.echo(shown, pending -> pending.isEmpty()
                     ? port.getCustomName() == null
                     : shown.equals(pending));
@@ -852,11 +822,10 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
     }
 
     /**
-     * Writes a field's stored value into its box, unless a value is still in flight.
+     * 把某个输入框的已存值写进它的框，除非还有值在途。
      *
-     * <p>The in-flight bookkeeping is the shared {@link GPEchoField}: the box keeps the text the
-     * player typed until the port reports it back, and a different value arriving means the server
-     * normalised it and lands as the correction.</p>
+     * <p>在途记账由共用的 {@link GPEchoField} 负责：输入框保留玩家打出的文本，直到端口回报为止，
+     * 而到来的不同值意味着服务端做了规范化，于是它作为修正落地。</p>
      */
     private void echo(@Nullable GPEchoField field, String stored) {
         if (field == null) {
@@ -866,8 +835,8 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
     }
 
     private void drawLabels(GuiGraphics graphics) {
-        // Nudged one pixel lower than the field's own top edge: the sheet draws its well from y-1,
-        // and sitting the caption flush with it read as touching.
+        // 比输入框自身顶边再低一个像素：图集从 y-1 开始画它的凹槽，
+        // 让说明文字紧贴上去看起来像是碰到了。
         int nudge = 1;
         drawCentred(graphics, Component.translatable("gui.goldenparadigm.port.field.mode"),
                 FIELD_MODE_Y - LABEL_GAP - this.font.lineHeight + nudge);
@@ -884,18 +853,16 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
                 LABEL_COLOUR, false);
     }
 
-    // ---- shared drawing ----
+    // ---- 共用绘制 ----
 
     /**
-     * The visible slice of the storage grid.
+     * 存储网格的可见切片。
      *
-     * <p>Only occupied cells are drawn: the frame drawn by the sheet already marks the grid, and
-     * empty boxes would add nothing but noise.</p>
+     * <p>只画有内容的格子：图集画出的边框已经标明了网格，空框只会增加噪点。</p>
      *
-     * <p>How many cells an entry takes is the stacking mode's whole effect. In single-cell mode each
-     * entry is one cell wide, so the grid is a plain row-major list. In multi-cell mode an entry
-     * occupies as many cells as it needs, measured as the ceiling of its amount over the slot
-     * ceiling — a stack of 64 in a 64-per-slot bus takes one cell, a stack of 192 takes three.</p>
+     * <p>一个条目占多少格是堆叠模式的全部效果。单格模式下每个条目只占一格，网格就是普通的
+     * 行优先列表。多格模式下条目占据所需的格数，按数量除以每格上限向上取整——每格 64 的总线里
+     * 一堆 64 占一格，一堆 192 占三格。</p>
      */
     protected void drawStacks(GuiGraphics graphics) {
         List<GPReactionStack> rows = contents();
@@ -908,8 +875,8 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
         int columns = GPPortMenu.STORAGE_COLUMNS;
         int capacity = GPPortMenu.STORAGE_CELLS;
 
-        // Walk entries, reserving however many cells each one claims, and stop when the visible
-        // window is full. `cursor` is the first cell of the entry currently being laid out.
+        // 遍历条目，为每个预留它声称的格数，并在可见窗口填满时停下。
+        // `cursor` 是当前正在布局的条目的第一格。
         int cursor = 0;
         int drawn = 0;
         for (GPReactionStack stack : rows) {
@@ -917,14 +884,13 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
                 break;
             }
             int span = spanOf(stack, perSlot, single);
-            // Skip entries above the visible window, and clip one that starts inside it.
+            // 跳过可见窗口之上的条目，并裁剪从窗口内开始的那个。
             if (cursor + span <= this.grid.windowStart()) {
                 cursor += span;
                 continue;
             }
-            // The icon goes in the entry's first visible cell; the cells it spans beyond that are
-            // reserved but left blank. Drawing it in each of them repeated one entry as several
-            // identical icons, which read as separate stacks of the same thing.
+            // 图标放在条目第一个可见的格子里；它跨越的其余格子保留但留空。
+            // 在每一格里都画它，会让同一个条目变成好几个相同的图标，看起来像是同种东西的几堆。
             int firstVisible = Math.max(cursor, this.grid.windowStart());
             int lastVisible = Math.min(cursor + span, this.grid.windowEnd());
             if (firstVisible < lastVisible) {
@@ -940,7 +906,7 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
         }
     }
 
-    /** One stack: the icon through EMI, then its amount on the corner, as EMI draws a slot. */
+    /** 一堆：通过 EMI 画的图标，然后角上带数量，与 EMI 画槽位的方式一致。 */
     protected void drawStack(GuiGraphics graphics, GPReactionStack stack, int x, int y) {
         GPStackCell.draw(graphics, this.font, stack, x, y, true);
     }
@@ -952,29 +918,32 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
             return false;
         }
         GPReactionStack stack = contents().get(index);
-        EmiIngredient ingredient = GPStackCell.ingredient(stack,
-                this.minecraft.level == null ? null : this.minecraft.level.registryAccess());
+        EmiIngredient ingredient = null;
+        if (this.minecraft != null) {
+            ingredient = GPStackCell.ingredient(stack,
+                    this.minecraft.level == null ? null : this.minecraft.level.registryAccess());
+        }
         if (ingredient == null || ingredient.isEmpty()) {
             ingredient = GPStackCell.ingredientOf(stack);
         }
         if (ingredient == null || ingredient.isEmpty()) {
             return false;
         }
-        dev.emi.emi.runtime.EmiFavorites.addFavorite(ingredient);
+        EmiFavorites.addFavorite(ingredient);
         return true;
     }
 
-    /** The rail beside the grid: a track plus a marker whose size shows how much fits. */
+    /** 网格旁的导轨：一条轨道加一个标记，标记长度表示能装下多少。 */
     protected void drawRail(GuiGraphics graphics) {
         RAIL.draw(graphics, totalRows(), GPPortMenu.STORAGE_ROWS, this.grid.scrollRow(),
                 this.leftPos, this.topPos);
     }
 
     /**
-     * The horizontal energy trough, lit in the same steps the machine's own trough uses.
+     * 水平的能量槽体，按机器自身槽体所用的同一套步进点亮。
      *
-     * <p>The cell arithmetic is shared with the machine window, so a port's bar and the machine's
-     * fill in step rather than one filling smoothly while the other jumps.</p>
+     * <p>格子的算法与机器窗口共用，所以端口的条与机器的条同步推进，而不是一个平滑填充、
+     * 另一个跳变。</p>
      */
     protected void drawTrough(GuiGraphics graphics, int x, int y, int spriteV) {
         GPEnergyTrough.draw(graphics, sheet(), x, y, TROUGH_SPRITE_U, spriteV,
@@ -982,14 +951,13 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
     }
 
     /**
-     * Explains the trough: what is stored and what the part can hold.
+     * 解释槽体：存了多少，以及该部件能装多少。
      *
-     * <p>An assembly needs this because its window has no room for the caption lines a dedicated
-     * energy hatch prints under its trough — the assembly quotes its own byte and type ceilings
-     * where they would go.</p>
+     * <p>总成需要这个，因为它的窗口没有空间放专用能量舱室在槽体下方印的那几行说明——
+     * 总成会在那些位置报出自己的字节与种类上限。</p>
      */
     protected void renderTroughTooltip(GuiGraphics graphics, int x, int y, int mouseX, int mouseY) {
-        if (!hits(x, y, TROUGH_SPRITE_WIDTH, TROUGH_HEIGHT, mouseX, mouseY)) {
+        if (!hits(x, y, mouseX, mouseY)) {
             return;
         }
         graphics.renderTooltip(this.font,
@@ -999,7 +967,7 @@ public abstract class GPPortScreen extends AbstractContainerScreen<GPPortMenu> {
                 mouseX, mouseY);
     }
 
-    /** Registers each window kind against the shared menu type. */
+    /** 把每种窗口注册到共用的菜单类型上。 */
     @EventBusSubscriber(modid = GoldenParadigm.MODID, value = Dist.CLIENT)
     public static final class Registrar {
 

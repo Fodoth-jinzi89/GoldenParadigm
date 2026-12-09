@@ -18,16 +18,24 @@ import thaumcraft.api.aspects.IEssentiaTransport;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPReactionStack;
+import java.util.ArrayList;
+import java.util.function.IntSupplier;
+import java.util.function.IntUnaryOperator;
+import java.util.function.UnaryOperator;
+import mekanism.api.Action;
+import mekanism.api.MekanismAPI;
+import mekanism.api.chemical.ChemicalStack;
+import mekanism.api.chemical.IChemicalHandler;
+import mekanism.common.capabilities.Capabilities;
 
 /**
- * Creates the storage for the two kinds that depend on optional mods.
+ * 为依赖可选 mod 的那两个种类创建存储。
  *
- * <p>The port entity keeps either storage as an {@code Object} and reaches the mod's types through
- * here, so a world without Mekanism or Thaumcraft never has to resolve their classes.</p>
+ * <p>端口实体把任一存储都持为 {@code Object}，并通过这里去访问那些 mod 的类型，因此没有 Mekanism
+ * 或 Thaumcraft 的世界永远不必解析它们的类。</p>
  *
- * <p>Everything that names a mod type sits inside a nested class. A class is resolved the first
- * time a method that touches it runs, and those methods only run after the mod check above them has
- * passed 鈥?which is what keeps an unrelated world from failing to load this one.</p>
+ * <p>所有点名某个 mod 类型的东西都放在嵌套类里。一个类会在首个触碰它的方法运行时才被解析，而那些
+ * 方法只会在其上方的 mod 检查通过之后才运行——这正是让无关的世界不会连带加载这个世界的原因。</p>
  */
 public final class GPPortStorages {
 
@@ -37,7 +45,7 @@ public final class GPPortStorages {
     private GPPortStorages() {
     }
 
-    /** The chemical handler for a hopper, or {@code null} without Mekanism. */
+    /** 漏斗用的化学品 handler，未安装 Mekanism 时为 {@code null}。 */
     @Nullable
     public static Object createChemical(int tanks, long tankCapacity, BooleanSupplier singleCell,
                                         Runnable changedHook) {
@@ -48,11 +56,10 @@ public final class GPPortStorages {
     }
 
     /**
-     * The essentia container for a tank, or {@code null} without Thaumcraft.
+     * 储罐用的源质容器，未安装 Thaumcraft 时为 {@code null}。
      *
-     * <p>The two extra suppliers are the port's reach-through switch and its direction: suction is
-     * only advertised while active, and inverted for an output. Passed as suppliers rather than
-     * values so a toggle applies on the very next tick.</p>
+     * <p>多出的两个供给器是端口的穿透开关与方向：吸引只会在激活时宣告，输出时则取反。以供给器而非
+     * 数值传入，因此切换开关会在下一个 tick 就生效。</p>
      */
     @Nullable
     public static Object createEssentia(int tanks, int tankCapacity, BooleanSupplier singleCell,
@@ -65,41 +72,41 @@ public final class GPPortStorages {
     }
 
     /**
-     * Restricts how many of a chemical hopper's tanks may be used.
+     * 限制化学品漏斗可用多少个储罐。
      *
-     * <p>Forwarded rather than left to the caller: the concrete class lives behind a mod check, so
-     * naming it here is what keeps an unmodded world from loading it.</p>
+     * <p>在这里转发，而不是交给调用方：具体类位于 mod 检查之后，因此由这里点名它，才能让未装该 mod
+     * 的世界不去加载它。</p>
      */
-    public static void setChemicalQuota(@Nullable Object storage, java.util.function.IntSupplier quota) {
+    public static void setChemicalQuota(@Nullable Object storage, IntSupplier quota) {
         if (storage != null) {
             MekanismBridge.setQuota(storage, quota);
         }
     }
 
-    /** The same, for an essentia tank. */
-    public static void setEssentiaQuota(@Nullable Object storage, java.util.function.IntSupplier quota) {
+    /** 同上，用于源质储罐。 */
+    public static void setEssentiaQuota(@Nullable Object storage, IntSupplier quota) {
         if (storage != null) {
             ThaumcraftBridge.setQuota(storage, quota);
         }
     }
 
-    /** Caps one chemical request, for a port sharing a byte budget between kinds. */
+    /** 限制单次化学品请求量，供在种类之间共享字节预算的端口使用。 */
     public static void setChemicalRoom(@Nullable Object storage,
-                                       java.util.function.UnaryOperator<Long> room) {
+                                       UnaryOperator<Long> room) {
         if (storage != null) {
             MekanismBridge.setRoom(storage, room);
         }
     }
 
-    /** The same, for an essentia tank. */
+    /** 同上，用于源质储罐。 */
     public static void setEssentiaRoom(@Nullable Object storage,
-                                       java.util.function.IntUnaryOperator room) {
+                                       IntUnaryOperator room) {
         if (storage != null) {
             ThaumcraftBridge.setRoom(storage, room);
         }
     }
 
-    // ---- the four operations the entity needs, each forwarded to a bridge ----
+    // ---- 实体需要的四个操作，各自转发给对应的桥接类 ----
 
     public static CompoundTag saveChemical(@Nullable Object storage, HolderLookup.Provider registries) {
         return storage == null ? new CompoundTag() : MekanismBridge.save(storage, registries);
@@ -131,59 +138,57 @@ public final class GPPortStorages {
         return storage == null ? List.of() : ThaumcraftBridge.contents(storage);
     }
 
-    // ---- moving amounts in and out by kind, for the machines that consume and produce them ----
+    // ---- 按种类进出数量，供消耗与产出它们的机器使用 ----
 
-    /** How much of an aspect a port holds, or 0 without Thaumcraft. */
+    /** 端口持有某种要素多少，未安装 Thaumcraft 时为 0。 */
     public static long essentiaAmount(@Nullable Object storage, ResourceLocation aspect) {
         return storage == null ? 0L : ThaumcraftBridge.amount(storage, aspect);
     }
 
     /**
-     * Removes up to {@code amount} of an aspect.
+     * 取走至多 {@code amount} 的某种要素。
      *
-     * @return how much was actually taken
+     * @return 实际取走的量
      */
     public static long takeEssentia(@Nullable Object storage, ResourceLocation aspect, long amount) {
         return storage == null ? 0L : ThaumcraftBridge.take(storage, aspect, amount);
     }
 
     /**
-     * Adds up to {@code amount} of an aspect.
+     * 加入至多 {@code amount} 的某种要素。
      *
-     * @return how much was actually accepted
+     * @return 实际接受的量
      */
     public static long addEssentia(@Nullable Object storage, ResourceLocation aspect, long amount) {
         return storage == null ? 0L : ThaumcraftBridge.add(storage, aspect, amount);
     }
 
     /**
-     * How much of an aspect this port could still accept.
+     * 该端口还能再接受多少某种要素。
      *
-     * <p>Asked before a craft starts, so a full tank stalls the machine instead of consuming a recipe
-     * whose product would then be destroyed.</p>
+     * <p>在合成开始前询问，这样满罐会让机器停住，而不是消耗掉一份成品会被销毁的配方。</p>
      */
     public static long essentiaRoom(@Nullable Object storage, ResourceLocation aspect, long wanted) {
         return storage == null ? 0L : ThaumcraftBridge.room(storage, aspect, wanted);
     }
 
     /**
-     * The aspects a port currently holds, so an active port can walk them one by one.
+     * 端口当前持有的要素列表，使激活的端口可以逐个遍历它们。
      *
-     * <p>Essentia is addressed per aspect rather than by slot, so the reach-through needs the list
-     * of what is inside before it can offer any of it to a neighbour.</p>
+     * <p>源质按要素而不是按槽位寻址，所以穿透在向邻居提供任何内容之前，需要先拿到里面有什么的列表。</p>
      */
     public static List<ResourceLocation> essentiaAspects(@Nullable Object storage) {
         return storage == null ? List.of() : ThaumcraftBridge.aspects(storage);
     }
 
     /**
-     * Moves essentia between this port and the block in front of it.
+     * 在本端口与它前方的方块之间搬运源质。
      *
-     * <p>Kept here rather than in the port entity so the Thaumcraft types stay behind
-     * {@link ThaumcraftBridge} and a world without the mod never links them. One aspect at a time,
-     * up to {@code budget}, in the direction {@code input} says.</p>
+     * <p>放在这里而不是放进端口实体，是为了让 Thaumcraft 的类型留在 {@link ThaumcraftBridge} 之后，
+     * 未装该 mod 的世界永远不会链接到它们。一次一种要素，至多 {@code budget}，方向由 {@code input}
+     * 指定。</p>
      *
-     * @return how much was actually moved
+     * @return 实际搬运的量
      */
     public static long reachEssentia(@Nullable Object ours, ResourceLocation aspect, int amount,
                                      Level level, BlockPos target,
@@ -191,65 +196,65 @@ public final class GPPortStorages {
         return ThaumcraftBridge.reach(ours, aspect, amount, level, target, side, input);
     }
 
-    /** The aspects the block in front of a port holds, so an input port knows what to ask for. */
+    /** 端口前方那方块持有的要素，使输入端口知道该索取什么。 */
     public static List<ResourceLocation> neighbourEssentiaAspects(Level level,
                                                                   BlockPos target,
                                                                   Direction side) {
         return ThaumcraftBridge.neighbourAspects(level, target, side);
     }
 
-    /** How much of a chemical a port holds, or 0 without Mekanism. */
+    /** 端口持有某种化学品多少，未安装 Mekanism 时为 0。 */
     public static long chemicalAmount(@Nullable Object storage, ResourceLocation chemical) {
         return storage == null ? 0L : MekanismBridge.amount(storage, chemical);
     }
 
     /**
-     * Removes up to {@code amount} of a chemical.
+     * 取走至多 {@code amount} 的某种化学品。
      *
-     * @return how much was actually taken
+     * @return 实际取走的量
      */
     public static long takeChemical(@Nullable Object storage, ResourceLocation chemical, long amount) {
         return storage == null ? 0L : MekanismBridge.take(storage, chemical, amount);
     }
 
     /**
-     * Adds up to {@code amount} of a chemical.
+     * 加入至多 {@code amount} 的某种化学品。
      *
-     * @return how much was actually accepted
+     * @return 实际接受的量
      */
     public static long addChemical(@Nullable Object storage, ResourceLocation chemical, long amount) {
         return storage == null ? 0L : MekanismBridge.add(storage, chemical, amount);
     }
 
-    /** How much of a chemical this port could still accept, of at most {@code wanted}. */
+    /** 该端口还能再接受多少某种化学品，最多 {@code wanted}。 */
     public static long chemicalRoom(@Nullable Object storage, ResourceLocation chemical, long wanted) {
         return storage == null ? 0L : MekanismBridge.room(storage, chemical, wanted);
     }
 
-    /** The chemicals a port currently holds, so an active hopper can offer them one by one. */
+    /** 端口当前持有的化学品，使激活的漏斗可以逐个提供它们。 */
     public static List<ResourceLocation> chemicalIds(@Nullable Object storage) {
         return storage == null ? List.of() : MekanismBridge.ids(storage);
     }
 
     /**
-     * Moves up to {@code amount} of one chemical between this port and the block in front of it.
+     * 在本端口与它前方的方块之间搬运至多 {@code amount} 的单一化学品。
      *
-     * <p>Kept here for the same reason as the essentia counterpart: Mekanism's types stay behind
-     * {@link MekanismBridge} so a world without the mod never links them.</p>
+     * <p>放在这里的理由与源质那部分相同：Mekanism 的类型留在 {@link MekanismBridge} 之后，
+     * 未装该 mod 的世界永远不会链接到它们。</p>
      *
-     * @return how much was actually moved
+     * @return 实际搬运的量
      */
     public static long reachChemical(@Nullable Object ours, ResourceLocation chemical, long amount,
                                      Level level, BlockPos target, Direction side, boolean input) {
         return MekanismBridge.reach(ours, chemical, amount, level, target, side, input);
     }
 
-    /** The chemicals the block in front of a hopper holds, so an input knows what to ask for. */
+    /** 漏斗前方那方块持有的化学品，使输入端知道该索取什么。 */
     public static List<ResourceLocation> neighbourChemicalIds(Level level, BlockPos target, Direction side) {
         return MekanismBridge.neighbourIds(level, target, side);
     }
 
-    /** Only resolved once Mekanism is known to be loaded. */
+    /** 只有在确认 Mekanism 已加载后才会被解析。 */
     private static final class MekanismBridge {
         private static Object create(int tanks, long tankCapacity, BooleanSupplier singleCell,
                                      Runnable changedHook) {
@@ -259,11 +264,11 @@ public final class GPPortStorages {
             return storage;
         }
 
-        private static void setQuota(Object storage, java.util.function.IntSupplier quota) {
+        private static void setQuota(Object storage, IntSupplier quota) {
             ((GPPortChemicalStorage) storage).setQuota(quota);
         }
 
-        private static void setRoom(Object storage, java.util.function.UnaryOperator<Long> room) {
+        private static void setRoom(Object storage, UnaryOperator<Long> room) {
             ((GPPortChemicalStorage) storage).setRoom(room);
         }
 
@@ -306,16 +311,16 @@ public final class GPPortStorages {
             return ((GPPortChemicalStorage) storage).chemicalIds();
         }
 
-        /** The chemicals the neighbour exposes on that face. */
+        /** 邻居在该面暴露的化学品。 */
         private static List<ResourceLocation> neighbourIds(Level level, BlockPos target, Direction side) {
-            mekanism.api.chemical.IChemicalHandler handler = level.getCapability(
-                    mekanism.common.capabilities.Capabilities.CHEMICAL.block(), target, side);
+            IChemicalHandler handler = level.getCapability(
+                    Capabilities.CHEMICAL.block(), target, side);
             if (handler == null) {
                 return List.of();
             }
-            List<ResourceLocation> out = new java.util.ArrayList<>();
+            List<ResourceLocation> out = new ArrayList<>();
             for (int tank = 0; tank < handler.getChemicalTanks(); tank++) {
-                mekanism.api.chemical.ChemicalStack stack = handler.getChemicalInTank(tank);
+                ChemicalStack stack = handler.getChemicalInTank(tank);
                 if (stack.isEmpty()) {
                     continue;
                 }
@@ -328,14 +333,14 @@ public final class GPPortStorages {
             return out;
         }
 
-        /** Moves up to {@code amount} of one chemical in the direction {@code input} says. */
+        /** 按 {@code input} 指定的方向搬运至多 {@code amount} 的单一化学品。 */
         private static long reach(Object ours, ResourceLocation chemical, long amount,
                                   Level level, BlockPos target, Direction side, boolean input) {
             if (ours == null || amount <= 0) {
                 return 0L;
             }
-            mekanism.api.chemical.IChemicalHandler handler = level.getCapability(
-                    mekanism.common.capabilities.Capabilities.CHEMICAL.block(), target, side);
+            IChemicalHandler handler = level.getCapability(
+                    Capabilities.CHEMICAL.block(), target, side);
             if (handler == null) {
                 return 0L;
             }
@@ -345,20 +350,20 @@ public final class GPPortStorages {
                 if (room <= 0) {
                     return 0L;
                 }
-                // Pull: ask the neighbour for the slice, offer it here, then take only what landed.
-                mekanism.api.chemical.ChemicalStack wanted = byChemicalId(chemical, Math.min(room, amount));
+                // 拉取：向邻居索取这一份，在这里试着放入，然后只记下真正落地的部分。
+                ChemicalStack wanted = byChemicalId(chemical, Math.min(room, amount));
                 if (wanted.isEmpty()) {
                     return 0L;
                 }
-                mekanism.api.chemical.ChemicalStack drained = handler.extractChemical(wanted, mekanism.api.Action.EXECUTE);
+                ChemicalStack drained = handler.extractChemical(wanted, Action.EXECUTE);
                 if (drained.isEmpty()) {
                     return 0L;
                 }
                 long inserted = storage.insertById(chemical, drained.getAmount());
                 long unused = drained.getAmount() - inserted;
                 if (unused > 0 && inserted > 0) {
-                    // Hand back whatever the tanks refused rather than voiding it.
-                    handler.insertChemical(drained.copyWithAmount(unused), mekanism.api.Action.EXECUTE);
+                    // 把储罐拒收的部分还回去，而不是让它消失。
+                    handler.insertChemical(drained.copyWithAmount(unused), Action.EXECUTE);
                 }
                 return inserted;
             }
@@ -367,11 +372,11 @@ public final class GPPortStorages {
                 return 0L;
             }
             long moved = Math.min(held, amount);
-            mekanism.api.chemical.ChemicalStack wanted = byChemicalId(chemical, moved);
+            ChemicalStack wanted = byChemicalId(chemical, moved);
             if (wanted.isEmpty()) {
                 return 0L;
             }
-            mekanism.api.chemical.ChemicalStack accepted = handler.insertChemical(wanted, mekanism.api.Action.EXECUTE);
+            ChemicalStack accepted = handler.insertChemical(wanted, Action.EXECUTE);
             long taken = moved - accepted.getAmount();
             if (taken <= 0) {
                 return 0L;
@@ -379,15 +384,15 @@ public final class GPPortStorages {
             return storage.extractById(chemical, taken);
         }
 
-        /** A stack of at most {@code amount} of the chemical an id names. */
-        private static mekanism.api.chemical.ChemicalStack byChemicalId(ResourceLocation id, long amount) {
-            return mekanism.api.MekanismAPI.CHEMICAL_REGISTRY.getHolder(id)
-                    .map(holder -> new mekanism.api.chemical.ChemicalStack(holder, amount))
-                    .orElse(mekanism.api.chemical.ChemicalStack.EMPTY);
+        /** 某个 id 所指化学品的一堆，数量至多 {@code amount}。 */
+        private static ChemicalStack byChemicalId(ResourceLocation id, long amount) {
+            return MekanismAPI.CHEMICAL_REGISTRY.getHolder(id)
+                    .map(holder -> new ChemicalStack(holder, amount))
+                    .orElse(ChemicalStack.EMPTY);
         }
     }
 
-    /** Only resolved once Thaumcraft is known to be loaded. */
+    /** 只有在确认 Thaumcraft 已加载后才会被解析。 */
     private static final class ThaumcraftBridge {
         private static Object create(int tanks, int tankCapacity, BooleanSupplier singleCell,
                                      BooleanSupplier active, BooleanSupplier output,
@@ -398,11 +403,11 @@ public final class GPPortStorages {
             return storage;
         }
 
-        private static void setQuota(Object storage, java.util.function.IntSupplier quota) {
+        private static void setQuota(Object storage, IntSupplier quota) {
             ((GPPortEssentiaStorage) storage).setQuota(quota);
         }
 
-        private static void setRoom(Object storage, java.util.function.IntUnaryOperator room) {
+        private static void setRoom(Object storage, IntUnaryOperator room) {
             ((GPPortEssentiaStorage) storage).setRoom(room);
         }
 
@@ -447,11 +452,10 @@ public final class GPPortStorages {
         }
 
         /**
-         * The aspects the neighbour holds.
+         * 邻居持有的要素。
          *
-         * <p>Read through {@code IEssentiaTransport.getEssentiaType}, which reports the one aspect a
-         * connectable container offers on that side; a neighbour exposing several still reports the
-         * first, and the loop keeps asking after each successful pull.</p>
+         * <p>通过 {@code IEssentiaTransport.getEssentiaType} 读取，它报告可连接容器在该面上提供的那
+         * 一种要素；暴露多种要素的邻居仍只会报告第一种，而循环会在每次成功拉取之后继续询问。</p>
          */
         private static List<ResourceLocation> neighbourAspects(Level level,
                                                                BlockPos target,
@@ -471,7 +475,7 @@ public final class GPPortStorages {
                     : ResourceLocation.fromNamespaceAndPath("thaumcraft", aspect.getTag());
         }
 
-        /** Moves up to {@code amount} of one aspect in the direction {@code input} says. */
+        /** 按 {@code input} 指定的方向搬运至多 {@code amount} 的单一要素。 */
         private static long reach(Object ours, ResourceLocation aspect, int amount,
                                   Level level, BlockPos target,
                                   Direction side, boolean input) {
@@ -489,7 +493,7 @@ public final class GPPortStorages {
                 return 0L;
             }
             if (input) {
-                // Pull: only from a neighbour that offers on this side.
+                // 拉取：只从在该面上提供内容的邻居取。
                 if (!transport.canOutputTo(side)) {
                     return 0L;
                 }
@@ -504,7 +508,7 @@ public final class GPPortStorages {
                 }
                 return storage.addById(aspect, taken);
             }
-            // Push: only into a neighbour that accepts on this side.
+            // 推送：只推入在该面上接受内容的邻居。
             if (!transport.canInputFrom(side)) {
 
                 return 0L;

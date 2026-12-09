@@ -4,11 +4,13 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -19,7 +21,7 @@ import java.util.List;
  * （要素、化学品）通过配方自己的 {@code inputs()/outputs()} 暴露，机器直接读取，不塞进这个接口。</p>
  */
 @SuppressWarnings("NullableProblems")
-public interface MultiblockRecipe extends net.minecraft.world.item.crafting.Recipe<MultiblockRecipeInput> {
+public interface MultiblockRecipe extends Recipe<MultiblockRecipeInput> {
 
     List<ItemStack> getItemInputs();
 
@@ -37,7 +39,7 @@ public interface MultiblockRecipe extends net.minecraft.world.item.crafting.Reci
     @NotNull NonNullList<Ingredient> getIngredients();
 
     @Override
-    boolean matches(MultiblockRecipeInput input, Level level);
+    boolean matches(MultiblockRecipeInput input, @Nullable Level level);
 
     @Override
     @NotNull ItemStack assemble(MultiblockRecipeInput input, HolderLookup.Provider registries);

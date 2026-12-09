@@ -14,6 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
@@ -186,8 +187,8 @@ public final class GPMultiblockBuilder {
     /** 只处理有水平朝向的状态；其余原样返回。 */
     private static BlockState reorient(BlockState state, Direction facing, boolean mirrored) {
         var property = state.getBlock().getStateDefinition().getProperty("facing");
-        if (property == null || !(property instanceof
-                net.minecraft.world.level.block.state.properties.DirectionProperty direction)) {
+        if (!(property instanceof
+                DirectionProperty direction)) {
             return state;
         }
         Direction declared = state.getValue(direction);

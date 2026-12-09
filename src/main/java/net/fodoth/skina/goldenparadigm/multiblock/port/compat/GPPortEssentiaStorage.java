@@ -18,17 +18,18 @@ import thaumcraft.api.aspects.IEssentiaTransport;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.IntSupplier;
+import java.util.function.IntUnaryOperator;
 
 /**
- * The tanks behind an essentia port, with the stacking mode enforced on the way in.
+ * 源质端口背后的储罐，并在入口处强制执行堆叠模式。
  *
- * <p>Essentia has no stack type of its own: Thaumcraft addresses it as {@code Aspect} plus a count,
- * and a container exposes an {@link AspectList}. This class keeps one {@code Aspect} per tank so
- * the stacking mode can be applied the same way it is for fluids and chemicals — one tank holds one
- * aspect, and the mode decides whether a single aspect may take the whole port.</p>
+ * <p>源质没有自己的堆叠类型：Thaumcraft 用 {@code Aspect} 加一个计数来表示它，容器则暴露
+ * {@link AspectList}。这个类让每个储罐保存一个 {@code Aspect}，好让堆叠模式能以与流体、化学品
+ * 相同的方式应用——一个罐只装一种要素，模式决定单一要素能否占满整个端口。</p>
  *
- * <p>Kept in the Thaumcraft compat package: naming {@code Aspect} from a class the port entity
- * loads unconditionally would break the game without Thaumcraft installed.</p>
+ * <p>放在 Thaumcraft 兼容包里：在端口实体无条件加载的类里点名 {@code Aspect}，会让未安装
+ * Thaumcraft 的游戏直接崩溃。</p>
  */
 public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTransport {
 
@@ -37,11 +38,10 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
     private static final String TAG_AMOUNT = "Amount";
 
     /**
-     * The suction this port advertises while active.
+     * 端口在激活时宣告的吸引力。
      *
-     * <p>Twice a Thaumcraft reservoir's 24. A port is one face of a large machine rather than a
-     * standalone jar, so it has to out-pull the tubes around it or the essentia never arrives; the
-     * doubling is what gives it that priority.</p>
+     * <p>是 Thaumcraft 蓄能罐那 24 的两倍。端口是一台大型机器的一个面，而不是独立的小罐，
+     * 所以它必须比周围的管道吸得更强，否则源质根本不会过来；翻倍正是给它这份优先级。</p>
      */
     private static final int RESERVOIR_SUCTION = 48;
 
@@ -49,14 +49,14 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
     private final int[] amounts;
     private final int tankCapacity;
     private final BooleanSupplier singleCell;
-    /** Whether the port is in active mode; only then does it advertise suction. */
+    /** 端口是否处于激活模式；只有那时它才宣告吸引力。 */
     private final BooleanSupplier active;
-    /** Whether this port outputs; an output advertises the negative of the same figure. */
+    /** 该端口是否做输出；输出会宣告同一个数值的负值。 */
     private final BooleanSupplier output;
-    /** How many tanks are in use. Read live, so a switch never has to rebuild this store. */
-    private java.util.function.IntSupplier quota = () -> Integer.MAX_VALUE;
-    /** How much of a request may actually be taken. See the fluid store's {@code room}. */
-    private java.util.function.IntUnaryOperator room = wanted -> wanted;
+    /** 可用的储罐数量。实时读取，因此切换开关永远不必重建这个存储。 */
+    private IntSupplier quota = () -> Integer.MAX_VALUE;
+    /** 一次请求实际最多能被取走多少。参见流体存储的 {@code room}。 */
+    private IntUnaryOperator room = wanted -> wanted;
     private Runnable changedHook = () -> {
     };
 
@@ -72,21 +72,21 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
     }
 
     /**
-     * Restricts how many tanks this store may use.
+     * 限制本存储可以使用的储罐数量。
      *
-     * <p>Asked on every write rather than taken at construction, so a player's switch applies
-     * without the store object being replaced — which is what keeps outside references valid.</p>
+     * <p>每次写入时询问，而不是在构造时确定，这样玩家的开关无需替换存储对象就能生效——
+     * 这正是让外部引用保持有效的原因。</p>
      */
-    public void setQuota(java.util.function.IntSupplier quota) {
+    public void setQuota(IntSupplier quota) {
         this.quota = quota;
     }
 
-    /** Caps how much of one request this store may take, for a port sharing a budget. */
-    public void setRoom(java.util.function.IntUnaryOperator room) {
+    /** 限制本存储一次请求最多能取走多少，供共享预算的端口使用。 */
+    public void setRoom(IntUnaryOperator room) {
         this.room = room;
     }
 
-    /** Whether a tank index is inside the quota. */
+    /** 某个储罐下标是否在配额之内。 */
     private boolean inQuota(int tank) {
         return tank < this.quota.getAsInt();
     }
@@ -107,7 +107,7 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
         return total;
     }
 
-    /** The non-empty tanks, for the window's readout. */
+    /** 非空的储罐，供窗口显示使用。 */
     public List<AspectList> contents() {
         List<AspectList> out = new ArrayList<>();
         for (int index = 0; index < this.aspects.length; index++) {
@@ -121,10 +121,9 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
     }
 
     /**
-     * This tank's contents, as rows the port window can list.
+     * 这个罐的内容，作为端口窗口可以列出的行。
      *
-     * <p>Essentia has no registry entry, so each row carries the aspect's tag and the stack type
-     * this mod uses for it.</p>
+     * <p>源质没有注册表条目，因此每一行带上要素的 tag 以及本模组为它使用的堆叠类型。</p>
      */
     public List<GPReactionStack> windowContents() {
         List<GPReactionStack> rows = new ArrayList<>();
@@ -137,7 +136,7 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
         return rows;
     }
 
-    /** The tank already holding this aspect, or {@code null}. */
+    /** 已经在装这种要素的储罐，没有则为 {@code null}。 */
     @Nullable
     private Integer tankOf(Aspect aspect) {
         for (int index = 0; index < this.aspects.length; index++) {
@@ -149,17 +148,17 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
     }
 
     /**
-     * The aspect a game id names, or {@code null} when Thaumcraft has no such aspect.
+     * 某个游戏 id 所指的要素，Thaumcraft 没有这种要素时为 {@code null}。
      *
-     * <p>Aspects are not registry entries: they are a static table keyed by tag, so an id like
-     * {@code thaumcraft:aer} is resolved by its path.</p>
+     * <p>要素不是注册表条目：它们是以 tag 为键的静态表，所以像 {@code thaumcraft:aer} 这样的 id
+     * 是按路径解析的。</p>
      */
     @Nullable
     private static Aspect aspectOf(ResourceLocation id) {
         return Aspect.getAspect(id.getPath());
     }
 
-    /** How much of an aspect this port holds. */
+    /** 本端口持有多少某种要素。 */
     public long amountOf(ResourceLocation id) {
         Aspect aspect = aspectOf(id);
         Integer tank = aspect == null ? null : tankOf(aspect);
@@ -167,11 +166,10 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
     }
 
     /**
-     * The aspects currently held, as game ids.
+     * 当前持有的要素，以游戏 id 表示。
      *
-     * <p>The inverse of {@link #aspectOf}: {@code Aspect} has no registry entry, so the id is rebuilt
-     * from the aspect's tag in the {@code thaumcraft} namespace. Used by an active port walking its
-     * own contents when pushing to a neighbour.</p>
+     * <p>是 {@link #aspectOf} 的逆过程：{@code Aspect} 没有注册表条目，所以 id 由要素的 tag 在
+     * {@code thaumcraft} 命名空间下重建。供激活的端口在向邻居推送时遍历自身内容使用。</p>
      */
     public List<ResourceLocation> aspectIds() {
         List<ResourceLocation> ids = new ArrayList<>();
@@ -184,9 +182,9 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
     }
 
     /**
-     * Removes up to {@code amount} of an aspect.
+     * 取走至多 {@code amount} 的某种要素。
      *
-     * @return how much was actually taken
+     * @return 实际取走的量
      */
     public long takeById(ResourceLocation id, long amount) {
         Aspect aspect = aspectOf(id);
@@ -198,9 +196,9 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
     }
 
     /**
-     * Adds up to {@code amount} of an aspect.
+     * 加入至多 {@code amount} 的某种要素。
      *
-     * @return how much was actually accepted
+     * @return 实际接受的量
      */
     public long addById(ResourceLocation id, long amount) {
         Aspect aspect = aspectOf(id);
@@ -212,10 +210,10 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
     }
 
     /**
-     * How much of an aspect this port would still accept, capped at {@code wanted}.
+     * 本端口还能再接受多少某种要素，上限为 {@code wanted}。
      *
-     * <p>Walked over the tanks the same way {@link #add} walks them, so a forecast and the real
-     * insertion cannot disagree — a hatch that reports room must actually take the product.</p>
+     * <p>遍历储罐的方式与 {@link #add} 相同，因此预测与实际插入不可能不一致——宣称有空间的舱室
+     * 必须真的能收下产物。</p>
      */
     public long roomFor(ResourceLocation id, long wanted) {
         Aspect aspect = aspectOf(id);
@@ -227,8 +225,8 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
         for (int index = 0; index < this.aspects.length && room < wanted && inQuota(index); index++) {
             boolean same = this.aspects[index] == aspect;
             boolean free = this.aspects[index] == null || this.amounts[index] <= 0;
-            // The first tank may hold this aspect or be empty; after that only that same tank counts,
-            // because the stacking mode decides whether a second one may be opened at all.
+            // 第一个罐可以装这种要素或者为空；此后只算同一个罐，
+            // 因为堆叠模式决定究竟能否再开第二个罐。
             if (same) {
                 room += this.tankCapacity - this.amounts[index];
                 started = true;
@@ -241,10 +239,10 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
     }
 
     /**
-     * The tank this aspect may enter, or {@code null} when it must be turned away.
+     * 这种要素可以进入的储罐，必须拒绝时为 {@code null}。
      *
-     * <p>Same rule as the fluid hatch: the tank already holding this aspect always takes more; in
-     * single-cell mode only an empty tank may start holding something new.</p>
+     * <p>规则与流体舱室相同：已经在装这种要素的罐总能接受更多；在单格模式下只有空罐才能开始
+     * 装新的东西。</p>
      */
     @Nullable
     private Integer admit(Aspect aspect) {
@@ -269,16 +267,16 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
     }
 
     /**
-     * Accepts up to {@code amount} of an aspect, returning how much was taken.
+     * 接受至多 {@code amount} 的某种要素，返回实际收下的量。
      *
-     * <p>The whole-port entry point: the stacking mode is applied here, so a pipe asking for room
-     * gets the same answer the machine's own delivery path does.</p>
+     * <p>整端口的入口：堆叠模式在这里生效，因此管道询问空间时得到的答案与机器自身投料的路径
+     * 完全一致。</p>
      */
     public int add(Aspect aspect, int amount) {
         if (aspect == null || amount <= 0) {
             return 0;
         }
-        // Clipped first, so a kind borrowing another's share cannot pass the part's total.
+        // 先裁剪，这样借用他人份额的种类无法越过部件的总量。
         int allowed = this.room.applyAsInt(amount);
         if (allowed <= 0) {
             return 0;
@@ -314,7 +312,7 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
         return moved;
     }
 
-    /** Removes up to {@code amount} of an aspect, returning how much was actually taken. */
+    /** 取走至多 {@code amount} 的某种要素，返回实际取走的量。 */
     public int take(Aspect aspect, int amount) {
         if (aspect == null || amount <= 0) {
             return 0;
@@ -339,7 +337,7 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
         return taken;
     }
 
-    // ---- IAspectContainer: what the pipes see ----
+    // ---- IAspectContainer：管道看到的部分 ----
 
     @Override
     public AspectList getAspects() {
@@ -399,7 +397,7 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
         return total;
     }
 
-    // ---- IEssentiaTransport: what the tubes reach ----
+    // ---- IEssentiaTransport：管道够得着的部分 ----
 
     @Override
     public boolean isConnectable(Direction side) {
@@ -407,11 +405,10 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
     }
 
     /**
-     * Whether essentia may enter from this side.
+     * 是否允许源质从这个面进入。
      *
-     * <p>Both directions are open. A port's own input/output switch already decides which half of
-     * the machine it belongs to; refusing here as well would make a correctly oriented tank
-     * silently refuse its own supply.</p>
+     * <p>两个方向都是开放的。端口自身的输入/输出开关已经决定它属于机器的哪一半；这里再拒绝一次，
+     * 会让一个朝向正确的储罐悄悄拒绝自己的供给。</p>
      */
     @Override
     public boolean canInputFrom(Direction side) {
@@ -423,16 +420,16 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
         return true;
     }
 
-    /** Suction is computed from the mode, so an external write has nothing to set. */
+    /** 吸引力由模式算出，因此外部的写入无事可做。 */
     @Override
     public void setSuction(Aspect aspect, int amount) {
     }
 
     /**
-     * The aspect this port asks for, or {@code null} when it is not asking.
+     * 本端口索取的要素，它不在索取时为 {@code null}。
      *
-     * <p>An input names the aspect it already holds so the tube knows what to bring; a passive port
-     * and an output both answer {@code null}, because neither is a sink.</p>
+     * <p>输入端口会报出自己已持有的要素，好让管道知道该送什么；被动端口与输出端口都回答
+     * {@code null}，因为两者都不是汇聚端。</p>
      */
     @Override
     public Aspect getSuctionType(Direction side) {
@@ -443,11 +440,10 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
     }
 
     /**
-     * How hard this port pulls, in the units a tube compares.
+     * 本端口吸得有多强，以管道比较所用的单位计。
      *
-     * <p>Zero while passive: the port is a buffer the machine feeds, and advertising suction would
-     * make it fight the pipes for essentia it does not want. Once active it matches a reservoir —
-     * except in output mode, where the sign flips because the port is a source, not a sink.</p>
+     * <p>被动时为 0：端口是机器投料的缓冲，宣告吸引力会让它去和管道争抢自己并不想要的源质。
+     * 一旦激活，它就与蓄能罐相当——不过输出模式下符号相反，因为此时端口是源而不是汇聚端。</p>
      */
     @Override
     public int getSuctionAmount(Direction side) {
@@ -458,14 +454,14 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
         if (!this.active.getAsBoolean()) {
             return 0;
         }
-        // A full input has no room, so it stops asking — the same rule the reservoir uses.
+        // 满的输入口没有空间，于是不再索取——蓄能罐用的也是这条规则。
         if (!this.output.getAsBoolean() && totalAmount() >= totalCapacity()) {
             return 0;
         }
         return this.output.getAsBoolean() ? -RESERVOIR_SUCTION : RESERVOIR_SUCTION;
     }
 
-    /** Room across every tank. */
+    /** 所有储罐的合计空间。 */
     private int totalCapacity() {
         return this.aspects.length * this.tankCapacity;
     }
@@ -504,7 +500,7 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
         int room = Math.max(0, Math.min(amount, this.tankCapacity - this.amounts[tank]));
         if (room > 0 && !this.simulateLogged) {
             this.simulateLogged = true;
-            net.fodoth.skina.goldenparadigm.GoldenParadigm.LOGGER.info(
+            GoldenParadigm.LOGGER.info(
                     "[GT] simulateAddEssentia({}) accepted probe: room {} of {}",
                     aspect.getTag(), room, amount);
         }
@@ -528,7 +524,7 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
     /** 只打印一次，避免每 tick 刷屏。 */
     private boolean simulateLogged;
 
-    /** The first aspect this port holds, which is what a tube asks before deciding to pull. */
+    /** 本端口持有的第一个要素，管道在决定抽取之前问的正是这个。 */
     @Override
     public Aspect getEssentiaType(Direction side) {
         for (Aspect aspect : this.aspects) {
@@ -545,10 +541,9 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
     }
 
     /**
-     * The floor a tube must beat to connect.
+     * 管道要连上它必须超过的下限。
      *
-     * <p>Reported only while active, for the same reason as the face figure: a passive port is not
-     * part of the suction competition at all.</p>
+     * <p>只在激活时报出，理由与面上的数值相同：被动的端口完全不参与吸引力竞争。</p>
      */
     @Override
     public int getMinimumSuction() {
@@ -558,7 +553,7 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
         return this.output.getAsBoolean() ? -RESERVOIR_SUCTION : RESERVOIR_SUCTION;
     }
 
-    // ---- persistence ----
+    // ---- 持久化 ----
 
     public CompoundTag save(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
@@ -568,7 +563,7 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
                 continue;
             }
             CompoundTag entry = new CompoundTag();
-            // The aspect's own tag is its identity; there is no registry id behind it.
+            // 要素自己的 tag 就是它的身份；背后没有注册表 id。
             entry.putString(TAG_ASPECT, this.aspects[index].getTag());
             entry.putInt(TAG_AMOUNT, this.amounts[index]);
             list.add(entry);
@@ -590,7 +585,7 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
                 continue;
             }
             this.aspects[index] = aspect;
-            // Clamped rather than trusted, the same way the fluid hatch clamps a shrinking tank.
+            // 截断而不信任，方式与流体舱室对缩小的储罐所做的相同。
             this.amounts[index] = Math.min(entry.getInt(TAG_AMOUNT), this.tankCapacity);
         }
     }

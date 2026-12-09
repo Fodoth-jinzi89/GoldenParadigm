@@ -4,33 +4,30 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * The horizontal energy trough: a bar lit in fixed steps rather than filled smoothly.
+ * 横向能量槽：按固定格数点亮，而不是平滑填充。
  *
- * <p>Laid out from the art rather than computed from the width: a wide first cell, then a run of
- * narrow ones, so the fill is a row of lit cells. Both the machine window and the port windows cut
- * the same shape from their own sheets, which is why the cell arithmetic lives here and only the
- * coordinates and the sheet differ per window.</p>
+ * <p>按美术切分而非按宽度计算：先一格宽的，后面是一串窄格，于是填充就是一排点亮的格子。
+ * 主机窗口与端口窗口各自从自己的图集里切同一形状，所以格子的算法放在这里，各窗口只差
+ * 坐标与图集。</p>
  *
- * <p>Each cell is one twentieth, so the count is the stored fraction times twenty rounded down:
- * seven percent lights one cell and ninety-nine percent lights nineteen. Drawing the run as a single
- * blit of the right width is what keeps the machine's bar and a port's bar in step instead of one
- * filling smoothly while the other jumps.</p>
+ * <p>每格占二十分之一，格数即存量比例乘二十再向下取整：百分之七亮一格，百分之九十九亮
+ * 十九格。把整段按合适宽度一次绘制，主机的能量槽与端口的才不会一个平滑推进、一个跳格。</p>
  */
 public final class GPEnergyTrough {
 
-    /** Cells the bar is divided into. */
+    /** 能量槽被分成的格数。 */
     public static final int CELLS = 20;
-    /** Width of the first cell. */
+    /** 第一格的宽度。 */
     public static final int FIRST_CELL_WIDTH = 4;
-    /** Advance per cell after the first. */
+    /** 第一格之后每格的步进。 */
     public static final int CELL_STEP = 3;
-    /** Height of the sprite, which is also the bar's. */
+    /** 贴图高度，也是能量槽的高度。 */
     public static final int HEIGHT = 11;
 
     private GPEnergyTrough() {
     }
 
-    /** How many cells a stored/capacity pair lights. */
+    /** 一对存量/容量点亮多少格。 */
     public static int litCells(long stored, long capacity) {
         if (capacity <= 0L || stored <= 0L) {
             return 0;
@@ -39,10 +36,9 @@ public final class GPEnergyTrough {
     }
 
     /**
-     * Draws the lit part of the bar.
+     * 画出能量槽点亮的部分。
      *
-     * <p>Nothing is drawn at zero: the sheet already carries the trough's empty frame, and a
-     * zero-width blit would be a no-op anyway.</p>
+     * <p>为零时什么都不画：图集里已经带了槽的空框，零宽度绘制本来也是空操作。</p>
      */
     public static void draw(GuiGraphics graphics, ResourceLocation sheet,
                             int x, int y, int spriteU, int spriteV,

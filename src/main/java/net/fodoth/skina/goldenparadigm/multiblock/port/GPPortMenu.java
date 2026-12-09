@@ -1,5 +1,6 @@
 package net.fodoth.skina.goldenparadigm.multiblock.port;
 
+import net.fodoth.skina.goldenparadigm.multiblock.api.PortEnergyTiers;
 import net.fodoth.skina.goldenparadigm.multiblock.api.PortKind;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
@@ -26,62 +27,58 @@ import java.util.Objects;
 import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPReactionStack;
 
 /**
- * Container for one of this mod's ports.
+ * 本模组某个端口的容器。
  *
- * <p>The window is laid out to match {@code gt_port_io.png}, so every coordinate here is taken from
- * that sheet rather than computed. That fixes the window at one size for every port kind: the
- * storage band is a 3 by 3 grid and the lower half is the player's, identical for items and fluids,
- * and an energy port reuses the same frame with a bar where the grid would be.</p>
+ * <p>窗口按 {@code gt_port_io.png} 布局，因此这里的每个坐标都取自那张图，而不是算出来的。这让窗口
+ * 对所有端口种类都固定为同一尺寸：存储区是 3×3 网格，下半部分是玩家的，物品与流体完全相同，
+ * 而能量端口沿用同一个框架，只在网格的位置换成一根进度条。</p>
  *
- * <p>Only the player's slots and the two single-item slots are real container slots. A port's own
- * contents are not slotted: the window lists them and reads them from the block entity on both
- * sides, so nothing about them travels through the slot sync.</p>
+ * <p>只有玩家的槽位和两个单物品槽位是真正的容器槽位。端口自身的内容并不占槽位：窗口把它们列出来，
+ * 并在两侧都从方块实体读取，因此它们完全不经过槽位同步。</p>
  */
 public class GPPortMenu extends AbstractContainerMenu {
 
     public static final DeferredRegister<MenuType<?>> MENU_TYPES =
             DeferredRegister.create(Registries.MENU, GoldenParadigm.MODID);
 
-    /** Position, kind and slot count: everything the factory needs, written by the opening block. */
+    /** 位置、种类与槽位数：工厂所需的全部信息，由打开窗口的方块写入。 */
     public static final DeferredHolder<MenuType<?>, MenuType<GPPortMenu>> MENU =
             MENU_TYPES.register("gt_port", () -> IMenuTypeExtension.create(
                     (id, inventory, data) -> new GPPortMenu(id, inventory,
                             data.readBlockPos(), data.readEnum(PortKind.class),
                             data.readVarInt())));
 
-    /** Synced values: how much the port holds, how much it can hold, and its input rate. */
+    /** 同步值：端口装了多少、能装多少，以及它的输入速率。 */
     public static final int DATA_AMOUNT = 0;
     public static final int DATA_CAPACITY = 1;
     public static final int DATA_RATE = 2;
-    /** One when entries are drawn one cell each, zero when they may span several. */
+    /** 每个条目各占一格时为 1，可以跨占多格时为 0。 */
     public static final int DATA_SINGLE_CELL = 3;
-    /** One when the port also reaches through its face. */
+    /** 端口还会穿透它的正面时为 1。 */
     public static final int DATA_ACTIVE = 4;
-    /** One when an assembly counts as an energy hatch in its channel. */
+    /** 总成在其频道中算作能量输入舱室时为 1。 */
     public static final int DATA_ENERGY_CHANNEL = 5;
     private static final int DATA_COUNT = 6;
 
-    /** Panel size, from the sheet. The panel ends where the sprite band begins. */
+    /** 面板尺寸，取自图集。面板在图集条带开始处结束。 */
     public static final int IMAGE_WIDTH = 210;
     public static final int IMAGE_HEIGHT = 178;
 
     /**
-     * The same for a general assembly, whose sheet grew a trough row along the top of the lower
-     * band.
+     * 通用总成的同两个值，它的图集在下半区顶部多了一行槽体。
      *
-     * <p>A second pair of constants rather than one shared pair: the two sheets are separate files
-     * and only the assembly's moved, so shifting the shared values by eleven would have moved the
-     * single-kind windows off their own art.</p>
+     * <p>用第二对常量而不是共用一对：两张图是各自独立的文件，只有总成那张动过，所以把共用值平移
+     * 十一个像素会让单种类窗口偏离它们自己的图。</p>
      */
     public static final int GENERAL_IMAGE_HEIGHT = 189;
 
-    /** Slot pitch, matching the sheet's cells. */
+    /** 槽位间距，与图集上的格子一致。 */
     public static final int SLOT_SIZE = 16;
     public static final int SLOT_STEP = 18;
     public static final int MAX_COLUMNS = 9;
     public static final int INVENTORY_ROWS = 3;
 
-    /** Storage band: the 3 by 3 grid at the sheet's coordinates. */
+    /** 存储区：位于图集坐标上的 3×3 网格。 */
     public static final int STORAGE_X = 78;
     public static final int STORAGE_Y = 30;
     public static final int STORAGE_COLUMNS = 3;
@@ -89,31 +86,30 @@ public class GPPortMenu extends AbstractContainerMenu {
     public static final int STORAGE_CELLS = STORAGE_COLUMNS * STORAGE_ROWS;
 
     /**
-     * Player inventory origin, from the sheet.
+     * 玩家物品栏的原点，取自图集。
      *
-     * <p>Asked of the menu rather than read as constants: an assembly's sheet grew a trough row at
-     * the top of the lower band, and everything in that band moved down eleven pixels with it. The
-     * three switch plates above are on the panel proper and did not move.</p>
+     * <p>向菜单询问而不是直接读常量：总成的图集在下半区顶部多了一行槽体，那一区里的所有东西都随之下移
+     * 十一个像素。上面那三块开关面板位于面板本体上，因此没有移动。</p>
      */
     public static final int INVENTORY_X = 9;
     public static final int INVENTORY_Y = 95;
     public static final int HOTBAR_Y = 153;
 
-    /** The same three for an assembly, eleven pixels lower. */
+    /** 总成的同样三个值，低十一个像素。 */
     private static final int GENERAL_SHIFT = 11;
 
-    /** How far this window's lower band sits below the single-kind sheet's. */
+    /** 本窗口的下半区比单种类图集低多少。 */
     private int bandShift() {
         return this.kind == PortKind.GENERAL ? GENERAL_SHIFT : 0;
     }
 
-    /** The two single-item slots on the right: tool above filter. */
+    /** 右侧的两个单物品槽位：上面是工具，下面是过滤。 */
     public static final int TOOL_X = 180;
     public static final int TOOL_Y = 115;
     public static final int FILTER_X = 180;
     public static final int FILTER_Y = 146;
 
-    /** Index of the tool slot, then the filter slot, at the head of this menu's slot list. */
+    /** 工具槽位、然后是过滤槽位在本菜单槽位列表头部的位置。 */
     public static final int TOOL_INDEX = 0;
     public static final int FILTER_INDEX = 1;
     private static final int OWN_SLOTS = 2;
@@ -133,7 +129,7 @@ public class GPPortMenu extends AbstractContainerMenu {
         this.data = new SyncedData();
         addDataSlots(this.data);
 
-        // Tool and filter first, so their indices stay fixed whatever the player's slot count is.
+        // 工具与过滤槽位排在前面，这样无论玩家的槽位数是多少，它们的下标都固定不变。
         int shift = bandShift();
         addSlot(new SlotItemHandler(ownHandler(this.port, true), 0, TOOL_X, TOOL_Y + shift));
         addSlot(new SlotItemHandler(ownHandler(this.port, false), 0, FILTER_X, FILTER_Y + shift));
@@ -151,11 +147,10 @@ public class GPPortMenu extends AbstractContainerMenu {
     }
 
     /**
-     * The handler behind the tool or filter slot.
+     * 工具或过滤槽位背后的 handler。
      *
-     * <p>A client-side menu has no block entity to read, but {@code SlotItemHandler} still needs
-     * somewhere to put the synced stack. A one-slot handler is the stand-in there; its contents are
-     * replaced as the server's values arrive and are never written anywhere.</p>
+     * <p>客户端菜单没有方块实体可读，但 {@code SlotItemHandler} 仍然需要一个地方来放同步过来的堆叠。
+     * 那里用一个单槽 handler 顶替；它的内容随服务端的数值到达而被替换，从不写到任何地方。</p>
      */
     private static IItemHandler ownHandler(GPPortBlockEntity port, boolean tool) {
         if (port != null) {
@@ -164,17 +159,15 @@ public class GPPortMenu extends AbstractContainerMenu {
         return tool ? CLIENT_TOOL : CLIENT_FILTER;
     }
 
-    /** Client-side stand-ins, one per slot so the two cannot overwrite each other. */
+    /** 客户端的替身，每个槽位一个，这样两者不会互相覆盖。 */
     private static final ItemStackHandler CLIENT_TOOL = new ItemStackHandler(1);
     private static final ItemStackHandler CLIENT_FILTER = new ItemStackHandler(1);
 
     /**
-     * The menu's tracked values.
+     * 菜单的跟踪数值。
      *
-     * <p>Only the server answers from the entity. The client's copy of the entity is not usable for
-     * this — it is told about item stacks and field text, never about fluid or energy amounts — so
-     * the server's figures are written into the cache by {@link #set} and read back by
-     * {@link #get}.</p>
+     * <p>只有服务端从实体作答。客户端那份实体副本不能用于此——它只会被告知物品堆叠和字段文本，
+     * 从不涉及流体或能量数量——所以服务端的数字由 {@link #set} 写入缓存，再由 {@link #get} 读回。</p>
      */
     private final class SyncedData implements ContainerData {
 
@@ -207,7 +200,7 @@ public class GPPortMenu extends AbstractContainerMenu {
         }
     }
 
-    /** Resolves the block entity on the server; {@code null} on the client. */
+    /** 在服务端解析方块实体；客户端返回 {@code null}。 */
     private static GPPortBlockEntity resolve(Inventory inventory, BlockPos pos) {
         if (inventory.player.level().getBlockEntity(pos) instanceof GPPortBlockEntity found) {
             return found;
@@ -220,46 +213,45 @@ public class GPPortMenu extends AbstractContainerMenu {
     }
 
     /**
-     * Which way this port faces.
+     * 这个端口朝哪个方向。
      *
-     * <p>Read from the entity on both sides: unlike the amounts, the direction is fixed by the block
-     * that was placed, so the client's copy carries it as reliably as the server's.</p>
+     * <p>两侧都从实体读取：与数量不同，方向由放置的方块固定下来，所以客户端副本携带的信息
+     * 与服务端一样可靠。</p>
      */
     public PortMode mode() {
         return this.port == null ? PortMode.INPUT : this.port.mode();
     }
 
-    /** The block entity behind this window, or {@code null} on the client. */
+    /** 本窗口背后的方块实体，客户端为 {@code null}。 */
     public GPPortBlockEntity port() {
         return this.port;
     }
 
-    /** The {@code mode} field's current text, defaulting when there is no entity. */
+    /** {@code mode} 字段当前的文本，没有实体时取默认值。 */
     public String modeText() {
         return this.port == null ? GPPortBlockEntity.DEFAULT_TEXT : this.port.modeText();
     }
 
-    /** The {@code channel} field's current text. */
+    /** {@code channel} 字段当前的文本。 */
     public String channelText() {
         return this.port == null ? GPPortBlockEntity.DEFAULT_TEXT : this.port.channelText();
     }
 
-    /** The {@code priority} field's current text. */
+    /** {@code priority} 字段当前的文本。 */
     public String priorityText() {
         return this.port == null ? GPPortBlockEntity.DEFAULT_TEXT : this.port.priorityText();
     }
 
-    /** What the port currently holds, as reaction stacks the window lists. */
+    /** 端口当前持有的内容，以窗口所列的反应堆叠表示。 */
     public List<GPReactionStack> contents() {
         return this.port == null ? List.of() : this.port.contents();
     }
 
     /**
-     * How much is stored.
+     * 存了多少。
      *
-     * <p>An energy port answers with its charge in FE and a fluid port with its tank in mB; both are
-     * single quantities the entity already tracks. Items are summed over their entries, since an
-     * item port's contents are a set of stacks rather than one amount.</p>
+     * <p>能量端口给出以 FE 计的电荷，流体端口给出以 mB 计的罐内量；两者都是实体已经在追踪的单一数量。
+     * 物品则对条目求和，因为物品端口的内容是一组堆叠，而不是一个数量。</p>
      */
     public int filled() {
         if (this.port == null) {
@@ -276,138 +268,133 @@ public class GPPortMenu extends AbstractContainerMenu {
         return (int) Math.min(Integer.MAX_VALUE, total);
     }
 
-    /** How much the port can hold, in the same unit as {@link #filled()}. */
+    /** 端口能装多少，单位与 {@link #filled()} 相同。 */
     public int capacity() {
         return this.port == null ? 0 : this.port.capacity();
     }
 
-    /** Synced stored amount. */
+    /** 同步过来的存储量。 */
     public int syncedAmount() {
         return this.data.get(DATA_AMOUNT);
     }
 
-    /** Synced capacity. */
+    /** 同步过来的容量。 */
     public int syncedCapacity() {
         return this.data.get(DATA_CAPACITY);
     }
 
-    /** How much one slot holds, which is what an entry's cell span is measured in. */
+    /** 单个格子能装多少，条目的跨格数正是以此衡量。 */
     public int slotLimit() {
         return this.port == null ? 64 : this.port.cellSize();
     }
 
-    /** Whether each entry occupies a single cell. */
+    /** 每个条目是否只占一个格子。 */
     public boolean isSingleCellMode() {
         return this.port == null || this.port.isSingleCellMode();
     }
 
-    /** Whether the port also reaches through its face, rather than only waiting to be reached. */
+    /** 端口是否还会穿透它的正面，而不只是等着被别人访问。 */
     public boolean isActivePort() {
         return this.port == null || this.port.isActive();
     }
 
     /**
-     * Whether an assembly counts as an energy hatch in its channel.
+     * 总成在其频道中是否算作能量输入舱室。
      *
-     * <p>Synced rather than read off the entity: the button has to show the server's answer on both
-     * sides, and the client's copy of the entity is not what the machine consulted.</p>
+     * <p>经过同步而不是直接从实体读取：按钮必须在两侧都显示服务端的答案，而客户端那份实体副本
+     * 并不是机器所咨询的那一份。</p>
      */
     public boolean joinsEnergyChannel() {
         return this.data.get(DATA_ENERGY_CHANNEL) != 0;
     }
 
     /**
-     * The same question, asked of the server's entity.
+     * 同一个问题，但向服务端的实体询问。
      *
-     * <p>Separate from {@link #joinsEnergyChannel()} because that one reads the synced slot, which is
-     * filled by asking this. Using it inside {@link SyncedData#get} called back into the slot it was
-     * computing and recursed until the stack ran out — which is why pressing the button crashed
-     * rather than merely showing the wrong state.</p>
+     * <p>与 {@link #joinsEnergyChannel()} 分开，因为后者读的是同步槽位，而那个槽位的填充正是靠询问
+     * 这个方法。在 {@link SyncedData#get} 里使用它会回调到它正在计算的那个槽位，并一直递归到栈耗尽——
+     * 这就是按下按钮会崩溃、而不只是显示错状态的原因。</p>
      */
     private boolean portJoinsEnergyChannel() {
         return this.port == null || this.port.joinsEnergyChannel();
     }
 
-    /** Synced input rate, in FE per tick. */
+    /** 同步过来的输入速率，单位 FE/t。 */
     public int syncedRate() {
         return this.data.get(DATA_RATE);
     }
 
     /**
-     * Charge and ceiling in FE, for the trough.
+     * 供槽体使用的电荷与上限，单位 FE。
      *
-     * <p>Its own accessors rather than {@link #syncedAmount()} and {@link #syncedCapacity()}: on an
-     * assembly those two answer in bytes, since that is what its storage is measured in. The trough
-     * is the energy half of the same window and has to be told in FE, so it asks separately instead
-     * of being handed a figure in the wrong unit.</p>
+     * <p>单独提供访问器，而不是用 {@link #syncedAmount()} 与 {@link #syncedCapacity()}：在总成上，
+     * 那两个返回的是字节，因为它的存储以字节计。槽体是同一窗口中的能量半边，必须用 FE 告知，
+     * 所以它单独询问，而不是被塞进一个单位错误数字。</p>
      */
     public int energyStored() {
         var storage = this.port == null ? null : this.port.energyStorage();
         return storage == null ? 0 : storage.getEnergyStored();
     }
 
-    /** The same ceiling, in FE. */
+    /** 同一个上限，单位 FE。 */
     public int energyCapacity() {
         var storage = this.port == null ? null : this.port.energyStorage();
         if (storage != null) {
             return storage.getMaxEnergyStored();
         }
-        // Follows the tier and the direction, both of which are fixed by the block that was placed.
-        // A window whose entity has not synced yet therefore still draws a correctly sized trough
-        // instead of an empty one.
+        // 跟随等级与方向，两者都由放置的方块固定下来。因此实体尚未同步的窗口仍能画出
+        // 尺寸正确的槽体，而不是一个空槽体。
         int level = this.port == null ? 1 : this.port.portTier().level();
         return this.mode() == PortMode.OUTPUT
-                ? GPPortEnergyTiers.outputCapacity(level)
-                : GPPortEnergyTiers.capacity(level);
+                ? PortEnergyTiers.outputCapacity(level)
+                : PortEnergyTiers.capacity(level);
     }
 
-    /** How fast the port accepts energy, in FE per tick. */
+    /** 端口接收能量的快慢，单位 FE/t。 */
     public int inputRate() {
         return this.port == null ? 0 : this.port.inputRate();
     }
 
-    /** How many stack cells the storage band shows. An energy port shows none. */
+    /** 存储区显示多少个堆叠格子。能量端口不显示格子。 */
     public int visibleCells() {
         return this.kind == PortKind.ENERGY ? 0 : STORAGE_CELLS;
     }
 
-    /** How many kinds the port currently holds. */
+    /** 端口当前装了多少种。 */
     public int usedCells() {
         return contents().size();
     }
 
     /**
-     * How many bytes the general assembly holds, exactly.
+     * 通用总成持有多少字节，精确值。
      *
-     * <p>Not synced: the ceiling follows the tier, and the tier follows the block, so both sides
-     * read it from the same place. Only the stored figure travels, and that one is small enough to
-     * be a synced int until the assembly is nearly full.</p>
+     * <p>不同步：上限跟随等级，等级跟随方块，所以两侧都从同一处读取。只有已存数字需要传输，
+     * 而它在总成快满之前都小到能放进一个同步 int。</p>
      */
     public long generalBytes() {
         return this.port == null ? 0L : this.port.generalBytes();
     }
 
-    /** How many distinct types the general assembly holds, exactly. */
+    /** 通用总成持有多少种不同的东西，精确值。 */
     public int generalTypes() {
         return this.port == null ? 0 : this.port.generalTypes();
     }
 
-    /** Bytes the assembly currently holds, summed over the five kinds. */
+    /** 总成当前持有的字节数，为五种之和。 */
     public long generalBytesUsed() {
         return this.port == null ? 0L : this.port.generalBytesUsed();
     }
 
-    /** Types the assembly currently holds. */
+    /** 总成当前持有的种类数。 */
     public int generalTypesUsed() {
         return this.port == null ? 0 : this.port.generalTypesUsed();
     }
 
     /**
-     * How many cells the port has in all, which is its tier's slot count.
+     * 端口总共有多少格子，即其等级对应的槽位数。
      *
-     * <p>Not the size of the visible band: the band is a fixed 3 by 3 window that pages through
-     * whatever the port holds, so reporting its nine would say "9" for every tier and hide the very
-     * thing the readout is for.</p>
+     * <p>不是可见区域的大小：那块区域是固定的 3×3 窗口，在端口持有的内容里翻页，所以报出它的九
+     * 会让每个等级都显示“9”，恰好藏起读数存在的意义。</p>
      */
     public int totalCells() {
         return switch (this.kind) {
@@ -418,7 +405,7 @@ public class GPPortMenu extends AbstractContainerMenu {
             case ENERGY -> 0;
             case CHEMICAL -> this.port == null ? 0 : this.port.chemicalTankCount();
             case ESSENTIA -> this.port == null ? 0 : this.port.essentiaTankCount();
-            // The assembly reports bytes and types instead of a cell count; see #generalBytes.
+            // 总成改为报告字节与种类，而不是格子数；参见 #generalBytes。
             case GENERAL -> 0;
         };
     }
@@ -445,7 +432,7 @@ public class GPPortMenu extends AbstractContainerMenu {
         int gridEnd = playerStart + INVENTORY_ROWS * MAX_COLUMNS;
 
         if (index < OWN_SLOTS) {
-            // Out of the tool or filter slot, into the player's inventory only.
+            // 从工具或过滤槽位取出，只放进玩家的物品栏。
             if (!moveItemStackTo(stack, playerStart, playerEnd, true)) {
                 return ItemStack.EMPTY;
             }

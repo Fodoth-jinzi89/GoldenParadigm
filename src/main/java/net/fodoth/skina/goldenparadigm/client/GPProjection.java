@@ -1,5 +1,7 @@
 package net.fodoth.skina.goldenparadigm.client;
 
+import net.fodoth.skina.goldenparadigm.config.GPMultiblockConfig;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
@@ -25,7 +27,7 @@ public final class GPProjection {
     }
 
     public static void toggle(BlockPos pos) {
-        if (hostPos != null && pos.equals(hostPos)) {
+        if (pos.equals(hostPos)) {
             clear();
         } else {
             show(pos);
@@ -35,10 +37,9 @@ public final class GPProjection {
     /** 打开投影，不关闭；补建之后用它把没放上的格子重新显示出来。 */
     public static void show(BlockPos pos) {
         hostPos = pos.immutable();
-        var level = net.minecraft.client.Minecraft.getInstance().level;
+        var level = Minecraft.getInstance().level;
         dimension = level == null ? null : level.dimension();
-        long lifetime = net.fodoth.skina.goldenparadigm.config
-                .GPMultiblockConfig.projectionDurationMs();
+        long lifetime = GPMultiblockConfig.projectionDurationMs();
         expiresAt = lifetime > 0L ? System.currentTimeMillis() + lifetime : Long.MAX_VALUE;
     }
 

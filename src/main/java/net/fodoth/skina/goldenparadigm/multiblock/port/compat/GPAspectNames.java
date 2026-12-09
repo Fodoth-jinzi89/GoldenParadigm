@@ -5,12 +5,11 @@ import org.jetbrains.annotations.Nullable;
 import thaumcraft.api.aspects.Aspect;
 
 /**
- * Aspect names, resolved where Thaumcraft's classes are on the compile path.
+ * 要素名称，在 Thaumcraft 的类位于编译路径上时解析。
  *
- * <p>Kept here rather than in the screen that shows the name: the screen is a general UI class and
- * naming {@code Aspect} from it made the whole file depend on Thaumcraft being present in the IDE
- * model, which it is not for every sync. Everything that touches the mod's API lives in this
- * package, and outside callers reach it through a plain string.</p>
+ * <p>放在这里而不是放在显示名称的界面类里：那个界面是通用 UI 类，从它点名 {@code Aspect} 会让整个
+ * 文件依赖 IDE 模型里存在 Thaumcraft，而并非每次同步都有。所有触碰该 mod API 的东西都住在这个包里，
+ * 外部调用方通过一个普通字符串来取用。</p>
  */
 public final class GPAspectNames {
 
@@ -18,11 +17,10 @@ public final class GPAspectNames {
     }
 
     /**
-     * The display name of an aspect, or {@code null} when it cannot be resolved.
+     * 要素的显示名称，无法解析时为 {@code null}。
      *
-     * <p>Uses {@code displayName()} rather than {@code getName()}: the former is a translated
-     * component, the latter a raw English fallback, and the window already speaks the player's
-     * language.</p>
+     * <p>用 {@code displayName()} 而不是 {@code getName()}：前者是翻译后的组件，后者是原始英文回退，
+     * 而窗口说的是玩家自己的语言。</p>
      */
     @Nullable
     public static Component of(String tag) {

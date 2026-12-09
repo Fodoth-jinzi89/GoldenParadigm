@@ -5,6 +5,7 @@ import net.fodoth.skina.goldenparadigm.ctm.CTConnectedBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
@@ -12,6 +13,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
@@ -28,6 +30,7 @@ import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockHostBlock;
 import org.jetbrains.annotations.NotNull;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
 import org.jetbrains.annotations.Nullable;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
@@ -55,45 +58,42 @@ public class GPMachineBlock extends MultiblockHostBlock
 
     public static final BooleanProperty FORMED = MultiblockHostBlock.FORMED;
 
-    private static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> WRENCH =
-            net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,
+    private static final TagKey<Item> WRENCH =
+            TagKey.create(Registries.ITEM,
                     ResourceLocation.fromNamespaceAndPath("c", "tools/wrench"));
 
     /**
-     * The structure this machine assembles, relative to {@code data/<namespace>/multiblock}.
+     * 本机装配的结构，相对于 {@code data/<命名空间>/multiblock}。
      *
-     * <p>Carried by the block rather than looked up from a table of block ids to structure ids:
-     * the tile already answers {@link GPMachineBlockEntity#getMachineId()}, and a
-     * second table would be one more thing to keep in step. The projector, the rotate helper and
-     * the build pass all read this one field, so a second machine costs a constructor argument and
-     * nothing else.</p>
+     * <p>放在方块上而不是从"方块 id 到结构 id"的表中查：方块实体已经回答
+     * {@link GPMachineBlockEntity#getMachineId()}，再加一张表就多了一处要同步的东西。
+     * 投影器、旋转辅助方法与建造流程都读这一个字段，因此增加第二种机器只需一个构造参数，
+     * 别无其他。</p>
      */
     private final String structurePath;
 
     /**
-     * Builds the block entity for a placed host.
+     * 为放置下的主机创建方块实体。
      *
-     * <p>Carried by the block for the same reason as {@link #structurePath}: an entity type has to
-     * match the block it sits in, and both machines share this block class, so the difference has
-     * to come from the registration rather than from a branch here. With the factory in hand this
-     * class needs no knowledge of any particular machine.</p>
+     * <p>由方块携带，理由同 {@link #structurePath}：实体类型必须与它所在的方块匹配，
+     * 而两种机器共用本方块类，因此差异必须来自注册而不是这里的某个分支。
+     * 拿到工厂之后，本类就不需要知道任何具体机器。</p>
      */
     private final BiFunction<BlockPos, BlockState, GPMachineBlockEntity> tileFactory;
 
     /**
-     * The casing this machine is built from and draws its base plate with.
+     * 本机所用的机壳，也是其底板的贴图来源。
      *
-     * <p>Supplied at registration for the same reason as the structure and the tile factory: both
-     * machines share this class, so anything that differs between them has to arrive as a constructor
-     * argument. It is also what lets the base plate join the connected texture of the casing wall
-     * around it.</p>
+     * <p>在注册时提供，理由同结构与方块实体工厂：两种机器共用本类，
+     * 因此它们之间的任何差异都必须以构造参数形式传入。它也是让底板能与周围机壳墙的
+     * 连接纹理相连的原因。</p>
      */
     private final Supplier<? extends Block> casing;
 
     /**
-     * @param structurePath the structure file name, e.g. {@code chemical_reactor}
-     * @param tileFactory   constructs this machine's block entity
-     * @param casing        the casing this machine is built from
+     * @param structurePath 结构文件名，例如 {@code chemical_reactor}
+     * @param tileFactory   创建本机的方块实体
+     * @param casing        本机所用的机壳
      */
     public GPMachineBlock(Properties properties, String structurePath,
                                          BiFunction<BlockPos, BlockState,
@@ -113,11 +113,10 @@ public class GPMachineBlock extends MultiblockHostBlock
     }
 
     /**
-     * The casing this machine's base plate draws.
+     * 本机底板绘制的机壳。
      *
-     * <p>Its front is an overlay on a casing plate, so the plate connects with the wall around it. The
-     * casing comes from the registration, which is what keeps this class free of any particular
-     * machine.</p>
+     * <p>它的正面是覆盖在机壳板上的叠加层，因此该板能与周围的墙相连。
+     * 机壳来自注册，这正是让本类不含任何具体机器知识的原因。</p>
      */
     @Override
     public Block casing(BlockState state) {
@@ -125,10 +124,9 @@ public class GPMachineBlock extends MultiblockHostBlock
     }
 
     /**
-     * Resolves the structure file this host projects and builds.
+     * 解析主机投影与建造所用的结构文件。
      *
-     * <p>Returns {@code null} when the namespace-qualified id cannot be formed, which only happens
-     * for a path that is not a valid resource location.</p>
+     * <p>无法构成带命名空间的 id 时返回 {@code null}，这只会发生在路径不是合法资源位置的情况。</p>
      */
     @Nullable
     public ResourceLocation structureId() {
@@ -141,12 +139,11 @@ public class GPMachineBlock extends MultiblockHostBlock
     }
 
     /**
-     * Places the front against the face the player is looking at, all six directions included.
+     * 让正面朝向玩家所看的方向，包含全部六个方向。
      *
-     * <p>Deliberately does not fall back to a horizontal direction when the clicked face is the
-     * top or bottom: the blockstate and its models cover {@code up} and {@code down}, and the
-     * structure matcher probes every orientation, so the kettle has to be placeable facing up or
-     * down rather than silently snapping level.</p>
+     * <p>点击面为顶或底时有意不回退到水平方向：方块状态及其模型覆盖 {@code up} 与 {@code down}，
+     * 而结构匹配器会检试每个朝向，因此反应釜必须能朝上或朝下放置，
+     * 而不是悄悄被掰平。</p>
      */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
@@ -159,20 +156,19 @@ public class GPMachineBlock extends MultiblockHostBlock
     }
 
     /**
-     * Roll the machine starts with.
+     * 机器起始的 roll 值。
      *
-     * <p>A horizontal facing already encodes the direction it looks at, so it starts unrolled. Up
-     * and down do not: the front face can spin on the spot, and which of those four spins feels
-     * "not rotated" depends on where the player stands. The roll is therefore chosen so the face's
-     * top edge points away from the player, giving them an upright screen.</p>
+     * <p>水平朝向本身已编码了它看向的方向，因此起始不旋转。上下朝向则不然：
+     * 正面可以原地打转，而这四种转法中哪一种感觉"没转过"取决于玩家站在哪里。
+     * 因此 roll 的选择是让正面的上边缘背对玩家，给他们一个正的界面。</p>
      */
     public static int initialRoll(BlockPlaceContext context, Direction facing) {
         if (!facing.getAxis().isVertical()) {
             return 0;
         }
         Direction playerFacing = context.getHorizontalDirection();
-        // The player looks down at the face, so "upright" means the face's top edge points away
-        // from them, along their own view direction. Pick the roll that puts the top there.
+        // 玩家俯视该面，因此"正立"意味着面的上边缘背对他们，
+        // 沿着他们自己的视线方向。挑一个把上边缘放在那里的 roll。
         for (int roll = 0; roll < MultiblockOrientation.QUARTER_TURNS; roll++) {
             if (MultiblockOrientation.up(facing, roll) == playerFacing) {
                 return roll;
@@ -186,13 +182,13 @@ public class GPMachineBlock extends MultiblockHostBlock
         Direction facing = rotation.rotate(state.getValue(FACING));
         int roll = state.getValue(ROLL);
         if (state.getValue(FACING).getAxis().isVertical()) {
-            // A vertical axis takes the roll with it, because the rotation spun the face in place.
+            // 垂直轴会带着 roll 一起走，因为旋转让该面原地转了一圈。
             roll = Math.floorMod(roll + rollOf(rotation), MultiblockOrientation.QUARTER_TURNS);
         }
         return state.setValue(FACING, facing).setValue(ROLL, roll);
     }
 
-    /** Quarter turns a structural rotation adds around a vertical facing. */
+    /** 结构旋转在垂直朝向上额外增加的圈数（四分之一圈为单位）。 */
     private static int rollOf(Rotation rotation) {
         return switch (rotation) {
             case NONE -> 0;
@@ -207,8 +203,8 @@ public class GPMachineBlock extends MultiblockHostBlock
         if (mirror == Mirror.NONE) {
             return state;
         }
-        // A reflection reverses handedness, so the front overlay is left-to-right swapped
-        // whether the front stays on the same side or moves to the opposite one.
+        // 反射会反转手性，因此无论正面留在同侧还是移到对面，
+        // 正面叠加层都要左右交换。
         return state.setValue(FACING, mirror.mirror(state.getValue(FACING)))
                 .setValue(MIRRORED, !state.getValue(MIRRORED))
                 .setValue(ROLL, Math.floorMod(-state.getValue(ROLL),
@@ -216,9 +212,9 @@ public class GPMachineBlock extends MultiblockHostBlock
     }
 
     /**
-     * Cycles the roll in place, which is how the wrench turns a vertical machine.
+     * 原地循环 roll，这是扳手转动竖直机器的办法。
      *
-     * @return the new state, with the next quarter turn applied
+     * @return 应用了下一四分之一圈后的新状态
      */
     public BlockState cycledRoll(BlockState state) {
         int roll = state.getValue(ROLL);
@@ -235,11 +231,10 @@ public class GPMachineBlock extends MultiblockHostBlock
     }
 
     /**
-     * The entity for this block, built by the factory this machine was registered with.
+     * 本方块的方块实体，由本机注册时所用的工厂创建。
      *
-     * <p>An entity's registered type must match the block it sits in, and vanilla throws on
-     * construction when it does not — so the factory has to be the one belonging to this machine,
-     * which is why it comes from the registration.</p>
+     * <p>实体注册的类型必须与它所在的方块匹配，不匹配时原版会在构造时抛异常——
+     * 因此工厂必须属于当前这台机器，这也是它来自注册的原因。</p>
      */
     @Override
     protected GPMachineBlockEntity machineTile(@NotNull BlockPos pos, @NotNull BlockState state) {
@@ -247,7 +242,7 @@ public class GPMachineBlock extends MultiblockHostBlock
     }
 
     /**
-     * Spins the front face a quarter turn when the machine is wrenched while sneaking.
+     * 潜行时用扳手右击，让正面转四分之一圈。
      *
      * <p>竖立的主机没有放置线索告诉它正面该朝哪转，扳手是唯一能设定 roll 的手段。
      * 只限潜行右键，因为普通右键要开界面。</p>
@@ -289,7 +284,7 @@ public class GPMachineBlock extends MultiblockHostBlock
     }
 
     /**
-     * Remember the anvil name that was on the placed item, so the GUI title can show it.
+     * 记住放置物品上的铁砧名，使界面标题能够显示它。
      */
     @Override
     public void setPlacedBy(@NotNull Level level, @NotNull BlockPos pos, @NotNull BlockState state, LivingEntity placer, @NotNull ItemStack stack) {
@@ -301,20 +296,18 @@ public class GPMachineBlock extends MultiblockHostBlock
     }
 
     /**
-     * Returns the controller slot exactly the way the vanilla bird nest does it.
+     * 完全按原版鸟巢的做法归还控制器槽。
      *
-     * <p>{@code Containers.dropContentsOnDestroy} is the only variant that is correct here: it
-     * guards on the block actually changing — so replacing the kettle with itself, or a state
-     * update, drops nothing — and it reads the tile's container view, which for us is the single
-     * controller slot. Dropping the stack by hand would either miss that guard or double up with
-     * 原实现的 own {@code drops()} call.</p>
+     * <p>{@code Containers.dropContentsOnDestroy} 是此处唯一正确的变体：它只在方块确实变化时
+     * 才动手——因此把反应釜替换成它自己、或只是状态更新，都不会掉落任何东西——
+     * 并且它读取方块实体的容器视图，对本机而言就是那一个控制器槽。
+     * 手动掉落这个栈要么会漏掉该判断，要么会与基类自己的 {@code drops()} 调用重复。</p>
      */
     @Override
     public void onRemove(@NotNull BlockState state, @NotNull Level level, @NotNull BlockPos pos, @NotNull BlockState newState,
                          boolean movedByPiston) {
-        // Unfreeze the ports before this tile stops existing. Breaking the controller is the one
-        // teardown that does not go through the machine's own dismantle path, so without this the
-        // ports would keep the channel lock a running craft put on them.
+        // 在本方块实体消失之前解冻端口。破坏控制器是唯一不经过机器自身拆除流程的拆除方式，
+        // 没有这一步，端口会保留运行中合成施加的频道锁定。
         if (!state.is(newState.getBlock())
                 && level.getBlockEntity(pos) instanceof GPMachineBlockEntity machine) {
             machine.onBlockRemoved();

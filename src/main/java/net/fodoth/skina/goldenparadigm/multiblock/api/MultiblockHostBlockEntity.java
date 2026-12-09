@@ -1,5 +1,6 @@
 package net.fodoth.skina.goldenparadigm.multiblock.api;
 
+import net.fodoth.skina.goldenparadigm.config.GPMultiblockConfig;
 import net.fodoth.skina.goldenparadigm.multiblock.api.recipe.MatchedMultiblockRecipe;
 import net.fodoth.skina.goldenparadigm.multiblock.api.recipe.MultiblockRecipeInput;
 import net.fodoth.skina.goldenparadigm.multiblock.api.recipe.MultiblockRecipeMatcher;
@@ -8,6 +9,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Container;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.Nameable;
@@ -22,6 +24,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -39,8 +42,6 @@ import java.util.List;
  */
 public abstract class MultiblockHostBlockEntity extends BlockEntity
         implements MenuProvider, Nameable, Container {
-
-    protected static final int STRUCTURE_CHECK_INTERVAL_TICKS = 200;
 
     @Nullable
     protected MultiblockStructure structure;
@@ -72,7 +73,7 @@ public abstract class MultiblockHostBlockEntity extends BlockEntity
         super(type, pos, state);
     }
 
-    protected abstract @Nullable net.minecraft.resources.ResourceLocation getPatternId();
+    protected abstract @Nullable ResourceLocation getPatternId();
 
     public abstract String getMachineId();
 
@@ -87,7 +88,7 @@ public abstract class MultiblockHostBlockEntity extends BlockEntity
     }
 
     protected int getStructureCheckInterval() {
-        return net.fodoth.skina.goldenparadigm.config.GPMultiblockConfig
+        return GPMultiblockConfig
                 .structureScanIntervalTicks();
     }
 
@@ -96,11 +97,10 @@ public abstract class MultiblockHostBlockEntity extends BlockEntity
     }
 
     /**
-     * Whether the machine is assembled.
+     * 机器是否已成型。
      *
-     * <p>Cheap on purpose: it only asks whether a structure was matched and its chunks are loaded.
-     * Live validity is checked by the periodic scan, so a player has a full scan interval to swap a
-     * port without the machine dropping its shape.</p>
+     * <p>刻意做得廉价：它只问结构是否匹配过、其所在区块是否加载。实时有效性由周期性扫描负责，
+     * 所以玩家有整整一个扫描周期去更换端口，机器不会立刻散架。</p>
      */
     public boolean isFormed() {
         return this.structure != null && this.level != null
@@ -232,8 +232,8 @@ public abstract class MultiblockHostBlockEntity extends BlockEntity
                 snapshotFluids(getFluidInputHandlers()));
     }
 
-    private static List<net.neoforged.neoforge.fluids.FluidStack> snapshotFluids(List<IFluidHandler> handlers) {
-        List<net.neoforged.neoforge.fluids.FluidStack> pool = new ArrayList<>();
+    private static List<FluidStack> snapshotFluids(List<IFluidHandler> handlers) {
+        List<FluidStack> pool = new ArrayList<>();
         for (IFluidHandler handler : handlers) {
             for (int tank = 0; tank < handler.getTanks(); tank++) {
                 var stack = handler.getFluidInTank(tank);

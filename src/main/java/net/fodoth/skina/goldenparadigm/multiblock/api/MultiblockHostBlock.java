@@ -2,6 +2,7 @@ package net.fodoth.skina.goldenparadigm.multiblock.api;
 
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -76,7 +77,7 @@ public abstract class MultiblockHostBlock extends BaseEntityBlock {
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
         }
-        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
+        if (player instanceof ServerPlayer serverPlayer
                 && level.getBlockEntity(pos) instanceof MultiblockHostBlockEntity host) {
             serverPlayer.openMenu(host, buffer -> buffer.writeBlockPos(pos));
         }

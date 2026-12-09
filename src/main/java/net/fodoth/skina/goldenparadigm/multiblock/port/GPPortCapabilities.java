@@ -14,17 +14,15 @@ import thaumcraft.api.aspects.IEssentiaTransport;
 import static mekanism.common.capabilities.Capabilities.CHEMICAL;
 
 /**
- * Exposes this mod's port storage to both 原实现 and the rest of the world.
+ * 把本模组的端口存储同时暴露给 GT 原实现和外界。
  *
- * <p>Two registrations per kind are needed, and they are not redundant. 原实现的 multiblock machinery
- * never looks at the standard NeoForge capabilities: {@code MultiblockPortType.capability(level,
- * pos)} resolves through 原实现的 own {@code MultiTypeCapability} keys, so a port that only registered
- * the standard keys would look empty to the machine it belongs to. The standard keys are registered
- * as well so ordinary pipes, hoppers and cables can reach the port like any other inventory.</p>
+ * <p>每种端口需要两套注册，二者并不重复。GT 原实现的多方块机制从不看标准 NeoForge 能力：
+ * {@code MultiblockPortType.capability(level, pos)} 走的是 GT 自己的 {@code MultiTypeCapability}
+ * 键，因此只注册了标准键的端口，在它所属的机器看来就是空的。标准键也一并注册，这样普通管道、漏斗
+ * 和线缆可以像访问任何容器那样访问端口。</p>
  *
- * <p>Every port answers on its front face only. A port is embedded in the shell, so the other five
- * sides are inside the wall; offering a capability there would let a pipe plugged into the back of
- * the machine feed it.</p>
+ * <p>所有端口都只在正面应答。端口嵌在机壳中，其余五面位于墙体内部；在那里提供能力，等于允许插在
+ * 机器背面的管道向机器供料。</p>
  */
 public final class GPPortCapabilities {
 
@@ -32,12 +30,11 @@ public final class GPPortCapabilities {
     }
 
     public static void register(RegisterCapabilitiesEvent event) {
-        // A general assembly answers on every kind's capability, since it holds all of them. That
-        // is what lets one part stand in for a row of dedicated ports: the machine asks each
-        // binding for its own capability, and the assembly replies to each.
+        // 总成端口对每种能力都应答，因为它持有全部内容。这正是让一个部件顶替一排专用端口的原因：
+        // 机器向每个绑定索取各自的能力，总成逐一回应。
         assert GPMultiblockBlocks.PORT_ENTITY != null;
 
-        // Standard keys, so other mods' transport can use the ports too.
+        // 标准键，让其他模组的物流也能使用这些端口。
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK,
                 GPMultiblockBlocks.PORT_ENTITY.get(), (port, side) ->
                         port.kind() == PortKind.ITEM || port.kind() == PortKind.GENERAL
@@ -51,8 +48,7 @@ public final class GPPortCapabilities {
                         port.kind() == PortKind.ENERGY || port.kind() == PortKind.GENERAL
                                 ? port.energyStorage() : null);
 
-        // Chemicals and essentia are answered through their own mods' capabilities, and only when
-        // those mods are present.
+        // 化学品与源质通过各自 mod 的能力应答，并且只在那些 mod 存在时才应答。
         if (ModList.get().isLoaded("mekanism")) {
             MekanismChemicals.register(event);
         }
@@ -65,11 +61,10 @@ public final class GPPortCapabilities {
     }
 
     /**
-     * The chemical capability, resolved in its own class.
+     * 化学品能力，在独立的类里解析。
      *
-     * <p>{@code Capabilities.CHEMICAL} lives in Mekanism, so the reference has to sit behind the
-     * mod check above. A nested class is resolved lazily, which is what makes that possible
-     * without a reflective lookup.</p>
+     * <p>{@code Capabilities.CHEMICAL} 位于 Mekanism，所以该引用必须落在上面的 mod 检查之后。
+     * 嵌套类是延迟解析的，这正是无需反射查找也能做到这一点的原因。</p>
      */
     private static final class MekanismChemicals {
         private static void register(RegisterCapabilitiesEvent event) {
@@ -84,7 +79,7 @@ public final class GPPortCapabilities {
         }
     }
 
-    /** The essentia capability, resolved in its own class for the same reason. */
+    /** 源质能力，出于同样的原因也放在独立的类里。 */
     private static final class ThaumcraftEssentia {
         private static void register(RegisterCapabilitiesEvent event) {
             if (GPMultiblockBlocks.PORT_ENTITY != null) {

@@ -67,9 +67,8 @@ public final class MultiblockRecipeMatcher {
                 if (remaining <= 0) {
                     break;
                 }
-                // IFluidHandler.drain only empties one tank per call. A general assembly splits a
-                // fluid across cells, so a single call would stop at the first cell and leave the
-                // rest behind — keep asking until the handler stops giving.
+                // IFluidHandler.drain 每次只清空一个罐。通用总成会把一种流体分散在多个格里，
+                // 所以一次调用会在第一格就停下、把其余留在原地——持续索取，直到 handler 不再给出。
                 while (remaining > 0) {
                     FluidStack drained = handler.drain(need.copyWithAmount(remaining),
                             IFluidHandler.FluidAction.EXECUTE);

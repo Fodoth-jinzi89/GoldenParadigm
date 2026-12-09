@@ -1,17 +1,17 @@
 package net.fodoth.skina.goldenparadigm.client.emi;
 
-import dev.emi.emi.EmiRenderHelper;
+import dev.emi.emi.api.recipe.EmiRecipe;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.Bounds;
 import dev.emi.emi.api.widget.SlotWidget;
 import dev.emi.emi.api.widget.Widget;
 import dev.emi.emi.api.widget.WidgetHolder;
-import dev.emi.emi.runtime.EmiDrawContext;
-import net.fodoth.skina.goldenparadigm.multiblock.port.GPPortAmounts;
+import net.fodoth.skina.goldenparadigm.client.GPStackCell;
+import net.fodoth.skina.goldenparadigm.client.GPStackGrid;
 import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPReactionStack;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -43,16 +43,16 @@ public class GPReactionPagedGrid extends Widget {
     private final int y;
     private final List<PagedSlot> slots = new ArrayList<>();
 
-    private final net.fodoth.skina.goldenparadigm.client.GPStackGrid grid;
+    private final GPStackGrid grid;
 
     public GPReactionPagedGrid(List<EmiIngredient> stacks, List<GPReactionStack> entries,
-                               int x, int y, @Nullable dev.emi.emi.api.recipe.EmiRecipe chanceContext,
+                               int x, int y, @Nullable EmiRecipe chanceContext,
                                WidgetHolder holder) {
         this.stacks = List.copyOf(stacks);
         this.entries = List.copyOf(entries);
         this.x = x;
         this.y = y;
-        this.grid = new net.fodoth.skina.goldenparadigm.client.GPStackGrid(
+        this.grid = new GPStackGrid(
                 GPReactionLayout.COLUMNS,
                 GPReactionLayout.pageSize() / GPReactionLayout.COLUMNS);
 
@@ -281,8 +281,8 @@ public class GPReactionPagedGrid extends Widget {
                 return;
             }
 
-            net.fodoth.skina.goldenparadigm.client.GPStackCell.drawAmount(
-                    graphics, net.minecraft.client.Minecraft.getInstance().font,
+            GPStackCell.drawAmount(
+                    graphics, Minecraft.getInstance().font,
                     stack, getBounds().x(), getBounds().y());
         }
     }

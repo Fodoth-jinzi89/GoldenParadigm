@@ -12,29 +12,27 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Flips one of a port's two switches.
+ * 拨动端口两个开关中的一个。
  *
- * <p>The block entity decides the outcome, not the client: this only carries the request, and the
- * server applies it to the port at that position. Range and existence are checked the same way as
- * any other block interaction, so a packet cannot reach a port the player could not have opened.</p>
+ * <p>结果由方块实体决定，而不是客户端：这里只携带请求，由服务端施加到该位置的端口上。距离与存在性
+ * 按任何方块交互的同一方式检查，所以数据包到不了玩家根本打不开的端口。</p>
  */
 public record C2SPortTogglePacket(BlockPos pos, Target target) implements CustomPacketPayload {
 
-    /** Which switch to flip. */
+    /** 要拨动哪个开关。 */
     public enum Target {
-        /** Whether the port takes part in the machine. */
+        /** 该端口是否参与机器。 */
         ENABLED,
-        /** Whether each entry occupies one cell or spans as many as it needs. */
+        /** 每个条目占一格，还是按需跨越多格。 */
         STACK_MODE,
-        /** Whether the port also reaches through its own face. */
+        /** 该端口是否也贯通自己这一面。 */
         ACTIVE,
         /**
-         * Whether an assembly counts as an energy hatch in its channel.
+         * 总成在其通道里是否算作一个能量仓。
          *
-         * <p>The assembly is not a hatch of one kind, so it decides this for itself: joining means
-         * it takes part in the same-tier census, and a lone assembly then supplies at half rate the
-         * way a lone hatch does. An isolated one is still a part the machine can feed and drain, it
-         * just contributes no power — which is what a line that already has a hatch wants.</p>
+         * <p>总成不是某一种仓，所以由它自行决定：加入意味着参与同级仓的盘点，此时孤立的总成会像
+         * 孤立的仓一样以半速供电。被隔离的总成仍是机器可以输入输出的零件，只是不贡献电力——
+         * 对于一条已经有仓的线路来说，这正合心意。</p>
          */
         ENERGY_CHANNEL
     }

@@ -1,6 +1,8 @@
 package net.fodoth.skina.goldenparadigm.compat.jade;
 
+import mekanism.api.MekanismAPI;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
+import net.fodoth.skina.goldenparadigm.client.emi.GPEmiStacks;
 import net.fodoth.skina.goldenparadigm.multiblock.api.PortTier;
 import net.fodoth.skina.goldenparadigm.multiblock.machine.GPMachineMenu;
 import net.fodoth.skina.goldenparadigm.multiblock.machine.GPReactorStatus;
@@ -166,6 +168,7 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
         }
         return Component.translatable(key).withStyle(switch (status) {
             case IDLE -> ChatFormatting.YELLOW;
+            //noinspection DataFlowIssue
             case OFF, NO_ENERGY, BROKEN_STRUCTURE, OTHER, INSUFFICIENT_ENERGY_HATCH ->
                     ChatFormatting.RED;
             default -> ChatFormatting.WHITE;
@@ -212,7 +215,7 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
         int progress = root.getInt(GPReactorJadeProvider.PROGRESS);
         int length = root.getInt(GPReactorJadeProvider.LENGTH);
         float fraction = length <= 0 ? 0.0F
-                : Math.max(0.0F, Math.min(1.0F, progress / (float) length));
+                : Math.clamp(progress / (float) length, 0.0F, 1.0F);
         return bar(fraction, label, PROGRESS_FILL);
     }
 
@@ -225,7 +228,7 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
 
     private static IElement energyBar(CompoundTag root, int capacity, Component label) {
         int stored = root.getInt(GPReactorJadeProvider.ENERGY);
-        float fraction = Math.max(0.0F, Math.min(1.0F, stored / (float) capacity));
+        float fraction = Math.clamp(stored / (float) capacity, 0.0F, 1.0F);
         return bar(fraction, label, ENERGY_FILL);
     }
 
@@ -310,7 +313,7 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
             return IElementHelper.get().fluid(JadeFluidObject.of(fluid, 1L));
         }
         if (GPReactorJadeProvider.KIND_NAMED.equals(kind)) {
-            return emiIconOf(entry, id, 1L);
+            return emiIconOf(entry, id);
         }
         var item = BuiltInRegistries.ITEM.getOptional(id).orElse(null);
         if (item == null) {
@@ -359,7 +362,7 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
         GPReactionStack.Kind real = realKindOf(entry);
         if (real == GPReactionStack.Kind.CHEMICAL) {
             try {
-                var holder = mekanism.api.MekanismAPI.CHEMICAL_REGISTRY.getHolder(id).orElse(null);
+                var holder = MekanismAPI.CHEMICAL_REGISTRY.getHolder(id).orElse(null);
                 if (holder != null) {
                     return holder.value().getTextComponent();
                 }
@@ -378,14 +381,14 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
     }
 
     @Nullable
-    private static IElement emiIconOf(CompoundTag entry, ResourceLocation id, long amount) {
+    private static IElement emiIconOf(CompoundTag entry, ResourceLocation id) {
         if (!ModList.get().isLoaded("emi")) {
             return null;
         }
         GPReactionStack.Kind kind = realKindOf(entry);
-        GPReactionStack stack = new GPReactionStack(kind, id, amount, Optional.empty());
+        GPReactionStack stack = new GPReactionStack(kind, id, 1L, null);
         var level = Minecraft.getInstance().level;
-        var ingredient = net.fodoth.skina.goldenparadigm.client.emi.GPEmiStacks
+        var ingredient = GPEmiStacks
                 .toEmiIngredient(stack, level == null ? null : level.registryAccess());
         return ingredient == null ? null : new GPEmiJadeElement(ingredient, 1.0F);
     }

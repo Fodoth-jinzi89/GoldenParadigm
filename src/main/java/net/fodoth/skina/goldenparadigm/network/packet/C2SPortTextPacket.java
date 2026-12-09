@@ -12,13 +12,12 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Carries an edited text field from the port window to the block entity.
+ * 把端口窗口里编辑过的文本框内容送到方块实体。
  *
- * <p>Sent when a field loses focus rather than on every keystroke: the value only has to reach the
- * server once the player is done typing, and a packet per character would be pure traffic.</p>
+ * <p>在输入框失去焦点时发送，而不是每次按键都发：值只需在玩家打完字后到达服务端，每个字符一个包
+ * 纯属浪费流量。</p>
  *
- * <p>The server re-checks everything. A text box's own length limit is a convenience for the
- * player, not a guarantee — a modified client can send any string.</p>
+ * <p>服务端会重新校验一切。文本框自己的长度限制是给玩家的便利，不是保证——改过的客户端能发任意字符串。</p>
  */
 public record C2SPortTextPacket(BlockPos pos, GPPortBlockEntity.Field field, String value)
         implements CustomPacketPayload {
@@ -27,8 +26,8 @@ public record C2SPortTextPacket(BlockPos pos, GPPortBlockEntity.Field field, Str
             new Type<>(ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID, "port_text"));
 
     /**
-     * Written by hand: the field is an enum and the text is length-capped, and neither maps cleanly
-     * onto a composite codec without a cast, which would hide a real type error.
+     * 手写：字段是枚举、文本有长度上限，两者都不能在不加类型转换的情况下干净地映射到组合编解码器，
+     * 而类型转换会掩盖真正的类型错误。
      */
     public static final StreamCodec<FriendlyByteBuf, C2SPortTextPacket> STREAM_CODEC =
             new StreamCodec<>() {
@@ -59,8 +58,7 @@ public record C2SPortTextPacket(BlockPos pos, GPPortBlockEntity.Field field, Str
             if (!(ctx.player() instanceof ServerPlayer player)) {
                 return;
             }
-            // Range-checked like any other block interaction: a packet cannot edit a port the
-            // player could not have opened.
+            // 与其他方块交互一样做距离检查：数据包改不了玩家根本打不开的端口。
             if (!player.level().isLoaded(pkt.pos())) {
                 return;
             }

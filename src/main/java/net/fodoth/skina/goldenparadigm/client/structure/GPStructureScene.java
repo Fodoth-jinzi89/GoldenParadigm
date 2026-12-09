@@ -1,25 +1,54 @@
 package net.fodoth.skina.goldenparadigm.client.structure;
 
 import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexSorting;
 import com.mojang.math.Axis;
 import dev.emi.emi.api.widget.Bounds;
 import dev.emi.emi.api.widget.Widget;
 import net.fodoth.skina.goldenparadigm.client.structure.GPStructureModel.Cell;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.Util;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ColorResolver;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.LightChunk;
+import net.minecraft.world.level.chunk.LightChunkGetter;
+import net.minecraft.world.level.lighting.LayerLightEventListener;
+import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.client.model.data.ModelData;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.BiConsumer;
 
 /**
@@ -57,7 +86,7 @@ public class GPStructureScene extends Widget {
     private float panY;
 
     @Nullable
-    private BiConsumer<BlockPos, net.minecraft.core.Direction> selectionListener;
+    private BiConsumer<BlockPos, Direction> selectionListener;
 
     @Nullable
     private BlockPos selected;
@@ -81,10 +110,10 @@ public class GPStructureScene extends Widget {
         this.panX = 0.0F;
         this.panY = 0.0F;
         this.selected = null;
-        this.ignoreClicksUntil = net.minecraft.Util.getMillis() + 200L;
+        this.ignoreClicksUntil = Util.getMillis() + 200L;
     }
 
-    public void onSelected(BiConsumer<BlockPos, net.minecraft.core.Direction> listener) {
+    public void onSelected(BiConsumer<BlockPos, Direction> listener) {
         this.selectionListener = listener;
     }
 
@@ -93,7 +122,7 @@ public class GPStructureScene extends Widget {
         return this.model;
     }
 
-    public boolean replaceCell(BlockPos pos, net.minecraft.world.level.block.Block block) {
+    public boolean replaceCell(BlockPos pos, Block block) {
         return this.model != null && this.model.replace(pos, block);
     }
 
@@ -114,7 +143,7 @@ public class GPStructureScene extends Widget {
 
         if (this.title != null) {
             graphics.drawString(Minecraft.getInstance().font,
-                    net.minecraft.network.chat.Component.translatable(this.title),
+                    Component.translatable(this.title),
                     this.x + 3, this.y - 10, 0xFF404040, false);
         }
 
@@ -140,15 +169,15 @@ public class GPStructureScene extends Widget {
         target.clear(Minecraft.ON_OSX);
 
         Matrix4f previousProjection = new Matrix4f(
-                com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix());
+                RenderSystem.getProjectionMatrix());
         target.bindWrite(true);
-        com.mojang.blaze3d.systems.RenderSystem.setProjectionMatrix(
+        RenderSystem.setProjectionMatrix(
                 new Matrix4f().setOrtho(0.0F, this.width, this.height, 0.0F, -1000.0F, 1000.0F),
-                com.mojang.blaze3d.vertex.VertexSorting.ORTHOGRAPHIC_Z);
-        var modelView = com.mojang.blaze3d.systems.RenderSystem.getModelViewStack();
+                VertexSorting.ORTHOGRAPHIC_Z);
+        var modelView = RenderSystem.getModelViewStack();
         modelView.pushMatrix();
         modelView.identity();
-        com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
+        RenderSystem.applyModelViewMatrix();
 
         PoseStack local = new PoseStack();
         local.translate(this.width / 2.0F + this.panX,
@@ -158,9 +187,9 @@ public class GPStructureScene extends Widget {
         local.scale(scale, -scale, scale);
         local.translate(-centre.x, -centre.y, -centre.z);
 
-        com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
-        com.mojang.blaze3d.systems.RenderSystem.depthMask(true);
-        com.mojang.blaze3d.systems.RenderSystem.disableCull();
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(true);
+        RenderSystem.disableCull();
 
         for (Cell cell : current.cells()) {
             BlockState state = cell.state();
@@ -168,9 +197,9 @@ public class GPStructureScene extends Widget {
             local.translate(cell.pos().getX(), cell.pos().getY(), cell.pos().getZ());
             var model = renderer.getBlockModel(state);
             var data = model.getModelData(previewLevel, cell.pos(), state,
-                    net.neoforged.neoforge.client.model.data.ModelData.EMPTY);
+                    ModelData.EMPTY);
             renderer.renderSingleBlock(state, local, buffers,
-                    net.minecraft.client.renderer.LightTexture.FULL_BRIGHT,
+                    LightTexture.FULL_BRIGHT,
                     OverlayTexture.NO_OVERLAY,
                     data,
                     NO_CULL);
@@ -178,47 +207,47 @@ public class GPStructureScene extends Widget {
         }
         // 拾取框保留深度测试：露在结构外的边和面可见，压在结构内部的自然被挡住。
         buffers.endBatch();
-        com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        com.mojang.blaze3d.systems.RenderSystem.blendFuncSeparate(
-                com.mojang.blaze3d.platform.GlStateManager.SourceFactor.SRC_ALPHA,
-                com.mojang.blaze3d.platform.GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
-                com.mojang.blaze3d.platform.GlStateManager.SourceFactor.ONE,
-                com.mojang.blaze3d.platform.GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-        com.mojang.blaze3d.systems.RenderSystem.depthMask(false);
+        RenderSystem.enableDepthTest();
+        RenderSystem.enableBlend();
+        RenderSystem.blendFuncSeparate(
+                GlStateManager.SourceFactor.SRC_ALPHA,
+                GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+                GlStateManager.SourceFactor.ONE,
+                GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
+        RenderSystem.depthMask(false);
         BlockPos hovered = hoveredAt(current, mouseX, mouseY);
         if (hovered != null && !hovered.equals(this.selected)) {
             drawVoxel(local, hovered, 0.3F, 0.6F, 1.0F);
         }
         drawVoxel(local, this.selected, 0.25F, 1.0F, 0.35F);
-        com.mojang.blaze3d.systems.RenderSystem.depthMask(true);
-        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+        RenderSystem.depthMask(true);
+        RenderSystem.disableBlend();
 
         target.unbindWrite();
         Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
         modelView.popMatrix();
-        com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
-        com.mojang.blaze3d.systems.RenderSystem.setProjectionMatrix(previousProjection,
-                com.mojang.blaze3d.vertex.VertexSorting.ORTHOGRAPHIC_Z);
-        com.mojang.blaze3d.systems.RenderSystem.enableCull();
-        com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
-        com.mojang.blaze3d.systems.RenderSystem.depthMask(false);
+        RenderSystem.applyModelViewMatrix();
+        RenderSystem.setProjectionMatrix(previousProjection,
+                VertexSorting.ORTHOGRAPHIC_Z);
+        RenderSystem.enableCull();
+        RenderSystem.disableDepthTest();
+        RenderSystem.depthMask(false);
 
         blit(graphics, target);
     }
 
     /** 把 FBO 的颜色贴回页面；场景坐标就是页面像素，不需要再缩放。 */
     private void blit(GuiGraphics graphics, TextureTarget target) {
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
-        com.mojang.blaze3d.systems.RenderSystem.setShader(
-                net.minecraft.client.renderer.GameRenderer::getPositionTexShader);
-        com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(0,
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.setShader(
+                GameRenderer::getPositionTexShader);
+        RenderSystem.setShaderTexture(0,
                 target.getColorTextureId());
 
-        var builder = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(
-                com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS,
-                com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX);
+        var builder = Tesselator.getInstance().begin(
+                VertexFormat.Mode.QUADS,
+                DefaultVertexFormat.POSITION_TEX);
         Matrix4f matrix = graphics.pose().last().pose();
         float left = this.x;
         float top = this.y;
@@ -228,7 +257,7 @@ public class GPStructureScene extends Widget {
         builder.addVertex(matrix, right, bottom, 0.0F).setUv(1.0F, 0.0F);
         builder.addVertex(matrix, right, top, 0.0F).setUv(1.0F, 1.0F);
         builder.addVertex(matrix, left, top, 0.0F).setUv(0.0F, 1.0F);
-        com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(builder.buildOrThrow());
+        BufferUploader.drawWithShader(builder.buildOrThrow());
     }
 
     /** 场景的离屏缓冲；尺寸随窗口/页面变化时重建。 */
@@ -246,9 +275,9 @@ public class GPStructureScene extends Widget {
     }
 
     /** 不剔除背面的方块渲染类型；负缩放的 GUI 场景必须用它。 */
-    private static final net.minecraft.client.renderer.RenderType NO_CULL =
-            net.minecraft.client.renderer.RenderType.entityCutoutNoCull(
-                    net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS);
+    private static final RenderType NO_CULL =
+            RenderType.entityCutoutNoCull(
+                    InventoryMenu.BLOCK_ATLAS);
 
     /** 1px 线宽的体素框：外框线 + 六个半透明面，紧贴整格。 */
     private void drawVoxel(PoseStack pose, @Nullable BlockPos pos,
@@ -256,19 +285,19 @@ public class GPStructureScene extends Widget {
         if (pos == null) {
             return;
         }
-        var box = new net.minecraft.world.phys.AABB(pos).inflate(0.05D);
+        var box = new AABB(pos).inflate(0.05D);
         Matrix4f matrix = pose.last().pose();
-        com.mojang.blaze3d.systems.RenderSystem.lineWidth(1.0F);
+        RenderSystem.lineWidth(1.0F);
         // 负缩放的场景里绕序是反的，背面剔除会把面全剔掉；这里显式关掉。
-        com.mojang.blaze3d.systems.RenderSystem.disableCull();
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+        RenderSystem.disableCull();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
 
-        com.mojang.blaze3d.systems.RenderSystem.setShader(
-                net.minecraft.client.renderer.GameRenderer::getPositionColorShader);
-        var faces = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(
-                com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS,
-                com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR);
+        RenderSystem.setShader(
+                GameRenderer::getPositionColorShader);
+        var faces = Tesselator.getInstance().begin(
+                VertexFormat.Mode.QUADS,
+                DefaultVertexFormat.POSITION_COLOR);
         float x0 = (float) box.minX, y0 = (float) box.minY, z0 = (float) box.minZ;
         float x1 = (float) box.maxX, y1 = (float) box.maxY, z1 = (float) box.maxZ;
         // 下、上
@@ -299,13 +328,13 @@ public class GPStructureScene extends Widget {
                 bar(faces, matrix, red, green, blue, x, y, z0, x, y, z1, thickness, 2);
             }
         }
-        com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(faces.buildOrThrow());
+        BufferUploader.drawWithShader(faces.buildOrThrow());
 
         // 实心棱之外再补一层线段，保证任何视角都能看出 1px 边框。
-        com.mojang.blaze3d.systems.RenderSystem.lineWidth(2.0F);
-        var lines = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(
-                com.mojang.blaze3d.vertex.VertexFormat.Mode.DEBUG_LINES,
-                com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR);
+        RenderSystem.lineWidth(2.0F);
+        var lines = Tesselator.getInstance().begin(
+                VertexFormat.Mode.DEBUG_LINES,
+                DefaultVertexFormat.POSITION_COLOR);
         edge(lines, matrix, red, green, blue, x0, y0, z0, x1, y0, z0);
         edge(lines, matrix, red, green, blue, x1, y0, z0, x1, y0, z1);
         edge(lines, matrix, red, green, blue, x1, y0, z1, x0, y0, z1);
@@ -318,12 +347,12 @@ public class GPStructureScene extends Widget {
         edge(lines, matrix, red, green, blue, x1, y0, z0, x1, y1, z0);
         edge(lines, matrix, red, green, blue, x1, y0, z1, x1, y1, z1);
         edge(lines, matrix, red, green, blue, x0, y0, z1, x0, y1, z1);
-        com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(lines.buildOrThrow());
-        com.mojang.blaze3d.systems.RenderSystem.lineWidth(1.0F);
+        BufferUploader.drawWithShader(lines.buildOrThrow());
+        RenderSystem.lineWidth(1.0F);
     }
 
     /** 从 (ax,ay,az) 到 (bx,by,bz) 的一条轴对齐长条，截面为 2*thickness。 */
-    private static void bar(com.mojang.blaze3d.vertex.VertexConsumer consumer, Matrix4f matrix,
+    private static void bar(VertexConsumer consumer, Matrix4f matrix,
                             float red, float green, float blue,
                             float ax, float ay, float az, float bx, float by, float bz,
                             float thickness, int axis) {
@@ -343,7 +372,7 @@ public class GPStructureScene extends Widget {
                 max[0], max[1], max[2]);
     }
 
-    private static void box(com.mojang.blaze3d.vertex.VertexConsumer consumer, Matrix4f matrix,
+    private static void box(VertexConsumer consumer, Matrix4f matrix,
                             float red, float green, float blue,
                             float x0, float y0, float z0, float x1, float y1, float z1) {
         quad(consumer, matrix, red, green, blue, 1.0F, x0, y0, z1, x1, y0, z1, x1, y0, z0, x0, y0, z0);
@@ -354,7 +383,7 @@ public class GPStructureScene extends Widget {
         quad(consumer, matrix, red, green, blue, 1.0F, x1, y0, z0, x1, y0, z1, x1, y1, z1, x1, y1, z0);
     }
 
-    private static void quad(com.mojang.blaze3d.vertex.VertexConsumer consumer, Matrix4f matrix,
+    private static void quad(VertexConsumer consumer, Matrix4f matrix,
                              float red, float green, float blue, float alpha,
                              float ax, float ay, float az, float bx, float by, float bz,
                              float cx, float cy, float cz, float dx, float dy, float dz) {
@@ -364,7 +393,7 @@ public class GPStructureScene extends Widget {
         consumer.addVertex(matrix, dx, dy, dz).setColor(red, green, blue, alpha);
     }
 
-    private static void quad(com.mojang.blaze3d.vertex.VertexConsumer consumer, Matrix4f matrix,
+    private static void quad(VertexConsumer consumer, Matrix4f matrix,
                              float red, float green, float blue,
                              float ax, float ay, float az, float bx, float by, float bz,
                              float cx, float cy, float cz, float dx, float dy, float dz) {
@@ -374,7 +403,7 @@ public class GPStructureScene extends Widget {
         consumer.addVertex(matrix, dx, dy, dz).setColor(red, green, blue, 0.35F);
     }
 
-    private static void edge(com.mojang.blaze3d.vertex.VertexConsumer consumer, Matrix4f matrix,
+    private static void edge(VertexConsumer consumer, Matrix4f matrix,
                              float red, float green, float blue,
                              float ax, float ay, float az, float bx, float by, float bz) {
         consumer.addVertex(matrix, ax, ay, az).setColor(red, green, blue, 1.0F);
@@ -415,7 +444,7 @@ public class GPStructureScene extends Widget {
     /** 场景内的点击：选中屏幕距离最近、且最靠前的那一格。 */
     public boolean mouseClicked(int mouseX, int mouseY, int button) {
         if (button != 0 || !getBounds().contains(mouseX, mouseY) || this.model == null
-                || net.minecraft.Util.getMillis() < this.ignoreClicksUntil) {
+                || Util.getMillis() < this.ignoreClicksUntil) {
             return false;
         }
         BlockPos best = pick(this.model, mouseX, mouseY);
@@ -450,11 +479,7 @@ public class GPStructureScene extends Widget {
             float depth;
             if (range[0] > 0.0F) {
                 depth = range[0];
-            } else if (range[1] < 0.0F) {
-                depth = range[1];
-            } else {
-                depth = 0.0F;
-            }
+            } else depth = Math.min(range[1], 0.0F);
             if (depth > bestDepth) {
                 bestDepth = depth;
                 best = cell.pos();
@@ -464,8 +489,7 @@ public class GPStructureScene extends Widget {
     }
 
     /** 射线与单位方块求交，返回 {进入, 离开} 距离；不相交返回 null。 */
-    @Nullable
-    private static float[] intersect(BlockPos pos, Vector3f origin, Vector3f direction) {
+    private static float @Nullable [] intersect(BlockPos pos, Vector3f origin, Vector3f direction) {
         float tMin = Float.NEGATIVE_INFINITY;
         float tMax = Float.POSITIVE_INFINITY;
         float[] o = {origin.x, origin.y, origin.z};
@@ -524,10 +548,40 @@ public class GPStructureScene extends Widget {
         return true;
     }
 
-    /** 只回答结构内格子的世界视图，供 CTM 的邻居判定使用。 */
-    private static final class PreviewLevel implements net.minecraft.world.level.BlockAndTintGetter {
+    /** 预览世界的光照引擎：结构页统一用满亮度，不需要真正的光照传播。 */
+    private static final class PreviewLightEngine extends LevelLightEngine {
 
-        private final java.util.Map<BlockPos, BlockState> cells = new java.util.HashMap<>();
+        private PreviewLightEngine(PreviewLevel level) {
+            super(new LightChunkGetter() {
+                @Override
+                public LightChunk getChunkForLighting(int chunkX, int chunkZ) {
+                    return null;
+                }
+
+                @Override
+                public BlockGetter getLevel() {
+                    return level;
+                }
+            }, true, true);
+        }
+
+        @Override
+        public int getRawBrightness(@NotNull BlockPos pos, int amount) {
+            return 15;
+        }
+
+        @Override
+        public LayerLightEventListener getLayerListener(@NotNull LightLayer layer) {
+            return LayerLightEventListener.DummyLightLayerEventListener.INSTANCE;
+        }
+    }
+
+    /** 只回答结构内格子的世界视图，供 CTM 的邻居判定使用。 */
+    private static final class PreviewLevel implements BlockAndTintGetter {
+
+        private final Map<BlockPos, BlockState> cells = new HashMap<>();
+        @Nullable
+        private LevelLightEngine lightEngine;
 
         private PreviewLevel(GPStructureModel model) {
             for (Cell cell : model.cells()) {
@@ -536,33 +590,36 @@ public class GPStructureScene extends Widget {
         }
 
         @Override
-        public BlockState getBlockState(BlockPos pos) {
-            return this.cells.getOrDefault(pos, net.minecraft.world.level.block.Blocks.AIR
+        public @NotNull BlockState getBlockState(@NotNull BlockPos pos) {
+            return this.cells.getOrDefault(pos, Blocks.AIR
                     .defaultBlockState());
         }
 
         @Override
-        public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(BlockPos pos) {
+        public @Nullable BlockEntity getBlockEntity(@NotNull BlockPos pos) {
             return null;
         }
 
         @Override
-        public net.minecraft.world.level.material.FluidState getFluidState(BlockPos pos) {
+        public @NotNull FluidState getFluidState(@NotNull BlockPos pos) {
             return getBlockState(pos).getFluidState();
         }
 
         @Override
-        public float getShade(net.minecraft.core.Direction direction, boolean shaded) {
+        public float getShade(@NotNull Direction direction, boolean shaded) {
             return shaded ? 0.8F : 1.0F;
         }
 
         @Override
-        public net.minecraft.world.level.lighting.LevelLightEngine getLightEngine() {
-            return null;
+        public @NotNull LevelLightEngine getLightEngine() {
+            if (this.lightEngine == null) {
+                this.lightEngine = new PreviewLightEngine(this);
+            }
+            return this.lightEngine;
         }
 
         @Override
-        public int getBlockTint(BlockPos pos, net.minecraft.world.level.ColorResolver resolver) {
+        public int getBlockTint(@NotNull BlockPos pos, @NotNull ColorResolver resolver) {
             return -1;
         }
 

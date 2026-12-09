@@ -12,11 +12,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Tells the client which recipe a machine has pinned, or that the pin was released.
+ * 告诉客户端机器锁定了哪条配方，或锁定已解除。
  *
- * <p>Sent on the transitions only — locked and unlocked — because the id does not change while the
- * lock holds. The tooltip reads it from {@link GPRecipeLocks}, so the screen never touches the block
- * entity on the client.</p>
+ * <p>只在状态切换时发送——锁定与解锁——因为锁生效期间 id 不会变。tooltip 从 {@link GPRecipeLocks}
+ * 读取，所以屏幕在客户端从不接触方块实体。</p>
  */
 public record S2CRecipeLockPacket(BlockPos pos, @Nullable ResourceLocation recipe)
         implements CustomPacketPayload {
@@ -28,9 +27,9 @@ public record S2CRecipeLockPacket(BlockPos pos, @Nullable ResourceLocation recip
     public static final StreamCodec<FriendlyByteBuf, S2CRecipeLockPacket> STREAM_CODEC =
             new StreamCodec<>() {
                 @Override
-                public S2CRecipeLockPacket decode(FriendlyByteBuf buffer) {
+                public @NotNull S2CRecipeLockPacket decode(FriendlyByteBuf buffer) {
                     BlockPos pos = buffer.readBlockPos();
-                    // A leading flag keeps "no lock" explicit instead of relying on a sentinel id.
+                    // 前置一个标志位，让“没有锁定”显式表达，而不是靠一个哨兵 id。
                     ResourceLocation recipe = buffer.readBoolean()
                             ? buffer.readResourceLocation()
                             : null;

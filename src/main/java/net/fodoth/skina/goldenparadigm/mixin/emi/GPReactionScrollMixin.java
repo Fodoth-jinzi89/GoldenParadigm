@@ -37,12 +37,11 @@ public abstract class GPReactionScrollMixin {
 
     /** 把屏幕坐标换算到组件组自己的坐标空间。 */
     @Unique
-    private static double[] gp$toWidgetSpace(WidgetGroup group, double mouseX, double mouseY,
-                                             int logicalWidth, int logicalHeight) {
+    private static double[] gp$toWidgetSpace(WidgetGroup group, double mouseX, double mouseY) {
         int onScreenWidth = group.getWidth();
         int onScreenHeight = group.getHeight();
-        double scaleX = onScreenWidth > 0 ? onScreenWidth / (double) logicalWidth : 1.0;
-        double scaleY = onScreenHeight > 0 ? onScreenHeight / (double) logicalHeight : 1.0;
+        double scaleX = onScreenWidth > 0 ? onScreenWidth / (double) GPStructureEmiRecipe.WIDTH : 1.0;
+        double scaleY = onScreenHeight > 0 ? onScreenHeight / (double) GPStructureEmiRecipe.HEIGHT : 1.0;
         return new double[]{
                 (mouseX - group.x()) / scaleX,
                 (mouseY - group.y()) / scaleY
@@ -74,19 +73,19 @@ public abstract class GPReactionScrollMixin {
     }
 
     @Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
-    private void gp$scrollReactionGrids(double mouseX, double mouseY, double horizontalAmount,
-                                        double verticalAmount, CallbackInfoReturnable<Boolean> cir) {
-        if (verticalAmount == 0.0 || this.currentPage == null) {
+    private void gp$scrollReactionGrids(double mouseX, double mouseY, double horizontal,
+                                        double amount, CallbackInfoReturnable<Boolean> cir) {
+        if (amount == 0.0 || this.currentPage == null) {
             return;
         }
 
         for (WidgetGroup group : this.currentPage) {
-            double[] structural = gp$toWidgetSpace(group, mouseX, mouseY,
-                    GPStructureEmiRecipe.WIDTH, GPStructureEmiRecipe.HEIGHT);
+            double[] structural = gp$toWidgetSpace(group, mouseX, mouseY
+            );
             for (Widget widget : group.widgets) {
                 if (widget instanceof GPStructureCandidateColumn column
                         && column.mouseScrolled((int) structural[0], (int) structural[1],
-                        verticalAmount)) {
+                        amount)) {
                     cir.setReturnValue(true);
                     return;
                 }
@@ -94,7 +93,7 @@ public abstract class GPReactionScrollMixin {
             for (Widget widget : group.widgets) {
                 if (widget instanceof GPStructureTierSlider slider
                         && slider.mouseScrolled((int) structural[0], (int) structural[1],
-                        verticalAmount)) {
+                        amount)) {
                     cir.setReturnValue(true);
                     return;
                 }
@@ -102,7 +101,7 @@ public abstract class GPReactionScrollMixin {
             for (Widget widget : group.widgets) {
                 if (widget instanceof GPStructureScene scene
                         && scene.mouseScrolled((int) structural[0], (int) structural[1],
-                        verticalAmount)) {
+                        amount)) {
                     cir.setReturnValue(true);
                     return;
                 }
@@ -119,7 +118,7 @@ public abstract class GPReactionScrollMixin {
                 continue;
             }
 
-            gp$scrollAccumulator += verticalAmount;
+            gp$scrollAccumulator += amount;
             int pages = (int) gp$scrollAccumulator;
             gp$scrollAccumulator -= pages;
             if (pages != 0) {
@@ -139,8 +138,8 @@ public abstract class GPReactionScrollMixin {
             return;
         }
         for (WidgetGroup group : this.currentPage) {
-            double[] local = gp$toWidgetSpace(group, mouseX, mouseY,
-                    GPStructureEmiRecipe.WIDTH, GPStructureEmiRecipe.HEIGHT);
+            double[] local = gp$toWidgetSpace(group, mouseX, mouseY
+            );
             int localX = (int) local[0];
             int localY = (int) local[1];
             // 候选栏按注册顺序排在场景之后（它要盖在场景上），但点击必须先问它：
@@ -174,20 +173,20 @@ public abstract class GPReactionScrollMixin {
 
     @Inject(method = "mouseDragged", at = @At("HEAD"), cancellable = true)
     private void gp$dragReactionScrollbar(double mouseX, double mouseY, int button,
-                                          double dragX, double dragY,
+                                          double deltaX, double deltaY,
                                           CallbackInfoReturnable<Boolean> cir) {
         if (this.currentPage == null) {
             return;
         }
 
         for (WidgetGroup group : this.currentPage) {
-            double[] structural = gp$toWidgetSpace(group, mouseX, mouseY,
-                    GPStructureEmiRecipe.WIDTH, GPStructureEmiRecipe.HEIGHT);
+            double[] structural = gp$toWidgetSpace(group, mouseX, mouseY
+            );
             double localX = structural[0];
             double localY = structural[1];
             for (Widget widget : group.widgets) {
                 if (widget instanceof GPStructureScene scene
-                        && scene.mouseDragged(localX, localY, button, dragX, dragY)) {
+                        && scene.mouseDragged(localX, localY, button, deltaX, deltaY)) {
                     cir.setReturnValue(true);
                     return;
                 }

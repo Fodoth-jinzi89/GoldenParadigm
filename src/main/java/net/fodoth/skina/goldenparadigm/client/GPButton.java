@@ -10,26 +10,21 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * One sprite button: a plate that reacts to the mouse, an icon for the state it is in, and the
- * words that explain it.
+ * 一个贴图按钮：响应鼠标的底板、表示当前状态的图标，以及说明它的文字。
  *
- * <p>The two layers are independent. The plate follows the cursor being <em>held</em> down on the
- * button — not merely hovering it — and the icon follows whatever the button toggles, which the
- * caller passes in. That separation is what makes a click read as a press while the icon keeps
- * saying which way the switch is set; folding both into one sprite made a switch look permanently
- * held down the moment the cursor went near it.</p>
+ * <p>两层互相独立。底板只跟「按住」有关，悬停不算；图标跟按钮所切换的东西走，由调用方传入。
+ * 这样点击读起来像按下，而图标始终说明开关倒向哪边；两者合成一张贴图时，光标一靠近
+ * 开关就像永远处于按下状态。</p>
  *
- * <p>The tooltip lives here too, because a button's wording is a property of the button: its state
- * changes with the thing it toggles, and keeping the sentence next to the plate is what stops a
- * window from owning a second, parallel switch that has to be kept in step with this one.</p>
+ * <p>tooltip 也放在这里：按钮的措辞属于按钮本身，它随所切换的状态变化，把句子留在底板
+ * 旁边，窗口才不必再维护一个需要同步的平行开关。</p>
  *
- * <p>Geometry is given in panel coordinates, in the sheet's own pixels. Sprites keep transparent
- * padding so every one of them is the same size as the button it belongs to, which is why the icon
- * is blitted at the plate's full size at the same origin rather than positioned by hand.</p>
+ * <p>几何用面板坐标，单位是图集自己的像素。贴图保留了透明留白，每张都与所属按钮同尺寸，
+ * 所以图标按底板的整尺寸在同一原点绘制，而不是手工定位。</p>
  */
 public final class GPButton {
 
-    /** Where the plate and its icon are cut from. */
+    /** 底板与图标的贴图取样位置。 */
     public record Sprite(int u, int v, int width, int height, int pressedU) {
     }
 
@@ -41,17 +36,16 @@ public final class GPButton {
     private final Supplier<List<Component>> tooltip;
 
     /**
-     * @param plate the base plate, and the column its pressed twin sits in
-     * @param icon  the icon layer, whose {@code u} is chosen per state by the caller
+     * @param plate 底板，同时指明它按下态的贴图所在列
+     * @param icon  图标层，其 {@code u} 由调用方按状态挑选
      */
     public GPButton(Sprite plate, Sprite icon, int x, int y) {
         this(plate, icon, x, y, null);
     }
 
     /**
-     * @param tooltip the words for the state the button is currently in, evaluated when the cursor
-     *                is on it. A supplier rather than a fixed string because the answer changes as
-     *                the switch is flipped.
+     * @param tooltip 按钮当前状态对应的文字，在光标落在按钮上时求值。用 Supplier 而非固定
+     *                字符串，因为答案随开关翻转而变化。
      */
     public GPButton(Sprite plate, Sprite icon, int x, int y,
                     @Nullable Supplier<List<Component>> tooltip) {
@@ -79,16 +73,15 @@ public final class GPButton {
     }
 
     /**
-     * The same button, carrying a tooltip.
+     * 同一个按钮，带上一段 tooltip 文字。
      *
-     * <p>A copy rather than a setter: geometry is declared once and shared, and each window attaches
-     * only the wording it can answer for.</p>
+     * <p>返回副本而不提供 setter：几何只声明一次并共享，各窗口只附加自己能回答的那段文字。</p>
      */
     public GPButton withTooltip(Supplier<List<Component>> text) {
         return new GPButton(this.plate, this.icon, this.x, this.y, text);
     }
 
-    /** Whether the cursor is inside this button, in the same coordinates the drawing uses. */
+    /** 光标是否落在这个按钮内，坐标系与绘制一致。 */
     public boolean hits(double mouseX, double mouseY, int panelLeft, int panelTop) {
         int left = panelLeft + this.x;
         int top = panelTop + this.y;
@@ -97,14 +90,14 @@ public final class GPButton {
     }
 
     /**
-     * Draws the button.
+     * 绘制按钮。
      *
-     * @param sheet     the sheet both layers are cut from
-     * @param held      whether the cursor is holding this button down right now
-     * @param iconU     the icon's column for the state being shown
-     * @param iconV     the icon's row, or {@code null} to skip the icon layer
-     * @param panelLeft window origin, since the button stores panel coordinates
-     * @param panelTop  window origin
+     * @param sheet     两层共用的图集
+     * @param held      此刻光标是否正按住这个按钮
+     * @param iconU     图标当前状态所在的列
+     * @param iconV     图标所在的行，{@code null} 表示不画图标层
+     * @param panelLeft 窗口原点，因为按钮存的是面板坐标
+     * @param panelTop  窗口原点
      */
     public void draw(GuiGraphics graphics, ResourceLocation sheet,
                      boolean held, int iconU, @Nullable Integer iconV,
@@ -116,7 +109,7 @@ public final class GPButton {
         }
     }
 
-    /** The plate on its own, for a button whose icon is drawn some other way. */
+    /** 只画底板，供图标另作绘制的按钮使用。 */
     public void drawPlate(GuiGraphics graphics, ResourceLocation sheet, boolean held,
                           int panelLeft, int panelTop) {
         graphics.blit(sheet, panelLeft + this.x, panelTop + this.y,
@@ -125,9 +118,9 @@ public final class GPButton {
     }
 
     /**
-     * Shows this button's tooltip if the cursor is on it.
+     * 光标在按钮上时显示它的 tooltip。
      *
-     * @return whether a tooltip was drawn, so the caller can stop looking at the next button
+     * @return 是否画了 tooltip，好让调用方停止检查下一个按钮
      */
     public boolean renderTooltip(GuiGraphics graphics, Font font,
                                  double mouseX, double mouseY, int panelLeft, int panelTop) {
@@ -135,8 +128,7 @@ public final class GPButton {
         if (lines == null || lines.isEmpty()) {
             return false;
         }
-        // A single line goes through the ordinary call so it wraps and positions exactly like every
-        // other tooltip in the game; several go through the list form.
+        // 单行走普通入口，换行与定位和游戏里其它 tooltip 完全一致；多行走列表形式。
         if (lines.size() == 1) {
             graphics.renderTooltip(font, lines.getFirst(), (int) mouseX, (int) mouseY);
         } else {
@@ -145,7 +137,7 @@ public final class GPButton {
         return true;
     }
 
-    /** The tooltip for where the cursor is now, or {@code null} when it is not on this button. */
+    /** 光标此刻所在位置的 tooltip；不在本按钮上时返回 {@code null}。 */
     @Nullable
     public List<Component> tooltipAt(double mouseX, double mouseY, int panelLeft, int panelTop) {
         if (this.tooltip == null || !hits(mouseX, mouseY, panelLeft, panelTop)) {
@@ -155,10 +147,9 @@ public final class GPButton {
     }
 
     /**
-     * Draws the first button whose tooltip applies.
+     * 画出第一个适用 tooltip 的按钮。
      *
-     * <p>Buttons never overlap, so the first hit is the only hit; offering this as a static keeps
-     * every window from re-writing the same loop.</p>
+     * <p>按钮之间从不重叠，所以第一个命中就是唯一命中；做成静态方法，各窗口不必重复写同一个循环。</p>
      */
     public static void renderTooltips(GuiGraphics graphics, Font font, List<GPButton> buttons,
                                       double mouseX, double mouseY,

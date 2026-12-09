@@ -1,16 +1,14 @@
 package net.fodoth.skina.goldenparadigm.multiblock.api;
 
 /**
- * The voltage ladder and the colour each rung is drawn in.
+ * 电压阶梯与每一级的绘制颜色。
  *
- * <p>Holds only what a colour needs — the id fragment, the code the player reads, and the colour —
- * so it can be used by anything that wants to label a tier without dragging in 原实现。 {@code PortTier}
- * adds the port behaviour on top of these same rungs and delegates its colour here; the casing items
- * use this enum directly.</p>
+ * <p>只保留颜色所需的东西——id 片段、玩家读到的缩写、以及颜色值——这样任何想给等级打标签的地方都能
+ * 用它，而不必拖进原实现。{@code PortTier} 在这些同级之上补充端口行为，并把颜色委托到这里；
+ * 外壳物品则直接使用这个枚举。</p>
  *
- * <p>The colour is plain {@code 0xRRGGBB} rather than {@code ChatFormatting}, which only has the
- * sixteen legacy colours — there is no brown there, and UMV is brown. Owning the number in one place
- * is what keeps the port's ring, its name and the casing's tooltip from drifting apart.</p>
+ * <p>颜色用普通的 {@code 0xRRGGBB} 而不是 {@code ChatFormatting}，后者只有十六种传统颜色——里面
+ * 没有棕色，而 UMV 是棕色。把数字统一收在一处，端口的环、它的名称与外壳的 tooltip 才不会各自漂移。</p>
  */
 public enum ColorTier {
 
@@ -30,13 +28,13 @@ public enum ColorTier {
     UXV("uxv", "UXV", 0x00FFFF),
     MAX("max", "MAX", 0xFFFFFF);
 
-    /** Lower-case fragment used in block and item ids. */
+    /** 方块与物品 id 中使用的小写片段。 */
     private final String id;
 
-    /** Shorthand the player reads, e.g. {@code LuV}. */
+    /** 玩家读到的缩写，例如 {@code LuV}。 */
     private final String code;
 
-    /** The tier's fixed colour as {@code 0xRRGGBB}; MAX is the exception, see {@link #colour()}. */
+    /** 该等级固定的颜色 {@code 0xRRGGBB}；MAX 是例外，见 {@link #colour()}。 */
     private final int colour;
 
     ColorTier(String id, String code, int colour) {
@@ -54,15 +52,14 @@ public enum ColorTier {
     }
 
     /**
-     * The tier's colour as {@code 0xRRGGBB}, without an alpha channel.
+     * 该等级的颜色 {@code 0xRRGGBB}，不含 alpha 通道。
      *
-     * <p>MAX walks the spectrum: the callers are text, which is rebuilt every frame, so asking again
-     * each time is what makes it animate. A block's colour is baked into its mesh instead, which is
-     * why the port's ring animates through a texture and asks for white here — {@link #fixedColour()}
-     * is that figure.</p>
+     * <p>MAX 会走遍光谱：调用方都是文本，每帧重建，所以每次再问一次正是它能动起来的原因。
+     * 方块的颜色则烘进了模型网格，因此端口的环改用贴图做动画，在这里索取白色——
+     * {@link #fixedColour()} 就是那个值。</p>
      *
-     * <p>Read from the clock rather than ticked, and written by hand rather than through
-     * {@code java.awt.Color}, which would drag AWT into a dedicated server to pick a hue.</p>
+     * <p>从时钟读取而不是逐 tick 推进，且手写而不经 {@code java.awt.Color}，后者会把 AWT
+     * 拖进专用服务器只为挑一个色相。</p>
      */
     public int colour() {
         if (this == MAX) {
@@ -71,12 +68,12 @@ public enum ColorTier {
         return this.colour;
     }
 
-    /** The colour as declared, with MAX left at its flat white rather than the running spectrum. */
+    /** 按声明返回颜色，MAX 保持平白而不是走动的光谱。 */
     public int fixedColour() {
         return this.colour;
     }
 
-    /** One full cycle of the spectrum, in milliseconds. */
+    /** 光谱走完一整圈所需的毫秒数。 */
     private static final long SPECTRUM_PERIOD_MS = 1000L;
 
     private static int spectrum() {
@@ -84,7 +81,7 @@ public enum ColorTier {
         return hsvToRgb(turn, 1.0F, 1.0F);
     }
 
-    /** {@code h, s, v} in {@code 0..1} to {@code 0xRRGGBB}. */
+    /** {@code 0..1} 区间内的 {@code h, s, v} 转 {@code 0xRRGGBB}。 */
     @SuppressWarnings("SameParameterValue")
     private static int hsvToRgb(float h, float s, float v) {
         float scaled = (h - (float) Math.floor(h)) * 6.0F;
@@ -109,12 +106,12 @@ public enum ColorTier {
                 | Math.round(b * 255.0F);
     }
 
-    /** One-based level, matching {@link #id()} and the naming scheme. */
+    /** 从 1 开始的等级，与 {@link #id()} 及命名规则一致。 */
     public int level() {
         return ordinal() + 1;
     }
 
-    /** Looks a tier up by its one-based level, clamped into range. */
+    /** 按从 1 开始的等级查表，越界时夹紧到范围内。 */
     public static ColorTier byLevel(int level) {
         ColorTier[] all = values();
         return all[Math.max(0, Math.min(all.length - 1, level - 1))];

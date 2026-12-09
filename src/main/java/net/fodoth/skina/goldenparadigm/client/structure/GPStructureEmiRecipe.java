@@ -4,12 +4,15 @@ import dev.emi.emi.api.recipe.EmiRecipe;
 import dev.emi.emi.api.recipe.EmiRecipeCategory;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
+import dev.emi.emi.api.widget.Bounds;
+import dev.emi.emi.api.widget.Widget;
 import dev.emi.emi.api.widget.WidgetHolder;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.fodoth.skina.goldenparadigm.client.emi.GPReactionPagedGrid;
 import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockPatterns;
 import net.fodoth.skina.goldenparadigm.multiblock.machine.GPReactorMultiblock;
 import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPReactionStack;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -198,7 +201,9 @@ public final class GPStructureEmiRecipe implements EmiRecipe {
         GPStructureModel built = GPStructureModel.of(structureFor(tier));
         Map<BlockPos, Block> edits = this.casingEdits.get(tier);
         if (edits != null) {
-            edits.forEach(built::replace);
+            if (built != null) {
+                edits.forEach(built::replace);
+            }
         }
         return built;
     }
@@ -246,7 +251,7 @@ public final class GPStructureEmiRecipe implements EmiRecipe {
     }
 
     /** 场景外框，和材料网格同一套双色。 */
-    private static final class PaneFrame extends dev.emi.emi.api.widget.Widget {
+    private static final class PaneFrame extends Widget {
 
         private final int x;
         private final int y;
@@ -261,12 +266,12 @@ public final class GPStructureEmiRecipe implements EmiRecipe {
         }
 
         @Override
-        public dev.emi.emi.api.widget.Bounds getBounds() {
-            return new dev.emi.emi.api.widget.Bounds(this.x, this.y, this.width, this.height);
+        public Bounds getBounds() {
+            return new Bounds(this.x, this.y, this.width, this.height);
         }
 
         @Override
-        public void render(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY,
+        public void render(GuiGraphics graphics, int mouseX, int mouseY,
                            float delta) {
             int left = this.x;
             int top = this.y;

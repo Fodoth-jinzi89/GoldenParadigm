@@ -2,10 +2,14 @@ package net.fodoth.skina.goldenparadigm.client.emi;
 
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
+import appeng.integration.modules.emi.EmiStackHelper;
 import dev.emi.emi.api.neoforge.NeoForgeEmiStack;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import mekanism.api.MekanismAPI;
+import mekanism.client.recipe_viewer.emi.ChemicalEmiStack;
+import mekanism.client.recipe_viewer.emi.MekanismEmiHelper;
+import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPReactionStack;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -61,25 +65,25 @@ public final class GPEmiStacks {
         }
         var holder = MekanismAPI.CHEMICAL_REGISTRY.getHolder(stack.id()).orElse(null);
         if (holder == null) {
-            net.fodoth.skina.goldenparadigm.GoldenParadigm.LOGGER.warn(
+            GoldenParadigm.LOGGER.warn(
                     "[GP] reaction names unknown chemical {}", stack.id());
             return null;
         }
         try {
             // 走 Mekanism 自己的 helper：它返回的就是它注册进 EMI 的那个栈。
-            EmiStack converted = mekanism.client.recipe_viewer.emi.MekanismEmiHelper.INSTANCE
+            EmiStack converted = MekanismEmiHelper.INSTANCE
                     .createEmiStack(holder, stack.amount());
             if (converted != null && !converted.isEmpty()) {
                 return converted;
             }
         } catch (LinkageError | RuntimeException problem) {
-            net.fodoth.skina.goldenparadigm.GoldenParadigm.LOGGER.warn(
+            GoldenParadigm.LOGGER.warn(
                     "[GP] Mekanism EMI helper failed for {}", stack.id(), problem);
         }
         try {
-            return new mekanism.client.recipe_viewer.emi.ChemicalEmiStack(holder, stack.amount());
+            return new ChemicalEmiStack(holder, stack.amount());
         } catch (LinkageError | RuntimeException problem) {
-            net.fodoth.skina.goldenparadigm.GoldenParadigm.LOGGER.warn(
+            GoldenParadigm.LOGGER.warn(
                     "[GP] could not build a chemical stack for {}", stack.id(), problem);
             return null;
         }
@@ -91,7 +95,7 @@ public final class GPEmiStacks {
         if (!ModList.get().isLoaded(AE2) || registries == null) {
             return null;
         }
-        CompoundTag tag = stack.tag().orElse(null);
+        CompoundTag tag = stack.tag();
         if (tag == null) {
             return null;
         }
@@ -99,8 +103,7 @@ public final class GPEmiStacks {
         if (key == null) {
             return null;
         }
-        EmiStack converted = appeng.integration.modules.emi.EmiStackHelper.toEmiStack(
-                new GenericStack(key, 1L));
+        EmiStack converted = EmiStackHelper.toEmiStack(new GenericStack(key, 1L));
         if (converted != null && !converted.isEmpty()) {
             return converted.setAmount(stack.amount());
         }

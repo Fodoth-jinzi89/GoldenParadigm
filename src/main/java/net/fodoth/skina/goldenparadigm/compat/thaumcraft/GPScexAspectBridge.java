@@ -3,6 +3,8 @@ package net.fodoth.skina.goldenparadigm.compat.thaumcraft;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import org.jetbrains.annotations.Nullable;
 
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 /**
@@ -37,10 +39,10 @@ public final class GPScexAspectBridge {
     @Nullable
     private static Method aspectLookup;
     @Nullable
-    private static java.lang.reflect.Constructor<?> ingredientConstructor;
+    private static Constructor<?> ingredientConstructor;
 
     @Nullable
-    private static java.lang.reflect.Field stackField;
+    private static Field stackField;
     @Nullable
     private static Class<?> stackClass;
     @Nullable
@@ -69,34 +71,52 @@ public final class GPScexAspectBridge {
             return null;
         }
         try {
-            Object aspect = aspectLookup.invoke(null, tag);
+            Object aspect = null;
+            if (aspectLookup != null) {
+                aspect = aspectLookup.invoke(null, tag);
+            }
             if (aspect == null) {
                 return null;
             }
-            Object ingredient = ingredientConstructor.newInstance(aspect);
-            return stackFactory.invoke(null,
-                    ingredientType, ingredientHelper, ingredientRenderer, ingredient);
+            Object ingredient = null;
+            if (ingredientConstructor != null) {
+                ingredient = ingredientConstructor.newInstance(aspect);
+            }
+            if (stackFactory != null) {
+                return stackFactory.invoke(null,
+                        ingredientType, ingredientHelper, ingredientRenderer, ingredient);
+            }
         } catch (ReflectiveOperationException | LinkageError unavailable) {
             return null;
         }
+        return null;
     }
 
     /** 从一个查看器栈里读回要素标签；不是这种栈时返回 {@code null}。 */
     @Nullable
     public static String tagOf(Object stack) {
-        if (!available() || stack == null || !stackClass.isInstance(stack)) {
+        if (stackClass != null && (!available() || !stackClass.isInstance(stack))) {
             return null;
         }
         try {
-            Object ingredient = stackField.get(stack);
-            if (ingredient == null || !ingredientClass.isInstance(ingredient)) {
+            Object ingredient = null;
+            if (stackField != null) {
+                ingredient = stackField.get(stack);
+            }
+            if (ingredientClass != null && (!ingredientClass.isInstance(ingredient))) {
                 return null;
             }
-            Object aspect = aspectOfMethod.invoke(ingredient);
-            return aspect == null ? null : (String) tagMethod.invoke(aspect);
+            Object aspect = null;
+            if (aspectOfMethod != null) {
+                aspect = aspectOfMethod.invoke(ingredient);
+            }
+            if (tagMethod != null) {
+                return aspect == null ? null : (String) tagMethod.invoke(aspect);
+            }
         } catch (ReflectiveOperationException | LinkageError unavailable) {
             return null;
         }
+        return "";
     }
 
     private static synchronized void resolve() {

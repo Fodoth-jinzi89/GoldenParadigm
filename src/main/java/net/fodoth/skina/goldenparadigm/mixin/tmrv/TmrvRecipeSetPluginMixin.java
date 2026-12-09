@@ -22,7 +22,7 @@ public abstract class TmrvRecipeSetPluginMixin {
     private Plugin plugin;
 
     @Inject(method = "setPlugin", at = @At("HEAD"), cancellable = true)
-    private void goldenparadigm$idempotentSetPlugin(Plugin incoming, CallbackInfo ci) {
+    private void goldenparadigm$idempotentSetPlugin(Plugin plugin, CallbackInfo ci) {
         if (this.plugin != null) {
             ci.cancel();
         }

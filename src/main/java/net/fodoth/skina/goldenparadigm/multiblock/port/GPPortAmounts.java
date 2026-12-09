@@ -2,25 +2,25 @@ package net.fodoth.skina.goldenparadigm.multiblock.port;
 
 import net.neoforged.fml.ModList;
 import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPReactionStack;
+import appeng.api.stacks.AEKeyType;
+import appeng.api.stacks.AmountFormat;
 
 /**
- * The amount badge shown beside a port's contents.
+ * 端口内容旁显示的数量角标。
  *
- * <p>Delegates to AE2's formatter whenever AE2 is installed, because that is the one its terminals
- * use for every stored entry and the one the mod's own recipe pages already use: amounts that fit in
- * four digits print in full, longer ones are abbreviated by thousands. Sharing the formatter keeps
- * the same quantity from appearing in two shapes a click apart.</p>
+ * <p>只要装了 AE2 就交给它的格式化器处理，因为 AE2 终端对每条存储条目用的就是它，本模组自己的配方
+ * 页面也已经在用：四位以内的数量完整显示，更长的按千位缩写。共用同一个格式化器，可以避免同一个数量
+ * 在相隔一次点击的两个界面里呈现出两种形态。</p>
  *
- * <p>The AE2 lookup sits behind a mod check and a nested class. AE2 is a compile-time dependency
- * here, but not a required one at runtime, and naming its class from a method that always loads
- * would fail with {@code NoClassDefFoundError} on a pack without it.</p>
+ * <p>AE2 的查找放在 mod 检查与一个嵌套类之后。AE2 在这里是编译期依赖，但运行期并非必需；
+ * 若在必定加载的方法里直接点名它的类，缺少该 mod 的整合包会抛出 {@code NoClassDefFoundError}。</p>
  */
 public final class GPPortAmounts {
 
     private GPPortAmounts() {
     }
 
-    /** The label for one row: a count, or an amount in mB for fluids. */
+    /** 单行的标签：物品为数量，流体为以 mB 计的数量。 */
     static String format(GPReactionStack stack) {
         boolean item = stack.kind() == GPReactionStack.Kind.ITEM;
         String formatted = number(stack.amount(), item);
@@ -28,10 +28,10 @@ public final class GPPortAmounts {
     }
 
     /**
-     * The bare number, for callers that supply their own unit or none at all.
+     * 只返回数字，供自带单位或完全不用单位的调用方使用。
      *
-     * <p>The recipe page's slot badge is the caller in question: it shows the same figure as AE's
-     * terminals and appends no suffix, since the fluid's own tooltip already names the unit.</p>
+     * <p>这样的调用方就是配方页面的槽位角标：它显示与 AE 终端相同的数值，且不追加后缀，
+     * 因为流体自身的提示框已经写明了单位。</p>
      */
     public static String number(long amount, boolean item) {
         return ModList.get().isLoaded("ae2")
@@ -39,16 +39,16 @@ public final class GPPortAmounts {
                 : Long.toString(amount);
     }
 
-    /** Isolated so the AE2 classes are only resolved when the mod is actually present. */
+    /** 单独隔离，只有在确实装了该 mod 时才会解析 AE2 的类。 */
     private static final class Ae2Formatter {
 
         private Ae2Formatter() {
         }
 
         static String format(long amount, boolean item) {
-            var type = item ? appeng.api.stacks.AEKeyType.items()
-                    : appeng.api.stacks.AEKeyType.fluids();
-            return type.formatAmount(amount, appeng.api.stacks.AmountFormat.SLOT);
+            var type = item ? AEKeyType.items()
+                    : AEKeyType.fluids();
+            return type.formatAmount(amount, AmountFormat.SLOT);
         }
     }
 }

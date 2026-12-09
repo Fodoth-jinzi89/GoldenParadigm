@@ -1,5 +1,6 @@
 package net.fodoth.skina.goldenparadigm.client.structure;
 
+import net.fodoth.skina.goldenparadigm.multiblock.api.GPMultiblockCandidates;
 import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockPattern;
 import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockPatterns;
 import net.fodoth.skina.goldenparadigm.multiblock.item.GPMultiblockBuilder;
@@ -187,7 +188,7 @@ public final class GPStructureModel {
     }
 
     private static List<ItemStack> candidates(@Nullable String key) {
-        return net.fodoth.skina.goldenparadigm.multiblock.api.GPMultiblockCandidates.forKey(key);
+        return GPMultiblockCandidates.forKey(key);
     }
 
     @Nullable

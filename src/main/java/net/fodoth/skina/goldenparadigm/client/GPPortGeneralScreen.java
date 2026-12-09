@@ -14,18 +14,15 @@ import java.util.List;
 import net.fodoth.skina.goldenparadigm.util.GPEnergyFormat;
 
 /**
- * Window for a general input/output assembly.
+ * 通用输入/输出总成的窗口。
  *
- * <p>{@code gt_port_io_general} is a sheet of its own rather than a stretched copy of the other
- * two: an assembly holds contents <em>and</em> energy, so it needs both the storage grid and the
- * trough, plus a third switch plate. Drawing all that from the item sheet would mean three
- * conditional offsets on every constant; a sheet of its own keeps the numbers literal.</p>
+ * <p>{@code gt_port_io_general} 是独立的一张图，而不是另外两张拉伸而来：总成同时持有内容和能量，
+ * 所以它既需要存储网格，也需要槽体，还要第三块开关面板。若都从物品端口那张图画出来，每个常量都得
+ * 带上三个条件偏移；用自己的一张图，数值就能保持字面量。</p>
  *
- * <p>Its band sits eleven pixels lower than a single-kind panel's, so its switch row, its run
- * switch and its trough row were all re-cut at their own coordinates — see the constants below.
- * They are a set, not an offset: one shift applied to everything assumed the art moved together,
- * and putting a drawn plate somewhere the cursor did not follow is what made the buttons look
- * misplaced.</p>
+ * <p>它的条带比单种类面板低十一个像素，因此开关行、运行开关和槽体行都在各自坐标上重新切过——
+ * 见下方常量。它们是一整套，而不是一个偏移量：对所有元素统一平移，等于假设美术是一起动的，
+ * 而把画出来的面板放到光标不跟随之处，正是按钮看起来错位的原因。</p>
  */
 public final class GPPortGeneralScreen extends GPPortScreen {
 
@@ -34,11 +31,10 @@ public final class GPPortGeneralScreen extends GPPortScreen {
                     "textures/gui/gt_port_io_general.png");
 
     /**
-     * The split-mode switch, on the first plate of the top-right block.
+     * 分格模式开关，位于右上角那块区域的第一块面板。
      *
-     * <p>The assembly's counterpart of the stacking switch, but it answers a different question:
-     * whether each kind may spread over all the cells, or whether the cells are shared out between
-     * the four kinds. Same plate, different wording.</p>
+     * <p>它是堆叠开关在总成上的对应物，但回答的是另一个问题：每个种类能否铺满全部格子，
+     * 还是这些格子在四种之间分掉。同样的面板，不同的说法。</p>
      */
     private static final GPButton.Sprite PLATE = new GPButton.Sprite(44, 189, 21, 17, 65);
 
@@ -55,11 +51,10 @@ public final class GPPortGeneralScreen extends GPPortScreen {
     private static final int CHANNEL_ICON_V = 206;
 
     /**
-     * The split-mode switch, on the first plate of the top-right block.
+     * 分格模式开关，位于右上角那块区域的第一块面板。
      *
-     * <p>The assembly's counterpart of the stacking switch, but it answers a different question:
-     * whether each kind may spread over all the cells, or whether the cells are shared out between
-     * the four kinds. Same plate, different wording.</p>
+     * <p>它是堆叠开关在总成上的对应物，但回答的是另一个问题：每个种类能否铺满全部格子，
+     * 还是这些格子在四种之间分掉。同样的面板，不同的说法。</p>
      */
     private final GPButton modeButton = new GPButton(PLATE, PLATE, 154, 27,
             () -> List.of(Component.translatable(this.menu.isSingleCellMode()
@@ -67,10 +62,10 @@ public final class GPPortGeneralScreen extends GPPortScreen {
                     : "gui.goldenparadigm.port.split.off")));
 
     /**
-     * The reach-through switch, on the second plate.
+     * 穿透开关，位于第二块面板。
      *
-     * <p>It keeps its plate: the assembly still has an inventory and a trough that a pipe can
-     * reach, so the channel switch sits below it rather than taking its place.</p>
+     * <p>它保留自己的面板：总成仍然有物品栏和槽体可供管道接触，所以频道开关排在它下面，
+     * 而不是顶替它的位置。</p>
      */
     private final GPButton activeButton = new GPButton(PLATE, PLATE, 179, 27,
             () -> List.of(Component.translatable(this.menu.isActivePort()
@@ -78,22 +73,21 @@ public final class GPPortGeneralScreen extends GPPortScreen {
                     : "gui.goldenparadigm.port.active.off")));
 
     /**
-     * The channel-participation switch, on the first plate of the second row.
+     * 频道参与开关，位于第二行的第一块面板。
      *
-     * <p>It answers whether the part counts as an energy hatch or dynamo in its channel, which is
-     * the difference between joining a same-tier pair (and the doubling that brings) and being a
-     * part the machine draws no power from. Four strings rather than two: the answer depends on the
-     * direction as well.</p>
+     * <p>它回答的是该部件在频道里算作能量输入舱室还是发电机舱室，这决定了是加入一对同级端口
+     * （以及随之而来的翻倍），还是成为一个机器不从其取电的部件。用四条字符串而不是两条：
+     * 答案还取决于方向。</p>
      */
     private final GPButton channelButton = new GPButton(PLATE, PLATE, 154, 48,
             () -> List.of(this.channelTooltip()));
 
-    /** The trough row, below the storage grid. */
+    /** 槽体那一行，位于存储网格下方。 */
     private static final int TROUGH_X = 139;
     private static final int TROUGH_Y = 90;
     private static final int TROUGH_SPRITE_V = 189;
 
-    /** The run switch, whose band sits eleven pixels lower than a single-kind panel's. */
+    /** 运行开关，其条带比单种类面板低十一个像素。 */
     private static final int RUN_Y = 106;
     private static final int RUN_ICON_V = 200;
 
@@ -130,9 +124,8 @@ public final class GPPortGeneralScreen extends GPPortScreen {
     protected void drawMiddle(GuiGraphics graphics) {
         drawStacks(graphics);
         drawRail(graphics);
-        // The trough alone, with no captions under it: this window quotes its own byte and type
-        // ceilings beside the name, and repeating the energy figures below would be the only place
-        // in the window where two units shared a column.
+        // 只有槽体，下面不带说明文字：这个窗口在名称旁写出了自己的字节与种类上限，
+        // 在下面重复能量数字会成为窗口里唯一一处两种单位共用一列的地方。
         drawTrough(graphics, this.leftPos + TROUGH_X, this.topPos + TROUGH_Y, TROUGH_SPRITE_V);
     }
 
@@ -149,10 +142,9 @@ public final class GPPortGeneralScreen extends GPPortScreen {
     }
 
     /**
-     * The trough's own tooltip.
+     * 槽体自身的提示框。
      *
-     * <p>The switches explain themselves, so only the non-button part is left for the window to
-     * handle here.</p>
+     * <p>各开关自带说明，所以这里留给窗口处理的只剩非按钮的部分。</p>
      */
     @Override
     protected void renderExtraTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -181,12 +173,10 @@ public final class GPPortGeneralScreen extends GPPortScreen {
     }
 
     /**
-     * The capacity readout: bytes and types, not a cells count.
+     * 容量读数：字节数与种类数，而不是格子数。
      *
-     * <p>The assembly's two ceilings are what the player compares against, and both are formatted
-     * on the compact ladder so a top-tier figure stays readable. Read from the entity on both
-     * sides — the ceilings are fixed by the tier, and the used figures are small enough to arrive
-     * with the block update.</p>
+     * <p>总成的两个上限正是玩家拿来比较的对象，两者都按紧凑阶梯格式化，使顶级数值仍然可读。
+     * 两侧都从实体读取——上限由等级固定，已用数值足够小，能随方块更新一起到达。</p>
      */
     @Override
     protected void drawCapacity(GuiGraphics graphics) {
@@ -205,7 +195,7 @@ public final class GPPortGeneralScreen extends GPPortScreen {
         graphics.pose().popPose();
     }
 
-    /** The split-mode switch: base plate, then the icon for the mode it is in. */
+    /** 分格模式开关：先画底板，再画当前模式对应的图标。 */
     private void drawModeButton(GuiGraphics graphics, int mouseX, int mouseY) {
         boolean held = isPressed(this.leftPos + this.modeButton.x(),
                 this.topPos + this.modeButton.y(),
@@ -216,11 +206,10 @@ public final class GPPortGeneralScreen extends GPPortScreen {
     }
 
     /**
-     * The channel-participation switch: plate, then the icon for the state it is in.
+     * 频道参与开关：先画面板，再画当前状态对应的图标。
      *
-     * <p>The plate shows the press, not the setting — the same rule the run switch follows. Both
-     * states share one icon position, so the picture says what the switch <em>is</em> and the plate
-     * says whether the cursor is on it.</p>
+     * <p>面板表现的是按下，而不是设置——与运行开关遵循同一条规则。两种状态共用一个图标位置，
+     * 所以图案说的是开关<em>是什么</em>，面板说的是光标是否在它上面。</p>
      */
     private void drawChannelButton(GuiGraphics graphics, int mouseX, int mouseY) {
         boolean held = isPressed(this.leftPos + this.channelButton.x(),
@@ -232,7 +221,7 @@ public final class GPPortGeneralScreen extends GPPortScreen {
                 this.leftPos, this.topPos);
     }
 
-    /** The reach-through switch: plate, then the icon for the state it is in. */
+    /** 穿透开关：先画底板，再画当前状态对应的图标。 */
     private void drawActiveButton(GuiGraphics graphics, int mouseX, int mouseY) {
         boolean held = isPressed(this.leftPos + this.activeButton.x(),
                 this.topPos + this.activeButton.y(),
@@ -243,10 +232,10 @@ public final class GPPortGeneralScreen extends GPPortScreen {
     }
 
     /**
-     * The channel switch's wording.
+     * 频道开关的措辞。
      *
-     * <p>Four strings rather than two: the answer depends on the direction as well, since the part
-     * joins as an energy hatch when it feeds the machine and as a dynamo when it receives from it.</p>
+     * <p>用四条字符串而不是两条：答案同样取决于方向，因为该部件在向机器供能时作为能量输入舱室
+     * 加入频道，而在从机器取能时作为发电机舱室加入。</p>
      */
     private Component channelTooltip() {
         boolean output = this.menu.mode() == PortMode.OUTPUT;

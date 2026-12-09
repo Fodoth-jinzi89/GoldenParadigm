@@ -1,5 +1,6 @@
 package net.fodoth.skina.goldenparadigm.multiblock.port;
 
+import net.fodoth.skina.goldenparadigm.multiblock.api.PortEnergyTiers;
 import net.fodoth.skina.goldenparadigm.multiblock.api.PortTier;
 
 import net.minecraft.core.HolderLookup;
@@ -17,48 +18,43 @@ import java.util.function.BooleanSupplier;
 import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPReactionStack;
 
 /**
- * The storage behind a general assembly: every kind at once, in one part.
+ * 通用总成背后的存储：一个部件里同时容纳所有种类。
  *
- * <p>The other ports hold one kind each and are asked about that one kind. This holds a slice of
- * all five, the way an all-type storage cell does, so one part can feed a machine that wants items,
- * fluids and energy at the same time.</p>
+ * <p>其他端口各自只装一个种类，也只被问及那一个种类。这个总成按全类型存储元件的方式，同时持有全部
+ * 五种的一小片，于是一个部件就能同时供给需要物品、流体和能量的机器。</p>
  *
- * <h2>The two figures</h2>
+ * <h2>两个数值</h2>
  *
  * <pre>
  * bytes = 1024 * 4^(level-1)
  * types =    4 * level
  * </pre>
  *
- * <p>Bytes grow geometrically and types linearly, which is how AE sizes a cell too: capacity is
- * what a tier buys, type count is a property of being a cell at all. The consequence is that the
- * bytes one type is worth <em>grows</em> with the tier — 256 at ULV, 45.8 G at MAX — rather than
- * staying fixed.</p>
+ * <p>字节按等比增长，种类按线性增长，AE 的元件也是这么定的：容量是等级买来的东西，种类数则是
+ * “它是一个元件”这件事本身的属性。由此带来的结果是，每个种类分到的字节量会随等级<em>增长</em>——
+ * ULV 是 256，MAX 是 45.8 G——而不是保持不变。</p>
  *
- * <h2>Why every kind gets cells of its own</h2>
+ * <h2>为什么每个种类都有自己的格子</h2>
  *
- * <p>The cell budget is split four ways — energy has its own store and its own figures, so it
- * takes no cells — and <b>every kind gets at least one</b>.
- * AE's shared pool is the other option and it is what a cell does, but a machine asks about one
- * kind at a time: a craft that happened to arrive after some item stock would find its fluid share
- * eaten, and the window would have no way to say why. A fixed split keeps every kind reachable,
- * which is the point of putting them in one part.</p>
+ * <p>元件预算被分成四份——能量有自己的存储和自己的数值，因此不占格子——并且<b>每个种类至少分到一个</b>。
+ * AE 的共享池是另一种做法，也是元件本身的做法，但机器一次只问一个种类：某个恰好排在物品库存之后
+ * 到达的合成会发现它那份流体已经被吃掉，而窗口无从解释原因。固定的划分能让每个种类都始终可达，
+ * 而这正是把它们放进同一个部件的意义。</p>
  *
- * <p>One byte is one unit of any content — one item, one mB of fluid, one Mekanism unit, one point
- * of essentia — except energy, which is counted a thousand to the byte so its figures stay beside
- * the others rather than dwarfing them.</p>
+ * <p>一个字节等于任意内容的一个单位——一个物品、一 mB 流体、一个 Mekanism 单位、一点源质——
+ * 能量除外：能量按一千比一折算成字节，好让它的数字与其他种类并排，而不是把它们压成小数。</p>
  */
 public final class GPPortGeneralStorage {
 
     private final int typeBudget;
-    /** Capacity of one cell, in bytes: the tier's budget split over the cells. */
+    /** 单个格子的容量，以字节计：该等级的预算分摊到各格。 */
     private final int cellBytes;
-    /** Cells in all, summed over the four byte kinds. */
+    /** 格子总数，为四种以字节计的种类之和。 */
     private final int totalCells;
 
-    /** The tier, kept for the per-kind quotas the switch reads. */
+    /** 等级，保留下来供开关读取的按种类配额使用。 */
     private final PortTier tier;
-    /** The player's layout switch, asked on every write rather than baked in at construction. */
+    /** 玩家的布局开关，每次写入时询问，而不是在构造时固化。 */
     private final BooleanSupplier split;
     private final Runnable changedHook;
 
@@ -77,13 +73,12 @@ public final class GPPortGeneralStorage {
         this.split = singleCell;
         this.changedHook = changedHook;
 
-        // Every store is built at the whole layout's size and never rebuilt: the switch only decides
-        // how much of each kind may be used, and the stores ask it on every write.
+        // 每个存储都按整个布局的大小构建，且永不重建：开关只决定每个种类能用多少，
+        // 而各存储在每次写入时都会询问它。
         //
-        // That is not just tidier — a rebuild hands out new store objects, and everything outside
-        // this block holds the old ones. A pattern provider that had cached a handler kept writing
-        // into an orphaned buffer, which is why flipping the switch looked like it swallowed the
-        // contents: they had gone somewhere nothing reads.
+        // 这不只是更整洁——重建会交出新的存储对象，而方块之外的一切都还握着旧的。
+        // 某个缓存了 handler 的样板供应器会继续往一个被遗弃的缓冲区里写，这就是为什么
+        // 切换开关看起来像是吞掉了内容：它们去了没人读取的地方。
         int cells = tier.generalTotalCells();
         this.totalCells = cells;
         this.cellBytes = tier.generalCellBytes();
@@ -97,17 +92,16 @@ public final class GPPortGeneralStorage {
 
             @Override
             protected int getStackLimit(int slot, @NotNull ItemStack stack) {
-                // The cell ceiling, not the item's own stack size: a cell is a buffer, and the
-                // vanilla unstackable rule is an inventory rule that does not apply to one.
+                // 用格子自身的上限，而不是物品自己的堆叠上限：格子是一个缓冲，
+                // 原版的不可堆叠规则属于物品栏规则，不适用于它。
                 return limit;
             }
 
             /**
-             * Enforces the split on the way in.
+             * 在入口处执行分格规则。
              *
-             * <p>Split mode confines one item to the cells this kind was allotted, so four kinds
-             * arriving at once cannot squeeze each other out. Whole mode lets one item use every
-             * cell, which is what a line fed by a single bulk source wants.</p>
+             * <p>分格模式把一种物品限制在本种类分到的格子里，于是同时到达的四个种类无法互相挤出去。
+             * 整格模式让一种物品使用全部格子，这正是由单一散装来源供料的产线想要的。</p>
              */
             @Override
             public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
@@ -119,8 +113,8 @@ public final class GPPortGeneralStorage {
                     if (splitMode() && holdsElsewhereBeneath(slot, stack, quota)) {
                         return stack;
                     }
-                    // Clipped last, after the layout has decided this cell may hold the kind: the
-                    // byte budget is the part's own ceiling, and whole mode lets one kind reach it.
+                    // 最后才裁剪，此时布局已经决定该格子可以装这个种类：字节预算是部件自身的上限，
+                    // 而整格模式允许一个种类一直用到它。
                     long room = roomFor(Kind.ITEM, stack.getCount());
                     if (room <= 0) {
                         return stack;
@@ -133,10 +127,9 @@ public final class GPPortGeneralStorage {
             }
 
             /**
-             * Whether a cell below the quota already holds this item.
+             * 配额之下的某个格子里是否已经装着这种物品。
              *
-             * <p>Only the cells this kind may use count: a stack left above the quota by an earlier
-             * whole-mode session is not competing for the same room.</p>
+             * <p>只统计本种类可以使用的格子：先前整格模式遗留在配额之上的堆叠，并不在争同一份空间。</p>
              */
             private boolean holdsElsewhereBeneath(int slot, ItemStack stack, int quota) {
                 for (int index = 0; index < Math.min(quota, getSlots()); index++) {
@@ -162,16 +155,15 @@ public final class GPPortGeneralStorage {
         this.fluids.setQuota(() -> quota(1));
         this.fluids.setRoom(wanted -> (int) this.roomFor(Kind.FLUID, wanted));
 
-        // Energy is not sized from the byte budget: it has to answer with the same capacity and
-        // rate a dedicated energy port of this tier does, or a machine's dual-hatch census would
-        // read a different figure from the assembly than from the hatch beside it. The mode picks
-        // which half of the table applies, exactly as it does for a hatch or a dynamo.
+        // 能量不按字节预算确定大小：它必须给出与本等级专用能量端口相同的容量和速率，
+        // 否则机器统计双舱室时会从总成读到一个与旁边舱室不同的数字。模式决定用表中的哪一半，
+        // 与舱室或发电机完全一致。
         boolean isOutput = output.getAsBoolean();
         this.energy = new GPPortEnergyStorage(
-                isOutput ? GPPortEnergyTiers.outputCapacityExact(tier.level())
-                        : GPPortEnergyTiers.capacityExact(tier.level()),
-                isOutput ? GPPortEnergyTiers.outputTransferExact(tier.level())
-                        : GPPortEnergyTiers.transferExact(tier.level()));
+                isOutput ? PortEnergyTiers.outputCapacityExact(tier.level())
+                        : PortEnergyTiers.capacityExact(tier.level()),
+                isOutput ? PortEnergyTiers.outputTransferExact(tier.level())
+                        : PortEnergyTiers.transferExact(tier.level()));
         this.energy.setChangedHook(changedHook);
 
         this.chemicals = GPPortStorages.createChemical(cells, this.cellBytes,
@@ -186,44 +178,41 @@ public final class GPPortGeneralStorage {
     }
 
     /**
-     * The inner stores' own stacking switch, always off.
+     * 内部各存储自己的堆叠开关，始终关闭。
      *
-     * <p>Their switch asks "may one entry take several cells", which is a different question from the
-     * assembly's "do the four kinds share the cells". The sharing is decided by the quota below, so
-     * these stores are told to spread freely and then kept inside their share by that.</p>
+     * <p>它们的开关问的是“一个条目能否占用多个格子”，这与总成的“四个种类是否共用格子”是不同的问题。
+     * 共用与否由下面的配额决定，所以这些存储被告知可以自由铺开，然后由配额把它们限制在各自份额内。</p>
      */
     private boolean spreadEverywhere() {
         return false;
     }
 
-    // ---- the write quota ----
+    // ---- 写入配额 ----
     //
-    // The stores are all the whole layout's size. What the switch decides is how many of their cells
-    // each kind may fill, and it is asked at write time rather than fixed at construction: a fixed
-    // size would have to be rebuilt to change, and rebuilding is what lost the contents.
+    // 所有存储都是整个布局的大小。开关决定的是每个种类可以填满其中多少格子，而且是写入时询问、
+    // 而非构造时固定：固定大小要改动就得重建，而重建正是丢内容的原因。
 
-    /** Whether the kinds share the cells rather than each being allowed all of them. */
+    /** 各格子是否在种类之间共用，而不是每个种类都允许占用全部。 */
     private boolean splitMode() {
         return this.split.getAsBoolean();
     }
 
-    /** Cells one kind may fill under the current layout. */
+    /** 当前布局下某个种类可以填满的格子数。 */
     private int quota(int kindIndex) {
         return splitMode() ? this.tier.generalCellsForKind(kindIndex) : this.totalCells;
     }
 
-    /** The four kinds that are counted in bytes, named so the budget can be asked per kind. */
+    /** 以字节计数的四个种类，命名出来是为了能按种类询问预算。 */
     private enum Kind {
         ITEM, FLUID, CHEMICAL, ESSENTIA
     }
 
     /**
-     * How much of {@code wanted} this kind may still take, in bytes.
+     * 该种类还能取走多少 {@code wanted}，以字节计。
      *
-     * <p>The part keeps one budget and the switch decides how it is shared. Split mode hands each
-     * kind its own share and stops it there. Whole mode lets a kind borrow the others' shares — but
-     * still only what the part has left, so no kind can push the total past the budget. That is the
-     * difference the switch is for: not a bigger part, just a different way of filling it.</p>
+     * <p>部件只维护一份预算，开关决定它如何分配。分格模式给每个种类各自一份份额，并在那里截住它。
+     * 整格模式允许一个种类借用他人的份额——但最多也只是部件剩下的量，因此没有哪个种类能把总量
+     * 推过预算。这就是开关的意义所在：不是让部件变大，只是换一种方式填满它。</p>
      */
     private long roomFor(Kind kind, long wanted) {
         if (wanted <= 0) {
@@ -236,7 +225,7 @@ public final class GPPortGeneralStorage {
         return Math.max(0L, Math.min(wanted, byteBudget() - used()));
     }
 
-    /** Bytes one kind is holding. */
+    /** 某个种类已占用的字节数。 */
     private long used(Kind kind) {
         return switch (kind) {
             case ITEM -> itemBytes();
@@ -246,7 +235,7 @@ public final class GPPortGeneralStorage {
         };
     }
 
-    /** Bytes all four kinds are holding together. */
+    /** 四个种类合计已占用的字节数。 */
     private long used() {
         return itemBytes() + this.fluids.totalAmount()
                 + sum(GPPortStorages.chemicalContents(this.chemicals))
@@ -272,7 +261,7 @@ public final class GPPortGeneralStorage {
         return total;
     }
 
-    // ---- the five stores, for the entity's own fields ----
+    // ---- 五个存储，供实体自身的字段使用 ----
 
     public ItemStackHandler items() {
         return this.items;
@@ -294,63 +283,60 @@ public final class GPPortGeneralStorage {
         return this.essentia;
     }
 
-    /** The chemicals this assembly holds, for the window and the Jade panel. */
+    /** 该总成持有的化学品，供窗口与 Jade 面板使用。 */
     public List<GPReactionStack> chemicalContents() {
         return GPPortStorages.chemicalContents(this.chemicals);
     }
 
-    /** The aspect this assembly holds, for the window and the Jade panel. */
+    /** 该总成持有的要素，供窗口与 Jade 面板使用。 */
     public List<GPReactionStack> essentiaContents() {
         return GPPortStorages.essentiaContents(this.essentia);
     }
 
-    // ---- the two figures the window shows ----
+    // ---- 窗口显示的两个数值 ----
 
     /**
-     * Bytes the assembly can hold, which the layout does not change.
+     * 总成能容纳的字节数，它不随布局改变。
      *
-     * <p>The switch decides how the budget is <em>shared</em>, not how large it is: split mode
-     * divides it between the four kinds, whole mode lets one kind spend it all. A part does not
-     * become four times roomier because a player stopped sharing.</p>
+     * <p>开关决定的是这份预算<em>如何分配</em>，而不是它有多大：分格模式把它在四个种类之间分开，
+     * 整格模式让一个种类全部花掉。玩家取消分摊并不会让部件变得四倍宽敞。</p>
      */
     public long byteBudget() {
         return (long) this.cellBytes * this.totalCells;
     }
 
-    /** Types the assembly can hold in all. */
+    /** 总成总共能容纳的种类数。 */
     public int typeBudget() {
         return this.typeBudget;
     }
 
-    /** Cells in all, summed over the four byte kinds. */
+    /** 格子总数，为四种以字节计的种类之和。 */
     public int totalCells() {
         return this.totalCells;
     }
 
-    /** What one cell holds, in bytes: the figure an entry's cell span is measured against. */
+    /** 单个格子能装多少，以字节计：衡量条目跨格数的正是这个数字。 */
     public int cellBytes() {
         return this.cellBytes;
     }
 
     /**
-     * Bytes currently in use, summed over the four byte kinds.
+     * 当前已用的字节数，为四种以字节计的种类之和。
      *
-     * <p>Recomputed rather than tracked: an incremental counter has to be adjusted on every path
-     * that moves content, and one missed adjustment leaves it permanently wrong with no way to
-     * notice. Summing what is actually there cannot drift.</p>
+     * <p>每次重新累加而不是追踪增量：增量计数器必须在每一条移动内容的路径上调整，漏掉一处就会
+     * 永久错误且无从察觉。把实际存在的东西加起来不会漂移。</p>
      *
-     * <p>Energy is not counted. Its store is sized from the energy table rather than from this
-     * budget, so charging it against the bytes would report a part as fuller than it is — and a
-     * charge sitting in a hatch is not something a craft competes with the items for.</p>
+     * <p>能量不计入。它的存储按能量表确定大小，而不是按这份预算，所以把电量算进字节会让部件显示得
+     * 比实际更满——何况储存在舱室里的电量并不是合成会与物品争夺的东西。</p>
      */
     public long bytesUsed() {
         return used();
     }
 
     /**
-     * Types currently in use: one per distinct thing held, energy excluded.
+     * 当前已用的种类数：每种不同的持有物计一次，能量不计入。
      *
-     * <p>Two slots of the same item count once — a type is a kind of thing, not a cell.</p>
+     * <p>同种物品的两个槽位只计一次——种类指一种东西，而不是一个格子。</p>
      */
     public int typesUsed() {
         Set<String> seen = new HashSet<>();
@@ -377,10 +363,10 @@ public final class GPPortGeneralStorage {
         return seen.size();
     }
 
-    // ---- persistence ----
+    // ---- 持久化 ----
     //
-    // One tag holding all five stores, keyed by kind. The entity's own save path picks a single
-    // store by which kind the port is; the assembly is five kinds at once, so it writes its own.
+    // 一个标签装下全部五个存储，按种类分键。实体自己的保存路径按端口所属种类挑一个存储；
+    // 总成同时是五个种类，所以它自己写。
 
     private static final String TAG_ITEMS = "Items";
     private static final String TAG_FLUIDS = "Fluids";

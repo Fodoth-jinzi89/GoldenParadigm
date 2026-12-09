@@ -10,11 +10,10 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
- * Recipe type and serializer for the chemical kettle's reactions.
+ * 化学釜反应的配方类型与序列化器。
  *
- * <p>Registered from the compat package, so nothing here is touched unless
- * {@code avaritia_more_items} is installed — the recipe implements 原实现的 interface, which would not
- * resolve otherwise.</p>
+ * <p>由 compat 包注册，所以没装 {@code avaritia_more_items} 时这里完全不会被触碰——配方实现了
+ * 原实现的接口，否则根本解析不了。</p>
  */
 public final class GPChemicalReactionRecipes {
 
@@ -30,7 +29,7 @@ public final class GPChemicalReactionRecipes {
                             ResourceLocation.fromNamespaceAndPath(
                                     GoldenParadigm.MODID, GPChemicalReactionRecipe.ID)));
 
-    // Declared after TYPE: the serializer names it, and a field initialiser may not forward-reference.
+    // 声明在 TYPE 之后：序列化器要引用它，而字段初始化式不能前向引用。
     public static final DeferredHolder<RecipeSerializer<?>,
             GPChemicalReactionRecipe.Serializer> SERIALIZER =
             SERIALIZERS.register(GPChemicalReactionRecipe.ID,

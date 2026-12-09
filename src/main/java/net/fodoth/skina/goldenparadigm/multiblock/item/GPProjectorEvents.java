@@ -20,6 +20,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -83,9 +84,6 @@ public final class GPProjectorEvents {
             face = player.getDirection().getOpposite();
         }
         BlockState rotated = rotateHost(state, face, player.isShiftKeyDown());
-        if (rotated == null) {
-            return;
-        }
 
         if (!level.isClientSide) {
             level.setBlock(pos, rotated, 3);
@@ -102,8 +100,7 @@ public final class GPProjectorEvents {
     }
 
     /** 潜行切镜像；点别的面把那一面变成正面；点正面则 roll 加一。 */
-    @Nullable
-    private static BlockState rotateHost(BlockState state, Direction clickedFace, boolean mirror) {
+    private static @NotNull BlockState rotateHost(BlockState state, Direction clickedFace, boolean mirror) {
         if (mirror) {
             return state.setValue(GPMachineBlock.MIRRORED,
                     !state.getValue(GPMachineBlock.MIRRORED));

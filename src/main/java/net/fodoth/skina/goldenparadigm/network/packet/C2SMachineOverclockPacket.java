@@ -12,11 +12,10 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Sets how far the machine may overclock.
+ * 设置机器允许超频到何种程度。
  *
- * <p>The value is the circuit's ratio denominator as an integer, and {@code -1} means no ceiling.
- * Anything below that is meaningless, so the block entity clamps rather than rejecting: a client
- * that sends nonsense still ends up in a valid state instead of being told off.</p>
+ * <p>值取电路比例的分母，按整数传输，{@code -1} 表示没有上限。低于它的值没有意义，所以方块实体
+ * 选择夹紧而不是拒绝：发来胡话的客户端仍会落到一个合法状态，而不是被训一顿。</p>
  */
 public record C2SMachineOverclockPacket(BlockPos pos, int limit) implements CustomPacketPayload {
 

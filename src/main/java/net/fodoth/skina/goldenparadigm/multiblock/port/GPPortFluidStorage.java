@@ -10,20 +10,23 @@ import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.IntSupplier;
+import java.util.function.IntUnaryOperator;
+
 /**
- * The tanks behind a fluid port, with the stacking mode enforced on the way in.
+ * 流体端口背后的储罐，并在入口处强制执行堆叠模式。
  *
- * <p>The two modes answer one question: may a single fluid take the whole hatch?</p>
+ * <p>两种模式回答同一个问题：单一流体能否占满整个舱室？</p>
  *
- * <p>Single-cell mode says no. A fluid is admitted only into the one tank that already holds it, or
- * else the first empty tank — and only up to that tank's own capacity. Two fluids arriving at
- * unequal rates therefore both get in: the faster one fills its tank and stops there instead of
- * spilling over the one the slower fluid needs. That is what makes a two-tank hatch fed by a single
- * mixed pipe work at all.</p>
+ * <p>单格模式回答不能。流体只能进入已经在装它的那个罐，或者第一个空罐——并且只到该罐自身的容量
+ * 上限。于是以不同速率到达的两种流体都能进来：快的那种装满自己的罐就停在那里，而不会溢出到慢的
+ * 那种需要的罐里。这正是由一根混合管道供料的双罐舱室还能正常工作的原因。</p>
  *
- * <p>Multi-cell mode says yes. A fluid takes whatever room it finds, tank after tank, so a hatch can
- * be completely occupied by one fluid and the next one is turned away. Deliberate: it is how a
- * player asks for a bigger single-fluid buffer.</p>
+ * <p>多格模式回答可以。流体能占多少空位就占多少，一罐接一罐，于是舱室可以被一种流体完全占满，
+ * 下一种就被拒之门外。这是刻意为之：玩家借此要求更大的单流体缓冲。</p>
  */
 public class GPPortFluidStorage implements IFluidHandler {
 
@@ -32,30 +35,27 @@ public class GPPortFluidStorage implements IFluidHandler {
     private static final String TAG_AMOUNT = "Amount";
 
     private final FluidTank[] tanks;
-    /** Read live from the port, so a toggle applies to the very next insertion. */
-    private final java.util.function.BooleanSupplier singleCell;
+    /** 实时从端口读取，因此切换开关会立刻作用于下一次插入。 */
+    private final BooleanSupplier singleCell;
     /**
-     * How many tanks are in use, read live like the mode.
+     * 可用的储罐数量，与模式一样实时读取。
      *
-     * <p>A general assembly builds this store at the whole layout's size and lets the player's
-     * switch decide how much of it belongs to this kind. Refusing the tanks past the quota keeps the
-     * store object itself — and everyone's reference to it — intact across a switch, which rebuilding
-     * could not do.</p>
+     * <p>总成端口按整个布局的大小构建这个存储，再由玩家的开关决定其中多少属于本种类。拒绝配额
+     * 之外的罐，可以让存储对象本身——以及所有对它的引用——在切换时保持完好，而重建做不到这一点。</p>
      */
-    private java.util.function.IntSupplier quota = () -> Integer.MAX_VALUE;
+    private IntSupplier quota = () -> Integer.MAX_VALUE;
     /**
-     * How much of a request may actually be taken, in mB.
+     * 一次请求实际最多能被取走多少，单位 mB。
      *
-     * <p>Asked on the way in, after the quota has picked the tank. An assembly shares one byte
-     * budget between four kinds, so a kind that is allowed every tank still cannot take more than
-     * the part has left — which is what lets one kind borrow the others' shares without any of them
-     * passing the total.</p>
+     * <p>在入口处询问，且在配额已经选出储罐之后。总成让四个种类共用一份字节预算，因此一个允许
+     * 占用全部罐的种类，也仍不能取走部件已剩余份额之外的部分——正因如此，一个种类借用其他种类的
+     * 份额时，谁都不会超过总量。</p>
      */
-    private java.util.function.IntUnaryOperator room = wanted -> wanted;
+    private IntUnaryOperator room = wanted -> wanted;
     private Runnable changedHook = () -> {
     };
 
-    public GPPortFluidStorage(int tankCount, int tankCapacity, java.util.function.BooleanSupplier singleCell) {
+    public GPPortFluidStorage(int tankCount, int tankCapacity, BooleanSupplier singleCell) {
         this.tanks = new FluidTank[Math.max(1, tankCount)];
         for (int index = 0; index < this.tanks.length; index++) {
             this.tanks[index] = new FluidTank(tankCapacity) {
@@ -69,21 +69,20 @@ public class GPPortFluidStorage implements IFluidHandler {
     }
 
     /**
-     * Restricts how many tanks this store may use.
+     * 限制本存储可以使用的储罐数量。
      *
-     * <p>Asked on every write rather than taken at construction, so a player's switch applies on the
-     * next insertion without the store object being replaced.</p>
+     * <p>每次写入时询问，而不是在构造时确定，这样玩家的开关会在下一次插入时生效，无需替换存储对象。</p>
      */
-    public void setQuota(java.util.function.IntSupplier quota) {
+    public void setQuota(IntSupplier quota) {
         this.quota = quota;
     }
 
-    /** Caps how much of one request this store may take, for a port sharing a budget. */
-    public void setRoom(java.util.function.IntUnaryOperator room) {
+    /** 限制本存储一次请求最多能取走多少，供共享预算的端口使用。 */
+    public void setRoom(IntUnaryOperator room) {
         this.room = room;
     }
 
-    /** Whether a tank index is inside the quota. */
+    /** 某个储罐下标是否在配额之内。 */
     private boolean inQuota(int tank) {
         return tank < this.quota.getAsInt();
     }
@@ -92,7 +91,7 @@ public class GPPortFluidStorage implements IFluidHandler {
         this.changedHook = hook;
     }
 
-    /** Total mB across every tank. */
+    /** 所有储罐的 mB 总量。 */
     public int totalAmount() {
         int total = 0;
         for (FluidTank tank : this.tanks) {
@@ -105,9 +104,9 @@ public class GPPortFluidStorage implements IFluidHandler {
         return this.tanks.length;
     }
 
-    /** The non-empty tanks, for the window's readout. */
-    public java.util.List<FluidStack> contents() {
-        java.util.List<FluidStack> out = new java.util.ArrayList<>();
+    /** 非空的储罐，供窗口显示使用。 */
+    public List<FluidStack> contents() {
+        List<FluidStack> out = new ArrayList<>();
         for (FluidTank tank : this.tanks) {
             if (!tank.isEmpty()) {
                 out.add(tank.getFluid());
@@ -116,18 +115,17 @@ public class GPPortFluidStorage implements IFluidHandler {
         return out;
     }
 
-    // ---- the mode decides where a fluid may go ----
+    // ---- 模式决定流体可以去哪里 ----
 
     /**
-     * The tank this fluid is allowed to enter, or {@code null} when it must be turned away.
+     * 该流体被允许进入的储罐，必须拒绝时为 {@code null}。
      *
-     * <p>In multi-cell mode that is simply the first tank with room. In single-cell mode it is the
-     * tank already holding this fluid, or else the first empty one — never a tank belonging to
-     * something else, which is the whole protection the mode offers.</p>
+     * <p>多格模式下就是第一个有空位的罐。单格模式下则是已经在装该流体的罐，否则是第一个空罐——
+     * 绝不会是装着别的东西的罐，这正是该模式提供的全部保护。</p>
      */
     @Nullable
     private FluidTank admit(FluidStack resource) {
-        // A tank already holding this fluid always accepts more, in either mode.
+        // 已经在装该流体的罐总能接受更多，两种模式下都是如此。
         for (int index = 0; index < this.tanks.length; index++) {
             FluidTank tank = this.tanks[index];
             if (inQuota(index) && !tank.isEmpty() && tank.getFluid().is(resource.getFluid())) {
@@ -143,7 +141,7 @@ public class GPPortFluidStorage implements IFluidHandler {
             }
             return null;
         }
-        // Single-cell: only a tank with nothing in it may start holding something new.
+        // 单格模式：只有空罐才能开始装新的东西。
         for (int index = 0; index < this.tanks.length; index++) {
             FluidTank tank = this.tanks[index];
             if (inQuota(index) && tank.isEmpty()) {
@@ -178,8 +176,8 @@ public class GPPortFluidStorage implements IFluidHandler {
         if (resource.isEmpty()) {
             return 0;
         }
-        // Clipped first, so the shared-budget cap applies to the request rather than to each tank:
-        // a kind borrowing another's share must not pass the part's total.
+        // 先裁剪，这样共享预算的上限作用于整个请求而不是每个罐：
+        // 借用他人份额的种类不得越过部件的总量。
         int allowed = this.room.applyAsInt(resource.getAmount());
         if (allowed <= 0) {
             return 0;
@@ -187,7 +185,7 @@ public class GPPortFluidStorage implements IFluidHandler {
         FluidStack request = allowed >= resource.getAmount()
                 ? resource : resource.copyWithAmount(allowed);
         if (!this.singleCell.getAsBoolean()) {
-            // Multi-cell: take whatever room exists, tank after tank — but only inside the quota.
+            // 多格模式：有多少空位就占多少，一罐接一罐——但只在配额之内。
             int accepted = 0;
             FluidStack remaining = request.copy();
             for (int index = 0; index < this.tanks.length && inQuota(index); index++) {
@@ -230,7 +228,7 @@ public class GPPortFluidStorage implements IFluidHandler {
         return FluidStack.EMPTY;
     }
 
-    // ---- persistence ----
+    // ---- 持久化 ----
 
     public CompoundTag save(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
@@ -259,8 +257,8 @@ public class GPPortFluidStorage implements IFluidHandler {
             if (stack.isEmpty()) {
                 continue;
             }
-            // Clamped rather than trusted: the tier can shrink between sessions, and a stale amount
-            // larger than the new tank would show more than it can hold.
+            // 截断而不信任：等级可能在两次会话之间变小，比新罐容量更大的陈旧数量会显示出
+            // 它装不下的量。
             stack.setAmount(Math.min(stack.getAmount(), this.tanks[index].getCapacity()));
             this.tanks[index].setFluid(stack);
         }

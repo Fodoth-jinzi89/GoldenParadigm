@@ -5,18 +5,17 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The products of each machine's current reaction, as last sent by the server.
+ * 每台机器当前反应的产物，以服务端最后一次发送的内容为准。
  *
- * <p>Pure data: the server resolves the recipe and hands over the finished numbers, so the GUI only
- * has to draw them. That keeps the screen independent of any recipe class, and it means the figures
- * shown are necessarily the ones the machine is actually running.</p>
+ * <p>纯数据：服务端解析配方后把算好的数字交出来，GUI 只负责画。这样屏幕不依赖任何配方类，
+ * 显示的数值也必然就是机器实际在跑的那一份。</p>
  */
 public final class GPReactionProducts {
 
-    /** One output of a reaction, with the amount produced by a single craft. */
+    /** 反应的一项输出，附单次合成的产量。 */
     public record Line(GPReactionStack stack, long amountPerCraft, int processingTime) {
 
-        /** Units produced per second, from the per-craft amount and the craft duration. */
+        /** 每秒产量，由单次产量与合成耗时换算。 */
         public double perSecond() {
             if (this.processingTime <= 0) {
                 return 0.0D;

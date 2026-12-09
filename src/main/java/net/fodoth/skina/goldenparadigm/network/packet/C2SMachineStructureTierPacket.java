@@ -13,11 +13,10 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Tells the server which tier shape the player is asking this host to build.
+ * 告诉服务端玩家想让这个主机建哪个等级的形状。
  *
- * <p>The tier is chosen on the client, because that is where the projector count in hand is known,
- * but only the server may act on it: the shape has to be matched and built there. One message per
- * choice keeps the two sides from deriving the same number through separate rules.</p>
+ * <p>等级在客户端选定，因为手上的投影器数量只有那边知道；但只有服务端能据此行事：形状必须在那边
+ * 匹配并建造。每次选择发一条消息，两边就不必各自用一套规则推出同一个数字。</p>
  */
 public record C2SMachineStructureTierPacket(BlockPos pos, int tier) implements CustomPacketPayload {
 
@@ -46,8 +45,7 @@ public record C2SMachineStructureTierPacket(BlockPos pos, int tier) implements C
             if (!player.level().isLoaded(packet.pos())) {
                 return;
             }
-            // Same reach check the other machine messages use: a client may not repoint a host it
-            // is nowhere near.
+            // 与其他机器消息相同的触达检查：客户端不能去改一台它隔了老远的主机。
             if (player.distanceToSqr(
                     packet.pos().getX() + 0.5D, packet.pos().getY() + 0.5D, packet.pos().getZ() + 0.5D) > 64.0D) {
                 return;
@@ -58,7 +56,7 @@ public record C2SMachineStructureTierPacket(BlockPos pos, int tier) implements C
             if (!GPMachineBlockEntity.hasTier(packet.tier())) {
                 return;
             }
-            // A formed machine refuses the change; say so rather than silently ignoring the wheel.
+            // 已成型的主机会拒绝这次更改；那就明说，而不是默默无视滚轮。
             if (!machine.setStructureTier(packet.tier())) {
                 if (machine.isFormed()) {
                     player.displayClientMessage(

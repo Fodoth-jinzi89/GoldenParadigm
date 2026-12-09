@@ -6,11 +6,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
 /**
- * Picks the window matching a port's kind.
+ * 按端口种类挑选对应的界面。
  *
- * <p>All three kinds share one menu type, since the port entity carries the difference, so the
- * registration has a single hook and this is where it branches. Item and fluid ports share a
- * window: their sheets are the same drawing and they differ only in the unit beside the amount.</p>
+ * <p>三种端口共用同一个菜单类型——差异由端口实体自身携带，因此注册处只有一个挂钩，分支收在这里。
+ * 物品端口与流体端口共用一个窗口：两者的面板是同一张画，只有数量旁边的单位不同。</p>
  */
 public final class GPPortScreens {
 

@@ -1,10 +1,12 @@
 package net.fodoth.skina.goldenparadigm.compat.jade;
 
+import mekanism.api.MekanismAPI;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.fodoth.skina.goldenparadigm.multiblock.api.PortKind;
 import net.fodoth.skina.goldenparadigm.multiblock.port.GPPortBlockEntity;
 import net.fodoth.skina.goldenparadigm.multiblock.port.GPPortGeneralStorage;
 import net.fodoth.skina.goldenparadigm.multiblock.port.compat.GPAspectNames;
+import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPReactionStack;
 import net.fodoth.skina.goldenparadigm.util.GPEnergyFormat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -88,7 +90,7 @@ public final class GPGeneralJadeComponent implements IBlockComponentProvider {
         if (stored <= 0 || capacity <= 0) {
             return null;
         }
-        float fraction = Math.max(0.0F, Math.min(1.0F, stored / (float) capacity));
+        float fraction = Math.clamp(stored / (float) capacity, 0.0F, 1.0F);
         Component label = Component.translatable("gui.goldenparadigm.jade.energy",
                 GPEnergyFormat.formatWithUnit(stored, "FE"),
                 GPEnergyFormat.formatWithUnit(capacity, "FE"));
@@ -196,9 +198,9 @@ public final class GPGeneralJadeComponent implements IBlockComponentProvider {
     }
 
     /** 化学品/要素按 id 合并，跨格的数量算在一起。 */
-    private static List<net.fodoth.skina.goldenparadigm.multiblock.recipe.GPReactionStack> mergeById(
-            List<net.fodoth.skina.goldenparadigm.multiblock.recipe.GPReactionStack> stacks) {
-        List<net.fodoth.skina.goldenparadigm.multiblock.recipe.GPReactionStack> merged =
+    private static List<GPReactionStack> mergeById(
+            List<GPReactionStack> stacks) {
+        List<GPReactionStack> merged =
                 new ArrayList<>();
         for (var stack : stacks) {
             int existing = -1;
@@ -212,8 +214,7 @@ public final class GPGeneralJadeComponent implements IBlockComponentProvider {
                 merged.add(stack);
             } else {
                 var before = merged.get(existing);
-                merged.set(existing, new net.fodoth.skina.goldenparadigm.multiblock.recipe
-                        .GPReactionStack(before.kind(), before.id(),
+                merged.set(existing, new GPReactionStack(before.kind(), before.id(),
                         before.amount() + stack.amount(), before.tag(), before.chance()));
             }
         }
@@ -222,7 +223,7 @@ public final class GPGeneralJadeComponent implements IBlockComponentProvider {
 
     private static Component chemicalName(ResourceLocation id) {
         try {
-            var holder = mekanism.api.MekanismAPI.CHEMICAL_REGISTRY.getHolder(id).orElse(null);
+            var holder = MekanismAPI.CHEMICAL_REGISTRY.getHolder(id).orElse(null);
             if (holder != null) {
                 return holder.value().getTextComponent();
             }

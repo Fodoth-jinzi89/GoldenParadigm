@@ -6,37 +6,33 @@ import net.minecraft.client.gui.components.EditBox;
 import java.util.function.Predicate;
 
 /**
- * One text field, and the value it has sent but not yet seen come back.
+ * 一个输入框，以及它已发出但还没看到回显的那个值。
  *
- * <p>The port entity and the machine both report a field only after the packet lands, so between
- * the edit and the echo the screen still reads the old value. Writing that straight back into the
- * box is what made an edit appear to bounce for a frame or two. Holding the sent text here lets the
- * echo recognise its own stale reading and leave the box alone until the server catches up 鈥?and
- * once it reports a different value, that is the server's normalised answer and it wins.</p>
+ * <p>端口实体与主机都要等数据包落地才回报字段，所以在编辑与回显之间，窗口读到的还是旧值。
+ * 直接把它写回输入框，编辑就会看起来抖动一两帧。把已发出的文本留在这里，回显便能认出自己
+ * 这份过时的读数、先不动输入框，直到服务器跟上；一旦服务器回报的值不同，那就是它归一化后
+ * 的答案，以它为准。</p>
  *
- * <p>The held value is compared in the form the box displays it, not the form that goes on the
- * wire: a priority box shows {@code 1,600}, so comparing against {@code 1600} would never match and
- * the field would stay pinned to its pending value for good.</p>
+ * <p>留存的文本按输入框的显示形式比较，而不是按上线时的形式：优先级框显示 {@code 1,600}，
+ * 拿 {@code 1600} 去比永远不会相等，字段就会一直停在待定值上。</p>
  *
- * <p>A numeric field also has a ceiling that can move under it 鈥?pulling an energy hatch lowers the
- * overclock limit, and a stored value above the new top is one the machine would silently reduce.
- * The ceiling is applied on the way in, so the box never offers a number the machine would refuse,
- * and a value that reads back above it is shown as the top rather than as itself.</p>
+ * <p>数字字段还有一道会变动的上限：拆掉能量仓会降低超频上限，而高于新上限的存量值是主机
+ * 会悄悄削减的。上限在入口处就生效，输入框因此不会给出主机会拒绝的数字，读回超出上限的值
+ * 也显示为上限本身。</p>
  */
 public final class GPEchoField {
 
     /**
-     * How a field's text relates to what it stores.
+     * 字段文本与其存储值的关系。
      *
-     * <p>{@link #TEXT} passes the value through untouched, which is what the port's mode and
-     * channel lists need: they only happen to contain digits among separators, so grouping them
-     * would be wrong.</p>
+     * <p>{@link #TEXT} 原样透传，正合端口模式与频道列表所需：它们只是碰巧在分隔符之间含有
+     * 数字，加千位分隔反而是错的。</p>
      */
     public enum Kind {
         TEXT,
-        /** A single integer, shown with thousands separators. */
+        /** 单个整数，带千位分隔显示。 */
         NUMBER,
-        /** A single integer with a ceiling that may be zero, meaning "no ceiling". */
+        /** 单个整数，带可能为 0 的上限，0 表示「无上限」。 */
         NUMBER_CAPPED
     }
 
@@ -57,33 +53,31 @@ public final class GPEchoField {
         return this.box;
     }
 
-    /** Records what was just sent, in the form the box will show it. */
+    /** 记下刚发出的内容，按输入框将显示的形式。 */
     public void sent(String shownText) {
         this.pending = shownText;
     }
 
-    /** Records what was just sent, from the value that went on the wire. */
+    /** 记下刚发出的内容，来源是上线时的值。 */
     public void sentValue(int value) {
         this.pending = displayText(value);
     }
 
     /**
-     * Adopts the stored text, unless one is still in flight.
+     * 采用存储文本，除非还有一次发送在途。
      *
-     * <p>While a send is outstanding the box keeps the text the player typed. A stored value that
-     * matches the pending one means the round trip landed, and ordinary echoing resumes; a different
-     * one means the server normalised it, which is applied as the correction.</p>
+     * <p>发送在途时输入框保留玩家输入的文本。存储值与待定值相同说明往返已完成，恢复正常回显；
+     * 不同则说明服务器做了归一化，按修正写入。</p>
      */
     public void echo(String stored) {
         echo(stored, stored::equals);
     }
 
     /**
-     * Adopts the stored text, with the caller deciding whether the send has landed.
+     * 采用存储文本，由调用方判断这次发送是否已落地。
      *
-     * <p>A cleared name is the reason this exists: it does not read back as the empty string but as
-     * the block's default wording, so string equality cannot tell the round trip from a stale
-     * reading. The test receives what is in flight and answers whether the entity has caught up.</p>
+     * <p>清空名称正是它的由来：清空后读回的不是空串，而是方块的默认措辞，字符串相等分不出
+     * 往返完成与过时读数。判定函数收到在途值，回答实体是否已跟上。</p>
      */
     public void echo(String stored, Predicate<String> landed) {
         if (this.box.isFocused()) {
@@ -101,9 +95,9 @@ public final class GPEchoField {
     }
 
     /**
-     * Adopts a stored number, clamped to the ceiling on the way in.
+     * 采用存储的数字，并在入口处按上限截断。
      *
-     * @param ceiling the highest value the box may show, or {@code 0} for no ceiling
+     * @param ceiling 输入框允许显示的最大值，{@code 0} 表示无上限
      */
     public void echoNumber(int stored, int ceiling) {
         int shown = clamp(stored, ceiling);
@@ -123,10 +117,10 @@ public final class GPEchoField {
     }
 
     /**
-     * The number the box currently means.
+     * 输入框当前的数字含义。
      *
-     * @param fallback what an unparseable entry becomes, which is also the floor: anything below it
-     *                 is raised to it, so the box always shows what will actually be stored
+     * @param fallback 无法解析时的取值，同时也是下限：低于它的会被抬到它，所以输入框显示的
+     *                 永远是真正会被存储的值
      */
     public int value(int fallback, int ceiling) {
         Integer parsed = GPNumberInput.parseInt(this.box.getValue());
@@ -137,32 +131,31 @@ public final class GPEchoField {
         return clamp(typed, ceiling);
     }
 
-    /** Whether a send is still outstanding. */
+    /** 是否还有一次发送在途。 */
     public boolean inFlight() {
         return this.pending != null;
     }
 
     /**
-     * Whether a value is already what was last sent.
+     * 某个值是否已经是最后发出的那个。
      *
-     * <p>Compared against the in-flight value as well as nothing else, so a re-typed correction
-     * is not mistaken for "unchanged" and silently dropped.</p>
+     * <p>只与在途值比较，这样重新输入一个修正值不会被误判成「未改动」而被悄然丢弃。</p>
      */
     public boolean matches(String value) {
         return this.pending != null && this.pending.equals(value);
     }
 
-    /** The text form of a stored value, which is what both {@code sent} and {@code echo} use. */
+    /** 存储值的文本形式，{@code sent} 与 {@code echo} 都用它。 */
     public String displayText(int value) {
         return this.kind == Kind.TEXT ? String.valueOf(value) : GPNumberInput.group(value);
     }
 
-    /** A ceiling of zero means "no ceiling", not "nothing". */
+    /** 上限为 0 表示「无上限」，不是「什么都装不下」。 */
     private static int clamp(int value, int ceiling) {
         return ceiling > 0 && value > ceiling ? ceiling : value;
     }
 
-    /** Whether this field holds one integer rather than a free-form list. */
+    /** 这个字段装的是一个整数，而不是自由形式的列表。 */
     public boolean numeric() {
         return this.kind != Kind.TEXT;
     }

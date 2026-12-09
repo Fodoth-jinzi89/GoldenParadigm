@@ -2,8 +2,10 @@ package net.fodoth.skina.goldenparadigm.client;
 
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
+import net.fodoth.skina.goldenparadigm.client.emi.GPEmiStacks;
 import net.fodoth.skina.goldenparadigm.multiblock.port.GPPortAmounts;
 import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPReactionStack;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.HolderLookup;
@@ -38,7 +40,7 @@ public final class GPStackCell {
             if (!item.isEmpty()) {
                 graphics.renderItem(item, x, y);
                 graphics.renderItemDecorations(
-                        net.minecraft.client.Minecraft.getInstance().font, item, x, y);
+                        Minecraft.getInstance().font, item, x, y);
             }
             return;
         }
@@ -69,8 +71,7 @@ public final class GPStackCell {
     @Nullable
     public static EmiIngredient ingredient(GPReactionStack stack,
                                            @Nullable HolderLookup.Provider registries) {
-        return net.fodoth.skina.goldenparadigm.client.emi.GPEmiStacks
-                .toEmiIngredient(stack, registries);
+        return GPEmiStacks.toEmiIngredient(stack, registries);
     }
 
     /** EMI 的 tooltip；EMI 给不出文本时退回本地化名。 */

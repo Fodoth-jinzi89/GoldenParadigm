@@ -1,5 +1,6 @@
 package net.fodoth.skina.goldenparadigm.client.structure;
 
+import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.Bounds;
 import dev.emi.emi.api.widget.SlotWidget;
@@ -9,17 +10,21 @@ import net.fodoth.skina.goldenparadigm.multiblock.GPBlocks;
 import net.fodoth.skina.goldenparadigm.multiblock.api.PortKind;
 import net.fodoth.skina.goldenparadigm.multiblock.api.PortMode;
 import net.fodoth.skina.goldenparadigm.multiblock.port.GPPortBlock;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.IntSupplier;
 
 /**
  * 结构页右侧的方块选择器，完全对齐主项目的两级行为：
@@ -62,7 +67,7 @@ public class GPStructureCandidateColumn extends Widget {
     private final List<PinnedSlot> secondSlots = new ArrayList<>();
 
     @Nullable
-    private Consumer<net.minecraft.world.level.block.Block> pickListener;
+    private Consumer<Block> pickListener;
 
     public GPStructureCandidateColumn(int x, int y, int height) {
         this.x = x;
@@ -149,7 +154,7 @@ public class GPStructureCandidateColumn extends Widget {
         setCandidates(List.of());
     }
 
-    public void onPick(Consumer<net.minecraft.world.level.block.Block> listener) {
+    public void onPick(Consumer<Block> listener) {
         this.pickListener = listener;
     }
 
@@ -245,18 +250,17 @@ public class GPStructureCandidateColumn extends Widget {
         applySecond();
     }
 
-    private boolean clickSecond(int mouseX, int mouseY) {
+    private void clickSecond(int mouseX, int mouseY) {
         int column = (mouseX - (secondLeft() + 1)) / SECOND_SLOT;
         int row = (mouseY - (this.y + 1)) / SECOND_ROW_HEIGHT;
         if (column < 0 || column >= SECOND_COLUMNS || row < 0 || row >= secondVisibleRows()) {
-            return false;
+            return;
         }
         int index = this.secondScroll * SECOND_COLUMNS + row * SECOND_COLUMNS + column;
         if (index < 0 || index >= this.members.size()) {
-            return false;
+            return;
         }
         pick(this.members.get(index));
-        return true;
     }
 
     public boolean mouseScrolled(int mouseX, int mouseY, double vertical) {
@@ -298,7 +302,7 @@ public class GPStructureCandidateColumn extends Widget {
                 content = index < this.families.size() ? this.families.get(index) : ItemStack.EMPTY;
             }
             slot.setMarker(row > 0 && !content.isEmpty() && isPlaceholder(content));
-            slot.setVisible(show && !content.isEmpty());
+            slot.setVisible(!content.isEmpty());
             slot.setContent(content.isEmpty() ? EmiStack.EMPTY : EmiStack.of(content));
         }
     }
@@ -417,13 +421,13 @@ public class GPStructureCandidateColumn extends Widget {
             super.render(graphics, mouseX, mouseY, delta);
             if (this.marker) {
                 // 画在槽位内部、物品栈之后，一定压在图标上面。
-                graphics.drawString(net.minecraft.client.Minecraft.getInstance().font,
+                graphics.drawString(Minecraft.getInstance().font,
                         "+", getBounds().x() + 12, getBounds().y() + 9, 0xFFFFFFFF, true);
             }
         }
 
-    @Override
-        public dev.emi.emi.api.stack.EmiIngredient getStack() {
+        @Override
+        public EmiIngredient getStack() {
             return this.content;
         }
     }
@@ -434,10 +438,10 @@ public class GPStructureCandidateColumn extends Widget {
         private final int y;
         private final int width;
         private final int height;
-        private final java.util.function.BooleanSupplier visible;
+        private final BooleanSupplier visible;
 
         private Frame(int x, int y, int width, int height,
-                      java.util.function.BooleanSupplier visible) {
+                      BooleanSupplier visible) {
             this.x = x;
             this.y = y;
             this.width = width;
@@ -465,40 +469,6 @@ public class GPStructureCandidateColumn extends Widget {
         }
     }
 
-    /** 占位块右下角的 “+”，画在槽位之后。 */
-    private final class FamilyBadge extends Widget {
-
-        @Override
-        public Bounds getBounds() {
-            return getBoundsImpl();
-        }
-
-        private Bounds getBoundsImpl() {
-            return new Bounds(GPStructureCandidateColumn.this.x,
-                    GPStructureCandidateColumn.this.y, WIDTH,
-                    GPStructureCandidateColumn.this.height);
-        }
-
-        @Override
-        public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-            if (!active()) {
-                return;
-            }
-            var font = net.minecraft.client.Minecraft.getInstance().font;
-            for (int row = 0; row < firstSlots.size(); row++) {
-                int index = GPStructureCandidateColumn.this.scroll + row - 1;
-                boolean marked = row > 0 && index >= 0 && index < families.size()
-                        && !portsOf(families.get(index)).isEmpty();
-                if (!marked) {
-                    continue;
-                }
-                int slotY = GPStructureCandidateColumn.this.y + row * ROW_HEIGHT + 1;
-                graphics.drawString(font, "+", GPStructureCandidateColumn.this.x + WIDTH - 7,
-                        slotY + 8, 0xFFFFFFFF, true);
-            }
-        }
-    }
-
     /** 一条 1px 滚动条，位置随 scroll 移动，和主项目一致。 */
     private static final class Scrollbar extends Widget {
 
@@ -507,14 +477,14 @@ public class GPStructureCandidateColumn extends Widget {
         private final int x;
         private final int y;
         private final int height;
-        private final java.util.function.IntSupplier total;
-        private final java.util.function.IntSupplier page;
-        private final java.util.function.IntSupplier offset;
+        private final IntSupplier total;
+        private final IntSupplier page;
+        private final IntSupplier offset;
 
         private Scrollbar(int x, int y, int height,
-                           java.util.function.IntSupplier total,
-                           java.util.function.IntSupplier page,
-                           java.util.function.IntSupplier offset) {
+                           IntSupplier total,
+                           IntSupplier page,
+                           IntSupplier offset) {
             this.x = x;
             this.y = y;
             this.height = height;
@@ -539,8 +509,7 @@ public class GPStructureCandidateColumn extends Widget {
             int thumb = Math.max(MIN_THUMB, this.height * pageRows / totalRows);
             int travel = this.height - thumb;
             int maxScroll = totalRows - pageRows;
-            int thumbY = this.y + (maxScroll <= 0 ? 0
-                    : travel * this.offset.getAsInt() / maxScroll);
+            int thumbY = this.y + travel * this.offset.getAsInt() / maxScroll;
             graphics.fill(this.x, thumbY, this.x + 1, thumbY + thumb, 0xFFC6C6C6);
         }
     }

@@ -16,26 +16,23 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.fodoth.skina.goldenparadigm.multiblock.api.recipe.MultiblockRecipe;
 import net.fodoth.skina.goldenparadigm.multiblock.api.recipe.MultiblockRecipeInput;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
 /**
- * One reaction performed by the chemical kettle.
+ * 化学釜执行的一次反应。
  *
- * <p>原实现 ships recipe types for its own stations (compressor, roller press, …) but none for a
- * generic reaction, so the kettle declares its own. Everything that makes a recipe usable by an 原实现
- * multiblock — {@code matches}, {@code assemble}, {@code getResultItem} — already has a working
- * default on {@link MultiblockRecipe}; only the data and the timing are supplied here.</p>
+ * <p>原实现为自己的机器（压缩机、辊压机……）提供了配方类型，却没有通用反应，所以化学釜自带一套。
+ * 让配方能被原实现多方块使用的那几个方法——{@code matches}、{@code assemble}、
+ * {@code getResultItem}——在 {@link MultiblockRecipe} 上已有可用默认实现，这里只提供数据与时间。</p>
  *
- * <p>Both sides are plain lists of {@link GPReactionStack}, so any number of items, fluids,
- * Mekanism chemicals and other AE keys can appear on either side. 原实现的 own interface only speaks
- * items and fluids — {@link #getItemInputs()} and friends therefore expose the matching subset,
- * and the machine's own tick path reads the full lists. See {@link GPReactionStacks} for the
- * conversions.</p>
+ * <p>两侧都是 {@link GPReactionStack} 的普通列表，因此任意数量的物品、流体、Mekanism 化学品
+ * 与其他 AE key 都能出现在任一侧。原实现自己的接口只认物品与流体，所以 {@link #getItemInputs()}
+ * 之类只暴露对应的子集，机器自己的 tick 路径读完整列表。</p>
  *
- * <p>Energy is charged per tick, not up front: {@code processingTime} is the number of ticks the
- * craft runs, and {@code energyPerTick} is taken from the input ports on each of them. The total
- * cost is therefore {@code processingTime * energyPerTick}.</p>
+ * <p>能量按 tick 扣除，不是预先扣：{@code processingTime} 是合成持续的 tick 数，
+ * {@code energyPerTick} 在每个 tick 从输入仓取。总成本即 {@code processingTime * energyPerTick}。</p>
  */
 public class GPChemicalReactionRecipe implements MultiblockRecipe {
 
@@ -46,28 +43,26 @@ public class GPChemicalReactionRecipe implements MultiblockRecipe {
     private final int processingTime;
     private final int energyPerTick;
 
-    /** The mode this reaction belongs to; {@link #ANY_MODE} matches every port mode. */
+    /** 该反应所属的模式；{@link #ANY_MODE} 匹配所有端口模式。 */
     private final int mode;
 
     /**
-     * The recipe type this instance belongs to.
+     * 该实例所属的配方类型。
      *
-     * <p>Carried rather than assumed. The advanced kettle reuses this class, so a fixed type would
-     * file every advanced recipe under the basic type — an empty advanced page, and a basic page
-     * listing recipes its machine cannot run.</p>
+     * <p>是携带而来而不是写死：高级化学釜复用了这个类，固定类型会把每个高级配方都归到基础类型下——
+     * 高级页空空如也，基础页却列出机器跑不了的配方。</p>
      */
     private final RecipeType<?> type;
 
     /**
-     * The serializer that built this instance.
+     * 构造该实例的序列化器。
      *
-     * <p>Carried for the same reason as {@link #type}: the two registries each own a serializer
-     * instance, and {@code getSerializer()} is what the game writes back into a recipe holder. A
-     * fixed answer would claim the basic serializer for an advanced recipe.</p>
+     * <p>原因同 {@link #type}：两个注册表各有自己的序列化器实例，而 {@code getSerializer()}
+     * 正是游戏写回配方持有者的依据。写死答案会让高级配方声称自己属于基础序列化器。</p>
      */
     private final RecipeSerializer<?> serializer;
 
-    /** The wildcard mode: a recipe carrying it runs under any port mode. */
+    /** 通配模式：带此模式的配方在任何端口模式下都可运行。 */
     public static final int ANY_MODE = 0;
 
     @SuppressWarnings("unused")
@@ -105,36 +100,34 @@ public class GPChemicalReactionRecipe implements MultiblockRecipe {
     }
 
     /**
-     * The mode this reaction belongs to.
+     * 该反应所属的模式。
      *
-     * <p>Ports declare which modes they serve, and the machine works through those modes in the
-     * order its ports are ranked. A recipe marked {@link #ANY_MODE} skips that ranking and is
-     * eligible under every mode.</p>
+     * <p>端口声明自己服务于哪些模式，机器按端口排序依次处理这些模式。标记 {@link #ANY_MODE}
+     * 的配方跳过这一排序，在任何模式下都可用。</p>
      */
     public int mode() {
         return this.mode;
     }
 
-    /** Every input, across all kinds. */
+    /** 全部输入，不分种类。 */
     public List<GPReactionStack> inputs() {
         return this.inputs;
     }
 
-    /** Every output, across all kinds. */
+    /** 全部输出，不分种类。 */
     public List<GPReactionStack> outputs() {
         return this.outputs;
     }
 
-    /** Total energy the reaction draws over its whole run. */
+    /** 整次运行抽取的总能量。 */
     public long totalEnergy() {
         return (long) this.processingTime * (long) this.energyPerTick;
     }
 
-    // --- 原实现的 item/fluid-only view -------------------------------------------------------
+    // --- 原实现的仅物品/流体视图 -------------------------------------------------------------
     //
-    // The base interface predates the extra kinds and is what 原实现的 own matcher and port code
-    // reads. Only the matching subset is reported so nothing downstream sees a stack it cannot
-    // handle; the machine's tick path uses inputs()/outputs() directly.
+    // 基础接口早于额外种类出现，原实现自己的匹配器与端口代码读的就是它。这里只汇报对应的子集，
+    // 免得下游看到处理不了的栈；机器 tick 路径直接用 inputs()/outputs()。
 
     @Override
     public List<ItemStack> getItemInputs() {
@@ -178,7 +171,7 @@ public class GPChemicalReactionRecipe implements MultiblockRecipe {
         return this.energyPerTick;
     }
 
-    /** Flattened ingredients, so JEI/EMI and 原实现的 own bookkeeping can enumerate the item inputs. */
+    /** 展平后的原料，供 JEI/EMI 与原实现自己的记账枚举物品输入。 */
     @Override
     public @NotNull NonNullList<Ingredient> getIngredients() {
         NonNullList<Ingredient> ingredients = NonNullList.create();
@@ -188,8 +181,7 @@ public class GPChemicalReactionRecipe implements MultiblockRecipe {
             }
             ItemStack item = stack.toItemStack();
             if (!item.isEmpty()) {
-                // A stack stands for itself; repeating it would inflate the ingredient count
-                // without changing what the recipe accepts.
+                // 一个栈就代表它自己；重复展开只会让原料计数虚高，而不改变配方接受什么。
                 ingredients.add(Ingredient.of(item.getItem()));
             }
         }
@@ -197,17 +189,16 @@ public class GPChemicalReactionRecipe implements MultiblockRecipe {
     }
 
     @Override
-    public boolean matches(MultiblockRecipeInput input, Level level) {
-        // Own matching rather than 原实现的: a reaction may name an item by id alone (a used coolant
-        // cell), and an exact-component comparison would never find it. Counts, partially filled
-        // ports and fluids are all handled by GPReactionMatcher.
+    public boolean matches(MultiblockRecipeInput input, @Nullable Level level) {
+        // 用自己的匹配而不是原实现的：反应可能只按 id 指认物品（用过的冷却剂单元），
+        // 精确组件比较永远找不到它。数量、未满的端口与流体都由 GPReactionMatcher 处理。
         return GPReactionMatcher.plan(this.inputs, 1L, input.getItems()) != null
                 && GPReactionMatcher.matchesFluids(this.inputs, 1L, input.getFluids());
     }
 
     @Override
     public boolean canCraftInDimensions(int width, int height) {
-        return true;
+        return MultiblockRecipe.super.canCraftInDimensions(width, height);
     }
 
     @Override
@@ -235,10 +226,9 @@ public class GPChemicalReactionRecipe implements MultiblockRecipe {
     }
 
     /**
-     * Datapack shape: {@code inputs}, {@code outputs}, {@code processing_time}, {@code energy_per_tick}, {@code mode}.
+     * 数据包结构：{@code inputs}、{@code outputs}、{@code processing_time}、{@code energy_per_tick}、{@code mode}。
      *
-     * <p>One instance per recipe type: parsing gets no context, so the type has to come from the
-     * instance. Both registries construct their own with their own type.</p>
+     * <p>每个配方类型一个实例：解析时拿不到上下文，类型只能来自实例。两个注册表各用自己的类型构造。
      */
     public static final class Serializer implements RecipeSerializer<GPChemicalReactionRecipe> {
 
@@ -266,11 +256,10 @@ public class GPChemicalReactionRecipe implements MultiblockRecipe {
             ).apply(instance, (inputs, outputs, time, energy, mode) ->
                     new GPChemicalReactionRecipe(inputs, outputs, time, energy, mode, type, this)));
 
-            // The wire carries no type: a recipe only ever travels to a client that already has the
-            // same type registered, and the instance that encoded it knows which one that is.
+            // 线路上不携带类型：配方只会发往已经注册了同一类型的客户端，编码它的实例知道是哪个。
             this.streamCodec = new StreamCodec<>() {
                 @Override
-                public @NotNull GPChemicalReactionRecipe decode(RegistryFriendlyByteBuf buffer) {
+                public @NotNull GPChemicalReactionRecipe decode(@NotNull RegistryFriendlyByteBuf buffer) {
                     List<GPReactionStack> inputs = buffer.readList(GPReactionStack.STREAM_CODEC);
                     List<GPReactionStack> outputs = buffer.readList(GPReactionStack.STREAM_CODEC);
                     return new GPChemicalReactionRecipe(inputs, outputs,
@@ -279,7 +268,7 @@ public class GPChemicalReactionRecipe implements MultiblockRecipe {
                 }
 
                 @Override
-                public void encode(RegistryFriendlyByteBuf buffer, GPChemicalReactionRecipe recipe) {
+                public void encode(@NotNull RegistryFriendlyByteBuf buffer, @NotNull GPChemicalReactionRecipe recipe) {
                     buffer.writeCollection(recipe.inputs(), GPReactionStack.STREAM_CODEC);
                     buffer.writeCollection(recipe.outputs(), GPReactionStack.STREAM_CODEC);
                     buffer.writeVarInt(recipe.getProcessingTime());
@@ -297,6 +286,10 @@ public class GPChemicalReactionRecipe implements MultiblockRecipe {
         @Override
         public @NotNull StreamCodec<RegistryFriendlyByteBuf, GPChemicalReactionRecipe> streamCodec() {
             return this.streamCodec;
+        }
+
+        public RecipeType<?> getType() {
+            return type;
         }
     }
 }

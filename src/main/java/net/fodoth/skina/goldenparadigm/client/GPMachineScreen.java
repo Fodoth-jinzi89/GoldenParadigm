@@ -14,6 +14,7 @@ import net.fodoth.skina.goldenparadigm.network.packet.C2SMachineOverclockPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SMachineParallelPacket;
 import net.fodoth.skina.goldenparadigm.util.GPDurationFormat;
 import net.fodoth.skina.goldenparadigm.util.GPNumberInput;
+import net.fodoth.skina.goldenparadigm.multiblock.port.compat.GPAspectNames;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -24,32 +25,31 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
+import mekanism.api.MekanismAPI;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
-import net.fodoth.skina.goldenparadigm.multiblock.port.compat.GPAspectNames;
 
 /**
- * Screen of the basic chemical reaction kettle.
+ * 基础化学反应釜的界面。
  *
- * <p>Every widget is drawn from the single {@code gt_multiblock_machine} sheet: the panel occupies
- * {@code (0, 0)..(210, 178)} and the sprites sit underneath it. Sprites keep transparent padding so
- * that their cells line up with the widgets they belong to, which is why the icons are always
- * blitted at their full cell size rather than at their visible pixel bounds.</p>
+ * <p>所有控件都从同一张 {@code gt_multiblock_machine} 图集绘制：面板占据
+ * {@code (0, 0)..(210, 178)}，贴图位于其下。贴图保留透明内边距，
+ * 使它们的格与所属控件对齐，因此图标总是按完整格尺寸绘制，而不是按可见像素边界。</p>
  *
- * <p>Two independent pieces of state drive the look of a button. The cell background follows the
- * mouse being held down, and the icon drawn on top follows the machine state the button toggles
- * (or, for the refresh and dismantle buttons, their own momentary or armed state).</p>
+ * <p>按钮的外观由两份互相独立的状态驱动。格背景跟随鼠标是否按下，
+ * 其上的图标跟随按钮所切换的机器状态（对刷新与拆除按钮则是它们自身的瞬时或待确认状态）。</p>
  */
 public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
 
     /**
-     * The panel sheet this window draws from.
+     * 本窗口绘制所用的面板图集。
      *
-     * <p>A method rather than a constant so a second machine can substitute its own art without
-     * duplicating the thousand lines of layout below: every coordinate is the same, only the
-     * pixels differ.</p>
+     * <p>做成方法而不是常量，使第二种机器可以替换自己的美术资源，而不必复制下面那上千行布局：
+     * 每个坐标都相同，只有像素不同。</p>
      */
     protected ResourceLocation texture() {
         return ResourceLocation.fromNamespaceAndPath(
@@ -63,42 +63,42 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
     private static final int TITLE_Y = 16;
     private static final int TITLE_WIDTH = 179;
 
-    /** The status line sits directly under the title, on the same left margin. */
+    /** 状态行紧贴标题下方，左边距相同。 */
     private static final int STATUS_Y = 27;
     private static final int STATUS_HEIGHT = 9;
 
     /**
-     * The output list occupies the free band between the status line and the player inventory.
+     * 输出列表占据状态行与玩家背包之间的空档带。
      *
-     * <p>Its width stops short of the energy trough, so the two never overlap.</p>
+     * <p>其宽度在能量槽之前截止，因此两者从不重叠。</p>
      */
     private static final int LIST_X = 15;
     private static final int LIST_Y = 38;
     /**
-     * The output band is wide and short: 140% of the old width at two thirds of its height.
+     * 输出带又宽又矮：宽度为旧宽度的 140%，高度为其三分之二。
      *
-     * <p>The extra width reaches past where the energy trough starts, which is fine because the
-     * trough sits well below it — the two no longer share a row once the band is this shallow.</p>
+     * <p>多出的宽度伸过了能量槽的起始位置，这没关系，因为能量槽远在它下方——
+     * 输出带这么浅之后两者已不再共用一行。</p>
      */
     private static final int LIST_WIDTH = 178;
     private static final int LIST_HEIGHT = 32;
     private static final int ROW_HEIGHT = 16;
     private static final int SLOT_SIZE = 16;
 
-    /** The output list's scroll rail: a bare track flush with the list's right edge. */
+    /** 输出列表的滚动轨：一条与列表右缘齐平的裸轨道。 */
     private static final int LIST_RAIL_WIDTH = 2;
     private static final int LIST_RAIL_MIN_MARKER = 8;
     private static final GPScrollRail LIST_RAIL = GPScrollRail.plain(
             LIST_X + LIST_WIDTH - 3, LIST_Y, LIST_RAIL_WIDTH, LIST_HEIGHT,
             0xFF373737, 0xFFC6C6C6, LIST_RAIL_MIN_MARKER);
-    /** Secondary lines are drawn smaller so two of them fit beside a 16 px slot. */
+    /** 次要行画得更小，使两行能并排放在 16 px 的槽旁。 */
     private static final float ROW_TEXT_SCALE = 0.7F;
     private static final int NAME_COLOUR = 0xFFAA00;
     private static final int RATE_COLOUR = 0xAAAAAA;
 
     private static final int ENERGY_X = 141;
     private static final int ENERGY_Y = 80;
-    /** Full width of the trough, as laid out in the sheet: 4 + 19 cells of 3 px. */
+    /** 能量槽的完整宽度，按图集布局：4 + 19 个 3 px 的格。 */
     private static final int ENERGY_WIDTH = 61;
     private static final int ENERGY_HEIGHT = GPEnergyTrough.HEIGHT;
     private static final int ENERGY_SPRITE_U = 80;
@@ -117,15 +117,14 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
     private static final int ADDON_ICON_V_DESTROY = 204;
     private static final int ADDON_ICON_V_BATCH = 217;
     /**
-     * The isolate icons sit on the sprite row directly below the batch pair.
+     * 隔离图标位于批次那一对图标正下方的贴图行。
      *
-     * <p>Each icon is a 13 px tall cell and the rows start 13 apart (191, 204, 217, 230), so the
-     * next cell starts at 230 even though its artwork only occupies the middle of that cell. Using
-     * the artwork's own top row instead would draw the icon flush against the button's upper edge
-     * while every other icon sits centred.</p>
+     * <p>每个图标是 13 px 高的格，各行相距 13（191、204、217、230），
+     * 因此下一个格从 230 开始，即使它的图案只占据该格的中部。
+     * 若改用图案自身的首行，图标会紧贴按钮上缘，而其他每个图标都是居中的。</p>
      */
     private static final int ADDON_ICON_V_ISOLATE = 230;
-    /** The two states reuse the same two sprite columns as the other buttons. */
+    /** 两种状态复用与其他按钮相同的两列贴图。 */
     private static final int ADDON_ICON_U_ISOLATE_OFF = ADDON_SPRITE_U;
     private static final int ADDON_ICON_U_ISOLATE_ON = ADDON_SPRITE_PRESSED_U;
 
@@ -143,34 +142,31 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
     private static final int SIDE_ICON_V_DISMANTLE = 211;
 
     /**
-     * The side pane, drawn outside the machine panel at its top right.
+     * 侧栏，画在机器面板之外、其右上角处。
      *
-     * <p>One sprite holds both states: the collapsed tab is the top left 22 by 26, and the expanded
-     * panel is the 62 by 41 block directly below it. Expanding therefore starts by revealing more of
-     * the same artwork rather than swapping pictures, which is also how the reference panel behaves —
-     * the collapsed tab and the expanded panel's corner line up exactly.</p>
+     * <p>一张贴图包含两种状态：折叠标签是左上 22 x 26 的部分，展开面板是紧随其下的
+     * 62 x 41 区块。因此展开是逐步露出同一张图的更多部分，而不是换图，
+     * 参考面板的行为也是如此——折叠标签与展开面板的角完全对齐。</p>
      */
     private static final ResourceLocation SIDEBAR_TEXTURE =
             ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID, "textures/gui/cc_1.png");
-    /** Origin: flush with the panel's right edge, at its top. Never overlaps the panel itself. */
+    /** 原点：与面板右缘、顶部齐平。绝不与面板本身重叠。 */
     private static final int SIDEBAR_X = PANEL_WIDTH;
     private static final int SIDEBAR_Y = 0;
     private static final int SIDEBAR_MIN_WIDTH = 22;
     private static final int SIDEBAR_MIN_HEIGHT = 26;
     private static final int SIDEBAR_MAX_WIDTH = 62;
     private static final int SIDEBAR_MAX_HEIGHT = 41;
-    /** Where the expanded artwork sits in the sheet. */
+    /** 展开图案在图集中的位置。 */
     private static final int SIDEBAR_EXPANDED_V = 26;
-    /** Pixels per frame, matching the reference panel's own expansion speed. */
+    /** 每帧像素数，与参考面板自身的展开速度一致。 */
     private static final int SIDEBAR_EXPAND_SPEED = 8;
     /**
-     * Where the control circuit's icon goes inside the pane.
+     * 控制电路图标在侧栏内的位置。
      *
-     * <p>The current artwork draws no slot of its own, so these are the places the frame leaves
-     * for it: the collapsed tab keeps its icon in the upper part of the small square, and the
-     * expanded panel in the wide band above its title bar. Each state gets its own offset because
-     * they are not at the same distance from the pane's corner, and the artwork is revealed from
-     * that corner as the pane opens.</p>
+     * <p>当前图案没有画出自己的槽，因此这些是边框为它留出的位置：折叠标签把图标放在小方块的
+     * 上半部，展开面板放在标题条上方那条宽带上。两种状态各有偏移，
+     * 因为它们到侧栏角的距离不同，而侧栏是自该角逐步现出的。</p>
      */
     private static final int SIDEBAR_SLOT_COLLAPSED_X = 1;
     private static final int SIDEBAR_SLOT_COLLAPSED_Y = 5;
@@ -179,43 +175,43 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
     private static final int SIDEBAR_SLOT_SIZE = 16;
 
     /**
-     * The readout beside the icon, right of it and left-aligned.
+     * 图标旁的读数，右对齐其左侧并左对齐排布。
      *
-     * <p>Text starts two pixels past the icon's right edge so the two do not touch, and the first
-     * line is nudged down to sit level with the icon's upper half rather than its very top.</p>
+     * <p>文本从图标右缘外两像素处开始，使两者不相碰；首行略微下移，
+     * 与图标的上半部齐平，而不是贴着它的顶端。</p>
      */
     private static final int SIDEBAR_TEXT_X = SIDEBAR_SLOT_EXPANDED_X + SIDEBAR_SLOT_SIZE + 2;
     private static final int SIDEBAR_TEXT_Y = SIDEBAR_SLOT_EXPANDED_Y + 1;
-    /* The two lines stop above the artwork's input band, which starts at {@link #SIDEBAR_FIELD_Y}. */
-    /** Line pitch at {@link #SIDEBAR_TEXT_SCALE}: the font is nine units tall, so ten clears it. */
+    /* 两行止于图案的输入带之上，该带从 {@link #SIDEBAR_FIELD_Y} 开始。 */
+    /** {@link #SIDEBAR_TEXT_SCALE} 下的行距：字体高九个单位，因此十个刚好让开。 */
     private static final int SIDEBAR_TEXT_LINE_HEIGHT = 10;
-    /** Smaller than a list row: the pane is a side note and this has to fit beside the icon. */
+    /** 比列表行更小：侧栏只是旁注，而这里要挤在图标旁。 */
     private static final float SIDEBAR_TEXT_SCALE = 0.65F;
-    /** Dark grey, matching the panel's own captions. */
+    /** 深灰色，与面板自己的说明文字一致。 */
     private static final int SIDEBAR_TEXT_COLOUR = 0x404040;
-    /** The circuit this pane describes, as written on the item. */
+    /** 本侧栏描述的电路，与物品上的写法一致。 */
     private static final String SIDEBAR_OVERCLOCK_RATIO = "4/2";
 
-    /** Vertical gap between the two panes' collapsed tabs. */
+    /** 两个侧栏折叠标签之间的垂直间距。 */
     private static final int SIDEBAR_STACK_STEP = SIDEBAR_MIN_HEIGHT + 2;
-    /** The parallel pane is nudged up by this much, so the two tabs read as one column. */
+    /** 并行侧栏上移这么多，使两个标签读作同一列。 */
     private static final int PARALLEL_PANE_OFFSET_Y = -2;
 
     /**
-     * The ceiling's input box, drawn by the artwork on its third band.
+     * 上限输入框，由图案的第三条带绘制。
      *
-     * <p>The black bar in the sprite is the field itself, so nothing here draws a frame: the box is
-     * placed inside it and left unbordered, exactly like the port window's own fields.</p>
+     * <p>贴图中的黑条就是输入框本身，因此这里不画边框：框被放在其中且不带边框，
+     * 与端口窗口自己的输入框完全一致。</p>
      */
     private static final int SIDEBAR_FIELD_X = 5;
     private static final int SIDEBAR_FIELD_Y = 25;
-    /** Exactly the artwork's black band: x 5..54, y 51..59 of the expanded block. */
+    /** 恰为图案的黑条：展开区块的 x 5..54、y 51..59。 */
     private static final int SIDEBAR_FIELD_WIDTH = 50;
     private static final int SIDEBAR_FIELD_HEIGHT = 9;
     private static final int SIDEBAR_FIELD_TEXT_COLOUR = 0xFFFFFF;
-    /** Matches the port window: dimmer while the box is not the one being edited. */
+    /** 与端口窗口一致：不是正在编辑的那个框时更暗。 */
     private static final int SIDEBAR_FIELD_INACTIVE_COLOUR = 0x8A8A8A;
-    /** Longest accepted text; enough for a full {@code int} with its grouping separators. */
+    /** 允许的最长文本；足够容纳带分组分隔符的完整 {@code int}。 */
     private static final int SIDEBAR_FIELD_LIMIT = 15;
 
     private static final int WIDGET_LOCK = 0;
@@ -227,23 +223,21 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
     private static final int WIDGET_DISMANTLE = 6;
     private static final int WIDGET_COUNT = 7;
 
-    /** The four addon switches, laid out in a row. */
+    /** 四个附加开关，排成一行。 */
     private static final GPButton.Sprite ADDON_PLATE =
             new GPButton.Sprite(ADDON_SPRITE_U, ADDON_SPRITE_V,
                     ADDON_WIDTH, ADDON_HEIGHT, ADDON_SPRITE_PRESSED_U);
-    /** The three side switches, which are a different shape from the addons. */
+    /** 三个侧面开关，形状与附加开关不同。 */
     private static final GPButton.Sprite SIDE_PLATE =
             new GPButton.Sprite(SIDE_SPRITE_U, SIDE_SPRITE_V,
                     SIDE_WIDTH, SIDE_HEIGHT, SIDE_SPRITE_PRESSED_U);
 
     /**
-     * Every switch on this window, in widget order.
+     * 本窗口上的每个开关，按控件顺序排列。
      *
-     * <p>One array rather than a set of hand-written hit tests: the drawing, the click handler and
-     * the tooltip all ask the same button whether the cursor is on it, so a plate can never be
-     * painted in one place and answer in another.</p>
+     * <p>用一个数组而不是一组手写命中检测：绘制、点击处理与提示都向同一个按钮询问光标是否在它上面，
+     * 因此一块底图绝不会在一处被画出却在另一处回应。</p>
      */
-    /** Where each switch sits; the wording is attached per window in the constructor. */
     private static final GPButton[] BUTTONS = {
             new GPButton(ADDON_PLATE, ADDON_PLATE, ADDON_X, ADDON_Y),
             new GPButton(ADDON_PLATE, ADDON_PLATE, ADDON_X + ADDON_STEP, ADDON_Y),
@@ -255,27 +249,26 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
     };
 
     /**
-     * The same switches, each carrying the sentence for the state it is in.
+     * 同样的开关，各自携带其当前状态对应的语句。
      *
-     * <p>Rebuilt per window because every answer is read from this window's menu. Same geometry as
-     * {@link #BUTTONS}, so a plate and the words about it cannot drift apart.</p>
+     * <p>每个窗口重建，因为每个答案都读自本窗口的菜单。几何与 {@link #BUTTONS} 相同，
+     * 因此底图与关于它的文字不会走散。</p>
      */
     private final GPButton[] tooltipped = new GPButton[WIDGET_COUNT];
 
-    /** The renaming box, drawn over the title strip. */
+    /** 重命名输入框，画在标题条上。 */
     private EditBox nameField;
 
     private final boolean[] held = new boolean[WIDGET_COUNT];
 
-    /** The dismantle button needs two clicks; the first one only arms the icon. */
+    /** 拆除按钮需要点击两次；第一次只是让图标进入待确认。 */
     private boolean dismantleArmed;
 
     /**
-     * One side pane: its own reveal state, its own box.
+     * 一个侧栏：自己的展开状态，自己的输入框。
      *
-     * <p>The two panes share their artwork and their layout, so they share the drawing code; only
-     * the icon, the two lines and the number they edit differ. Keeping the animated size per pane is
-     * what lets them be opened one at a time, which is how the reference behaves too.</p>
+     * <p>两个侧栏共用图案与布局，因此共用绘制代码；只有图标、两行文字与它们编辑的数字不同。
+     * 按侧栏保存动画尺寸，才能一次只展开一个，参考行为也是如此。</p>
      */
     private static final class Pane {
         boolean open;
@@ -284,7 +277,7 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
         int height = SIDEBAR_MIN_HEIGHT;
         @Nullable
         EditBox field;
-        /** The box plus the value sent to the server and not yet read back. */
+        /** 输入框，加上已发给服务器但尚未读回的值。 */
         @Nullable
         GPEchoField echo;
 
@@ -306,12 +299,12 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
         }
     }
 
-    /** Overclock pane, then parallel pane, top to bottom. */
+    /** 超频侧栏在上，并行侧栏在下。 */
     private final Pane overclockPane = new Pane();
     private final Pane parallelPane = new Pane();
     private final List<Pane> panes = List.of(this.overclockPane, this.parallelPane);
 
-    /** Scroll target and its eased value, both in rows, for the product list. */
+    /** 产物列表的滚动目标与其缓动值，均以行为单位。 */
     private double scrollTarget;
     private double scrollCurrent;
 
@@ -323,10 +316,10 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
     }
 
     /**
-     * Attaches each switch's wording.
+     * 为每个开关挂上措辞。
      *
-     * <p>Built once per window: the sentences read this window's menu, and a supplier keeps them
-     * current as the machine's state changes without rebuilding anything.</p>
+     * <p>每个窗口构建一次：语句读的是本窗口的菜单，而供应器让它们在机器状态变化时保持最新，
+     * 无需重建任何东西。</p>
      */
     private void buildSwitches() {
         this.tooltipped[WIDGET_LOCK] = BUTTONS[WIDGET_LOCK].withTooltip(
@@ -381,11 +374,10 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
     }
 
     /**
-     * Keeps the ceiling box showing what the machine will end up storing.
+     * 让上限输入框始终显示机器最终会保存的值。
      *
-     * <p>While a value is in flight the box keeps the sent text, because the machine still reports
-     * the previous one for a few ticks and echoing it back is what made the box flash. Once the
-     * machine agrees the pending flag clears and normal echoing resumes.</p>
+     * <p>值仍在途中时输入框保留已发送的文本，因为机器在若干 tick 内仍报告上一个值，
+     * 把它回显回去正是输入框闪烁的原因。一旦机器认可，待定标志清除，正常回显恢复。</p>
      */
     private void syncOverclockEcho() {
         echoPane(this.overclockPane, this.menu.getOverclockLimit(),
@@ -394,22 +386,22 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
                 this.menu.getMachineParallelCeiling());
     }
 
-    /** Writes a pane's stored number into its box, holding any value still in flight. */
+    /** 把侧栏保存的数字写进它的输入框，仍在途中的值保持不变。 */
     private void echoPane(Pane pane, int stored, int ceiling) {
         if (pane.echo == null) {
             return;
         }
-        // A stored value out of range is shown as the range, not as itself: removing an energy hatch
-        // lowers the ceiling, and the box must not keep offering a number the machine would refuse.
-        // Zero as a ceiling means "no ceiling" for the parallel box, which the component knows.
+        // 超出范围的保存值按范围显示，而不是按它自身：拆掉一个能源仓会降低上限，
+        // 输入框不得继续提供机器会拒绝的数字。
+        // 对并行框而言零作为上限表示"无上限"，组件知道这一点。
         pane.echo.echoNumber(stored, ceiling);
     }
 
     /**
-     * Builds a side pane's input box.
+     * 构建侧栏的输入框。
      *
-     * <p>Unbordered: the artwork draws the bar the box sits in. Two text colours, matching the port
-     * window — white while being edited, a dimmer grey otherwise.</p>
+     * <p>无边框：图案已画好框所在的黑条。两种文本颜色，与端口窗口一致——
+     * 编辑时为白色，其他时候为更暗的灰色。</p>
      */
     private EditBox makePaneField(String labelKey, int initial) {
         EditBox box = new EditBox(this.font, 0, 0,
@@ -420,7 +412,7 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
         box.setTextColor(SIDEBAR_FIELD_TEXT_COLOUR);
         box.setTextColorUneditable(SIDEBAR_FIELD_INACTIVE_COLOUR);
         box.setValue(GPNumberInput.group(initial));
-        // Typing only updates the box; the server hears about it on commit.
+        // 输入只更新输入框；服务器在提交时才得知。
         box.setResponder(value -> {
         });
         box.setVisible(false);
@@ -428,7 +420,7 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
         return box;
     }
 
-    /** Sends the typed name if it differs from what the machine reports. */
+    /** 若输入的名字与机器报告的不同则发送。 */
     private void commitName() {
         if (this.nameField == null) {
             return;
@@ -442,11 +434,10 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
     }
 
     /**
-     * Sends the typed ceiling, if it differs from what the machine reports.
+     * 若输入的上限与机器报告的不同则发送。
      *
-     * <p>Anything that does not parse as an integer is sent as {@code -1}, the unlimited value.
-     * That is the field's own default, so a garbled entry leaves the machine as it was rather than
-     * with a ceiling nobody meant.</p>
+     * <p>无法解析为整数的内容按 {@code -1} 发送，即不限制的值。那是输入框自己的默认值，
+     * 因此乱填的内容会让机器保持原样，而不是带上一个没人想要的上限。</p>
      */
     private void commitOverclock() {
         commitPane(this.overclockPane, -1, this.menu.getOverclockCeiling());
@@ -454,20 +445,18 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
     }
 
     /**
-     * Reads one pane's box and sends it.
+     * 读取一个侧栏的输入框并发送。
      *
-     * <p>{@code fallback} is the value a garbled entry becomes, and also the floor: anything below
-     * it is clamped rather than rejected, so the box always shows what will actually be stored. A
-     * value the box and the machine disagree on is exactly what made the control look dead.</p>
+     * <p>{@code fallback} 是乱填内容所变成的值，同时也是下限：低于它的值会被钳制而不是被拒，
+     * 因此输入框总是显示实际会被保存的值。输入框与机器意见不一致，正是让控件看起来失灵的原因。</p>
      */
     @SuppressWarnings("unused")
     private void commitPane(Pane pane, int fallback, int ceiling) {
         if (pane.echo == null) {
             return;
         }
-        // Capped at what the pane displays, so the box can never hold a number the machine would
-        // silently reduce anyway. The overclock pane's -1 means "automatic" and sits below every
-        // real ceiling, so a negative entry is passed through uncapped.
+        // 钳制到该侧栏显示的范围，使输入框绝不会保有机器反正会悄悄削减的数字。
+        // 超频侧栏的 -1 表示"自动"且低于任何真实上限，因此负值原样通过不钳制。
         int typed = pane.echo.value(fallback, ceiling);
         if (typed < 0) {
             typed = pane.echo.value(fallback, 0);
@@ -478,9 +467,8 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
             pane.field.setValue(normalised);
         }
 
-        // Always sent and always recorded: comparing with the stored value alone skips the case that
-        // matters, where the text clamps to what the machine already has, or where a correction
-        // follows a value that is still in flight.
+        // 总是发送、总是记录：仅与保存值比较会漏掉真正要紧的情况，
+        // 也就是文本被钳制成机器已有的值，或修正发生在某个仍在途中的值之后。
         pane.echo.sentValue(typed);
         PacketDistributor.sendToServer(pane == this.overclockPane
                 ? new C2SMachineOverclockPacket(this.menu.getMachinePos(), typed)
@@ -504,7 +492,7 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
         renderSidebar(graphics);
     }
 
-    /** Advances every pane's reveal by one frame. */
+    /** 让每个侧栏的展开推进一帧。 */
     private void updateSidebarSize() {
         for (Pane pane : this.panes) {
             pane.step();
@@ -512,12 +500,11 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
     }
 
     /**
-     * Advances the pane once per frame, before anything reads its size.
+     * 每帧在任何人读取其尺寸之前推进侧栏一次。
      *
-     * <p>Not inside {@code renderBg}: EMI asks for this screen's bounds in its own background pass,
-     * which runs before {@code renderBg} does. Stepping the size while drawing would therefore hand
-     * EMI the previous frame's size every time, and the panels would lag the artwork during the
-     * animation.</p>
+     * <p>不放在 {@code renderBg} 里：EMI 在自己的背景过程中查询本界面的边界，
+     * 而那早于 {@code renderBg}。若在绘制时推进尺寸，就会每次都把上一帧的尺寸交给 EMI，
+     * 动画期间面板会落后于图案。</p>
      */
     @Override
     public void containerTick() {
@@ -532,17 +519,16 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
     }
 
     /**
-     * Top edge of a pane, in panel coordinates.
+     * 侧栏的上边缘，以面板坐标计。
      *
-     * <p>The second pane is not merely stacked below the first: it is pushed down by however far
-     * the first one has opened. Otherwise an expanding pane would draw over its neighbour, and the
-     * two would overlap for the whole animation.</p>
+     * <p>第二个侧栏并不只是简单叠在第一个下方：它被下推了第一个已展开的距离。
+     * 否则展开中的侧栏会盖住邻居，两者会在整个动画期间重叠。</p>
      */
     private int paneTop(int index) {
         int top = SIDEBAR_Y + index * SIDEBAR_STACK_STEP;
         if (index > 0) {
             top += PARALLEL_PANE_OFFSET_Y;
-            // Everything the pane above has grown past its collapsed height pushes this one down.
+            // 上方侧栏超出其折叠高度增长了多少，就把这个下推多少。
             for (int above = 0; above < index; above++) {
                 top += this.panes.get(above).height - SIDEBAR_MIN_HEIGHT;
             }
@@ -554,8 +540,8 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
         int x = this.leftPos + SIDEBAR_X;
         int y = this.topPos + paneTop(index);
 
-        // The box lives on the artwork's third band, so it only appears once the pane has grown far
-        // enough to reveal that band. Any earlier and it would sit on the collapsed tab.
+        // 输入框位于图案的第三条带上，因此只有侧栏展开到露出那条带时它才出现。
+        // 更早的话它会压在折叠标签上。
         boolean bandVisible = pane.width >= SIDEBAR_FIELD_X + SIDEBAR_FIELD_WIDTH
                 && pane.height >= SIDEBAR_FIELD_Y + SIDEBAR_FIELD_HEIGHT;
         if (pane.field != null) {
@@ -567,18 +553,17 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
         }
 
         if (pane.collapsed()) {
-            // Settled shut: draw the collapsed tab from its own corner of the sheet, so it looks
-            // exactly like the reference rather than like a crop of the expanded one.
+            // 完全收起：从图集自己的角落绘制折叠标签，使它看起来与参考完全一致，
+            // 而不是展开图的一截。
             graphics.blit(SIDEBAR_TEXTURE, x, y, 0, 0,
                     SIDEBAR_MIN_WIDTH, SIDEBAR_MIN_HEIGHT);
             renderPaneIcon(graphics, pane, x + SIDEBAR_SLOT_COLLAPSED_X,
                     y + SIDEBAR_SLOT_COLLAPSED_Y);
             return;
         }
-        // Anywhere in between, reveal the expanded artwork up to the animated size.
+        // 中间任何状态，按动画尺寸露出展开图案。
         graphics.blit(SIDEBAR_TEXTURE, x, y, 0, SIDEBAR_EXPANDED_V, pane.width, pane.height);
-        // The expanded slot only exists once the artwork has grown past its corner; drawing it
-        // earlier would put the icon over the collapsed tab's own slot.
+        // 展开槽只有在图案长出它的角之后才存在；更早绘制会把图标放到折叠标签自己的槽上。
         if (pane.width >= SIDEBAR_SLOT_EXPANDED_X + SIDEBAR_SLOT_SIZE
                 && pane.height >= SIDEBAR_SLOT_EXPANDED_Y + SIDEBAR_SLOT_SIZE) {
             renderPaneIcon(graphics, pane, x + SIDEBAR_SLOT_EXPANDED_X,
@@ -587,35 +572,32 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
         }
     }
 
-    /** The pane's own icon: the 4/2 overclock circuit or the parallel one. */
+    /** 侧栏自己的图标：4/2 超频电路或并行电路。 */
     private void renderPaneIcon(GuiGraphics graphics, Pane pane, int x, int y) {
         graphics.renderItem(pane == this.overclockPane ? overclockIcon() : parallelIcon(), x, y);
     }
 
     /**
-     * The two figures beside the icon: the circuit's ratio, then its ceiling.
+     * 图标旁的两个数字：先是电路的比值，然后是它的上限。
      *
-     * <p>Only drawn once the pane is open. The collapsed tab is 22 px wide and its icon already
-     * takes 16 of them, so there is no room for text there at all — it would spill out of the
-     * frame.</p>
+     * <p>只在侧栏打开后绘制。折叠标签宽 22 px 而图标已占 16，那里根本没有文字空间——
+     * 文字会溢出边框。</p>
      *
-     * <p>Both lines share the list's 0.7 scale rather than the full font size: at 1.0 a single
-     * Chinese line is wider than the space between the icon and the frame, and the pane is a
-     * side note, not a place to shout.</p>
+     * <p>两行都用与列表相同的 0.7 缩放而不是完整字号：按 1.0 计算，
+     * 一行中文就比图标与边框之间的空间更宽，而侧栏只是旁注，不是大声宣告的地方。</p>
      */
     private void renderPaneReadout(GuiGraphics graphics, Pane pane, int originX, int originY) {
         int textX = originX + SIDEBAR_TEXT_X;
         int textY = originY + SIDEBAR_TEXT_Y;
 
-        // Both panes are two fixed lines: a title, then a caption naming what the box edits. Neither
-        // shows the stored number — the box beneath already does.
+        // 两个侧栏都是固定的两行：标题，然后是说明输入框编辑什么的副标题。
+        // 两者都不显示保存的数字——下面的输入框已经显示了。
         boolean overclock = pane == this.overclockPane;
         Component first = Component.translatable(overclock
                 ? "gui.goldenparadigm.chemical_reactor.sidebar.ratio"
                 : "gui.goldenparadigm.chemical_reactor.sidebar.parallel.title",
                 overclock ? ratioLabel() : Component.empty());
-        // The overclock pane reports the count its hatches actually pay for; the parallel pane names
-        // the ceiling this machine's hardware grants.
+        // 超频侧栏报告其仓库实际支付得起的级数；并行侧栏给出本机硬件提供的上限。
         Component second = overclock
                 ? Component.translatable("gui.goldenparadigm.chemical_reactor.sidebar.max",
                         String.valueOf(this.menu.getReachableOverclock()))
@@ -625,53 +607,50 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
         graphics.pose().translate(textX, textY, 0.0F);
         graphics.pose().scale(SIDEBAR_TEXT_SCALE, SIDEBAR_TEXT_SCALE, 1.0F);
         graphics.drawString(this.font, first, 0, 0, SIDEBAR_TEXT_COLOUR, false);
-        // A full line below the first: at this scale the font is nine units tall, so anything less
-        // would overlap.
+        // 首行下方空出完整一行：这个缩放下字体高九个单位，
+        // 再少就会重叠。
         graphics.drawString(this.font, second,
                 0, SIDEBAR_TEXT_LINE_HEIGHT, SIDEBAR_TEXT_COLOUR, false);
         graphics.pose().popPose();
     }
 
     /**
-     * The ratio this machine overclocks at, always {@code 4/2}.
+     * 本机超频所用的比值，恒为 {@code 4/2}。
      *
-     * <p>A fixed marking, not a live figure. Every overclock step quadruples the power bill and
-     * halves the time, so the ratio is the same 4/2 whatever step the run happens to be on — the
-     * steps shown beside it already count how many times it was applied. Scaling this label with the
-     * step count would claim the machine overclocks at a different rate than it does.</p>
+     * <p>固定标记，不是实时数字。每一级超频把电费翻四倍并把时间减半，
+     * 因此无论运行处于哪一级，比值都是 4/2——旁边的级数已经数了它被施加了多少次。
+     * 让这个标签随级数变化，会声称机器以与事实不同的速率超频。</p>
      */
     private Component ratioLabel() {
         return Component.literal(SIDEBAR_OVERCLOCK_RATIO);
     }
 
     /**
-     * The caption under the parallel pane's title, naming the copy ceiling.
+     * 并行侧栏标题下方的副标题，给出份数上限。
      *
-     * <p>Overridable because the ceiling is not the same on every machine: the basic kettle has a
-     * single parallel part, while the advanced one grants four copies per voltage tier it can
-     * reach, so its figure moves with the hatches.</p>
+     * <p>可覆写，因为上限并非每台机器相同：基础反应釜只有一个并行部件，
+     * 而高级反应釜每达到一个电压等级给四份，因此它的数字随仓库变化。</p>
      */
     protected Component parallelCeilingLabel() {
         return Component.translatable("gui.goldenparadigm.chemical_reactor.sidebar.parallel.max");
     }
 
-    /** A stand-in stack for the 4/2 overclock control circuit, so no real stack is needed. */
+    /** 4/2 超频控制电路的替身栈，因此不需要真实物品。 */
     private static ItemStack overclockIcon() {
         return new ItemStack(GPMultiblockBlocks.CONTROL_CIRCUIT_OVERCLOCK_4_2.get());
     }
 
     /**
-     * The icon for the parallel pane.
+     * 并行侧栏的图标。
      *
-     * <p>Overridable because the part that grants parallelism is not the same part on every
-     * machine: the basic kettle ships the single-parallel circuit, while the advanced one ships the
-     * fourfold one and caps parallelism by voltage tier.</p>
+     * <p>可覆写，因为授予并行的部件并非每台机器相同：基础反应釜配单个并行的电路，
+     * 而高级反应釜配四倍的电路，并按电压等级限制并行。</p>
      */
     protected ItemStack parallelIcon() {
         return new ItemStack(GPMultiblockBlocks.CONTROL_CIRCUIT_PARALLEL_1.get());
     }
 
-    /** The pane whose icon is under the cursor, or {@code null}. */
+    /** 光标下的图标所属的侧栏，或 {@code null}。 */
     @Nullable
     private Pane paneIconAt(double mouseX, double mouseY) {
         double x = mouseX - this.leftPos;
@@ -694,7 +673,7 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
         return null;
     }
 
-    /** The pane whose input box is under the cursor, or {@code null}. */
+    /** 光标下的输入框所属的侧栏，或 {@code null}。 */
     @Nullable
     private Pane paneFieldAt(double mouseX, double mouseY) {
         for (Pane pane : this.panes) {
@@ -707,11 +686,10 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
     }
 
     /**
-     * The area this screen occupies, side pane included.
+     * 本界面占据的区域，含侧栏。
      *
-     * <p>EMI lays its own panels out around the space a screen reports, so the pane has to be in
-     * there or the recipe list is drawn straight over it. Both the animated size and the panel
-     * itself are reported, in screen coordinates.</p>
+     * <p>EMI 围绕界面报告的空间来排布自己的面板，因此侧栏必须计入，
+     * 否则配方列表会直接画在它上面。动画尺寸与面板本身都要报告，使用界面坐标。</p>
      */
     public int sidebarRight() {
         int widest = SIDEBAR_MIN_WIDTH;
@@ -744,19 +722,18 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
     }
 
     /**
-     * The four addon switches.
+     * 四个附加开关。
      *
-     * <p>A plate shows the press, not the setting: it lights while the cursor is held down on it,
-     * and the icon on top says which way the switch is. Dragging off a held button releases the
-     * plate, the way a button behaves.</p>
+     * <p>底图表现的是按下，而不是设置：光标在其上按住时点亮，
+     * 上面的图标说明开关处于哪一侧。按住时把光标拖开会松开底图，与按钮的行为一致。</p>
      */
     private void renderAddonButtons(GuiGraphics graphics, int mouseX, int mouseY) {
         for (int index = 0; index < ADDON_COUNT; index++) {
             GPButton button = BUTTONS[index];
             boolean pressed = this.held[index] && button.hits(mouseX, mouseY, this.leftPos, this.topPos);
             if (index == WIDGET_ISOLATE) {
-                // Its two icons live on their own sprite row and differ by column, not by the
-                // pressed/resting pair the other three use.
+                // 它的两个图标位于自己的贴图行，按列区分，
+                // 而不是其他三个使用的按下/静止那一对。
                 int iconU = this.menu.isIsolateInput() ? ADDON_ICON_U_ISOLATE_ON : ADDON_ICON_U_ISOLATE_OFF;
                 button.draw(graphics, texture(), pressed, iconU, ADDON_ICON_V_ISOLATE,
                         this.leftPos, this.topPos);
@@ -779,12 +756,12 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
     }
 
     private void renderSideButtons(GuiGraphics graphics, int mouseX, int mouseY) {
-        // The refresh switch doubles as a spinner: its held flag drives the icon column too, so the
-        // icon is passed in rather than derived here.
+        // 刷新开关兼作转动指示：它的按住标志也驱动图标列，
+        // 因此图标由外部传入而不是在此推导。
         renderSideButton(graphics, WIDGET_REFRESH,
                 this.held[WIDGET_REFRESH] ? 1 : 0, SIDE_ICON_V_REFRESH, mouseX, mouseY);
-        // Sprite column 0 holds the green arrow and column 1 the yellow pause mark, so a running
-        // machine shows the arrow and a stopped one the pause mark.
+        // 贴图第 0 列是绿色箭头，第 1 列是黄色暂停标记，
+        // 因此运行中的机器显示箭头，停止的显示暂停标记。
         renderSideButton(graphics, WIDGET_RUNNING,
                 this.menu.isRunning() ? 0 : 1, SIDE_ICON_V_RUNNING, mouseX, mouseY);
         renderSideButton(graphics, WIDGET_DISMANTLE,
@@ -802,21 +779,19 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
 
     @Override
     protected void renderLabels(@NotNull GuiGraphics graphics, int mouseX, int mouseY) {
-        // The name is an editable box now, so it is drawn by the widget pass rather than here.
-        // Painting it here as well would show the old name underneath the field being typed into.
+        // 名称现在是可编辑输入框，因此由控件过程绘制而不是在这里绘制。
+        // 若在此也画一次，正在输入的框下面会露出旧名字。
         renderStatusLine(graphics);
     }
 
     /**
-     * Draws text inside {@code availableWidth}, scrolling it when it is wider.
+     * 在 {@code availableWidth} 内绘制文本，超宽时滚动。
      *
-     * <p>Shared by everything that can overflow: the machine name, the status line — whose
-     * {@code elapsed / total} pair grows with the recipe — and the product rows. Scrolling rather
-     * than clipping keeps the information readable instead of silently dropping its tail.</p>
+     * <p>所有可能溢出的地方共用：机器名、状态行——其 {@code 已用 / 总长} 一对数字会随配方增长——
+     * 以及产物行。滚动而不是裁剪，使信息保持可读，而不是悄悄丢掉尾部。</p>
      *
-     * <p>The offset comes from the wall clock, so the speed does not depend on the frame rate, and
-     * the copy drawn one cycle behind makes the loop seamless. Coordinates are whatever the current
-     * pose uses, which is why the scaled product rows can call this unchanged.</p>
+     * <p>偏移取自墙上时钟，因此速度不依赖帧率，而晚一个周期绘制的那一份让循环无缝衔接。
+     * 坐标就是当前姿态所用的坐标，因此缩放后的产物行可以原样调用这里。</p>
      */
     private void drawMarquee(GuiGraphics graphics, Component text, int x, int y,
                             int availableWidth, int colour) {
@@ -824,11 +799,10 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
     }
 
     /**
-     * The "running" line, with the channel appended when one is known.
+     * "运行中"那一行，已知频道时附上频道。
      *
-     * <p>One machine can serve several channel groups, so naming the active one is what tells the
-     * player which production line the progress belongs to. A craft that began before any channel
-     * existed has none, and the line then reads exactly as it did before this feature.</p>
+     * <p>一台机器可以服务多个频道组，因此指出当前生效的那个才能告诉玩家进度属于哪条产线。
+     * 在任何频道存在之前开始的合成没有频道，那一行的读法与加入该功能之前完全一致。</p>
      */
     private Component processingLine() {
         Component progress = GPDurationFormat.format(this.menu.getRecipeProgress());
@@ -842,11 +816,10 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
     }
 
     /**
-     * Draws the machine state directly under the title.
+     * 在标题正下方绘制机器状态。
      *
-     * <p>The colour carries the meaning as much as the words do: anything red needs the player's
-     * attention, yellow is work in progress, green and white are healthy. While a reaction runs the
-     * line also counts up, so the player can tell a slow recipe from a stalled one.</p>
+     * <p>颜色与文字同样承载含义：红色需要玩家注意，黄色是正在进行的工作，绿色与白色是正常。
+     * 反应运行期间该行还会走动，使玩家能分辨配方慢还是卡住。</p>
      */
     private void renderStatusLine(GuiGraphics graphics) {
         GPReactorStatus status = this.menu.getStatus();
@@ -857,30 +830,30 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
             case NO_ENERGY -> Component.translatable("gui.goldenparadigm.chemical_reactor.status.no_energy");
             case BROKEN_STRUCTURE ->
                     Component.translatable("gui.goldenparadigm.chemical_reactor.status.broken_structure");
-            // STARTING is reserved for later; until something sets it, it reads as the idle case.
+            // STARTING 留给以后；在有人设置它之前，它按空闲情形显示。
             case STARTING, OTHER ->
                     Component.translatable("gui.goldenparadigm.chemical_reactor.status.other");
-            // The message names the figure the cheapest rejected recipe asked for, so the player
-            // knows how much more power to install instead of only that something is missing.
+            // 消息会给出最便宜的被拒配方所要求的数字，
+            // 使玩家知道自己该再装多少电，而不只是知道少了点什么。
             case INSUFFICIENT_ENERGY_HATCH -> Component.translatable(
                     "gui.goldenparadigm.chemical_reactor.status.insufficient_energy_hatch",
                     GPEnergyFormat.formatExpandedWithUnit(this.menu.getRefusedCost(), "FE/t"));
         };
 
         int colour = switch (status) {
-            // Yellow is the resting state: the machine is healthy but doing nothing.
+            // 黄色是静息状态：机器正常但没有做事。
             case IDLE -> 0xFFFF55;
-            // Green is the only state in which work is actually happening.
+            // 绿色是唯一真正有工作在进行的状态。
             case PROCESSING -> 0x55FF55;
             case STARTING -> 0xFFFFFF;
-            // Everything else is a stop the player has to act on.
+            // 其余都是需要玩家处理的停机。
             case OFF, NO_ENERGY, BROKEN_STRUCTURE, OTHER, INSUFFICIENT_ENERGY_HATCH -> 0xFF5555;
         };
 
         graphics.enableScissor(this.leftPos + TITLE_X, this.topPos + STATUS_Y,
                 this.leftPos + TITLE_X + TITLE_WIDTH, this.topPos + STATUS_Y + STATUS_HEIGHT);
-        // Scrolls rather than clips: the processing line carries two durations and can outgrow the
-        // panel, and a cut-off time would be worse than none.
+        // 滚动而不是裁剪：运行中的那一行带两个时长，可能超出面板，
+        // 而截断的时间比没有更糟。
         drawMarquee(graphics, text, TITLE_X, STATUS_Y, TITLE_WIDTH, colour);
         graphics.disableScissor();
 
@@ -890,12 +863,11 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
     }
 
     /**
-     * Lists what the running reaction will produce, one entry per row.
+     * 列出正在进行的反应将产出的东西，每行一个条目。
      *
-     * <p>The figures arrive from the server already resolved, so this method only has to lay them
-     * out: the stack on the left, its name and per-craft amount above the rate below. Rows are
-     * clipped to the band and can be scrolled with the wheel, because a reaction may produce more
-     * than fits.</p>
+     * <p>数字由服务器解析好后送达，因此本方法只需排布：左边是物品，
+     * 上面是名称与每份用量，下面是速率。行被裁剪到该带内并可用滚轮滚动，
+     * 因为一次反应可能产出超过容量。
      */
     private void renderProducts(GuiGraphics graphics) {
         List<GPReactionProducts.Line> lines = this.products();
@@ -903,16 +875,15 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
             return;
         }
 
-        // Scissor is in window coordinates and ignores the pose; everything drawn below uses panel
-        // coordinates, because renderLabels has already translated the pose to the panel origin.
+        // 裁剪使用窗口坐标且忽略姿态；下面绘制的一切都使用面板坐标，
+        // 因为 renderLabels 已把姿态平移到面板原点。
         graphics.enableScissor(this.leftPos + LIST_X, this.topPos + LIST_Y,
                 this.leftPos + LIST_X + LIST_WIDTH, this.topPos + LIST_Y + LIST_HEIGHT);
 
         double offset = this.scroll() * ROW_HEIGHT;
         for (int index = 0; index < lines.size(); index++) {
             int rowY = (int) Math.round(LIST_Y + index * (double) ROW_HEIGHT - offset);
-            // Skip rows that are entirely outside the band; the scissor would clip them anyway, but
-            // this avoids laying out text nobody can see.
+            // 跳过完全在带外的行；裁剪本来也会处理，但这样可省去排布无人可见的文字。
             if (rowY + ROW_HEIGHT <= LIST_Y || rowY >= LIST_Y + LIST_HEIGHT) {
                 continue;
             }
@@ -928,12 +899,12 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
         this.renderProductIcon(graphics, stack, LIST_X, rowY);
 
         int textX = LIST_X + SLOT_SIZE + 2;
-        // The row is drawn scaled, so the width it may use is converted back into unscaled units;
-        // otherwise a long name would scroll past the visible edge instead of stopping at it.
+        // 该行是缩放绘制的，因此可用宽度要换算回未缩放的单位；
+        // 否则长名字会滚过可见边缘而不是在那里停住。
         int textWidth = (int) ((LIST_WIDTH - SLOT_SIZE - 4) / ROW_TEXT_SCALE);
 
-        // Nested inside the list's own scissor, so a scrolling row stays off the icon: without this
-        // the text would slide across the slot as it travels.
+        // 嵌在列表自己的裁剪之内，使滚动的行不压到图标上：
+        // 否则文字在移动时会滑过槽。
         graphics.enableScissor(this.leftPos + textX, this.topPos + rowY,
                 this.leftPos + LIST_X + LIST_WIDTH, this.topPos + rowY + ROW_HEIGHT);
         graphics.pose().pushPose();
@@ -941,77 +912,74 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
         graphics.pose().scale(ROW_TEXT_SCALE, ROW_TEXT_SCALE, 1.0F);
         drawMarquee(graphics, productName(stack, line.amountPerCraft()), 0, 0,
                 textWidth, NAME_COLOUR);
-        // The second line starts a full line below the first: at this scale the font is nine units
-        // tall, so anything less would overlap.
+        // 第二行从第一行下方完整一行处开始：这个缩放下字体高九个单位，
+        // 再少就会重叠。
         drawMarquee(graphics, rateText(line), 0, 9, textWidth, RATE_COLOUR);
         graphics.pose().popPose();
         graphics.disableScissor();
     }
 
     /**
-     * Draws one output stack.
+     * 绘制一个产物栈。
      *
-     * <p>Items are drawn directly, which needs no optional mod. Essentia is drawn through
-     * Thaumcraft's own aspect renderer for the same reason: it is not an EMI ingredient unless scex
-     * is installed, so routing it through EMI left the cell blank on a pack without that mod.
-     * Fluids, chemicals and AE keys go through the EMI conversion the recipe pages use, so a key
-     * renders exactly as it does there; that path is skipped when EMI is absent rather than failing
-     * the whole screen.</p>
+     * <p>物品直接绘制，不需要任何可选模组。要素出于同样的理由经由神秘时代自己的要素渲染器绘制：
+     * 除非装了 scex，它并不是 EMI 材料，因此走 EMI 会让未装该模组的整合包中的格子一片空白。
+     * 流体、化学品与 AE 键经由配方页所使用的 EMI 转换，因此渲染效果与那里完全一致；
+     * EMI 缺席时该路径被跳过，而不是让整个界面失败。</p>
      */
-    private void renderProductIcon(GuiGraphics graphics, GPReactionStack stack, int x, int y) {
-        // The amount is printed as text beside the icon, so the cell carries the picture alone.
+    private void renderProductIcon(GuiGraphics graphics, GPReactionStack stack, @SuppressWarnings("SameParameterValue") int x, int y) {
+        // 数量以文本形式印在图标旁，因此格子只承载图像。
         GPStackCell.draw(graphics, this.font, stack, x, y, false);
     }
 
-    /** Name and per-craft amount, e.g. {@code Coal × 8} or {@code Water 1000 mB}. */
+    /** 名称与每份用量，例如 {@code Coal × 8} 或 {@code Water 1000 mB}。 */
     private static Component productName(GPReactionStack stack, long amount) {
         Component name = switch (stack.kind()) {
             case ITEM -> stack.toItemStack().getHoverName();
             case FLUID -> stack.toFluidStack().getHoverName();
-            // Essentia's own name is a Thaumcraft string, not a translation key this build owns, so
-            // it is read through the aspect when the mod is there and the tag is the fallback.
+            // 要素自己的名字是神秘时代的字符串，而不是本构建拥有的翻译键，
+            // 因此该模组在场时经要素读取，否则以标签兜底。
             case ESSENTIA -> essentiaName(stack);
-            // Mekanism names a chemical through its holder, which carries the translation key, so
-            // going through it is what makes the label readable instead of a raw id.
+            // 通用机械通过其 holder 命名化学品，holder 携带翻译键，
+            // 因此走它能让标签可读，而不是一串原始 id。
             case CHEMICAL -> chemicalName(stack);
-            // AE keys carry no portable display name here, so the id is the honest fallback.
+            // AE 键在此没有可移植的显示名，因此 id 是最诚实的兜底。
             case AE -> Component.literal(stack.id().getPath());
         };
-        // Amounts are grouped for the same reason rates are: a large batch is unreadable otherwise.
+        // 数量分组显示，理由与速率相同：大批次否则无法阅读。
         String size = GPEnergyFormat.formatExpanded(amount);
         return switch (stack.kind()) {
             case ITEM -> Component.literal("").append(name).append(" × " + size);
-            // Only fluids and chemicals are measured in millibuckets; essentia counts in whole
-            // aspect units, so appending "mB" there would be wrong.
+            // 只有流体与化学品以毫桶计；要素按完整的要素单位计，
+            // 因此在那里追加 "mB" 是错的。
             case FLUID, CHEMICAL -> Component.literal("").append(name).append(" " + size + " mB");
             default -> Component.literal("").append(name).append(" " + size);
         };
     }
 
     /**
-     * A chemical's display name.
+     * 化学品的显示名。
      *
-     * <p>Read through Mekanism's holder rather than built from the id, so the label is the same
-     * translated name the mod uses everywhere else. Guarded because {@code MekanismAPI} is only on
-     * the classpath when Mekanism is installed; without it the id path is the fallback.</p>
+     * <p>经通用机械的 holder 读取而不是由 id 构建，使标签与模组其他地方使用的翻译名一致。
+     * 加了保护，因为只有装了通用机械时 {@code MekanismAPI} 才在类路径上；没有它则退回 id 路径。</p>
      */
     private static Component chemicalName(GPReactionStack stack) {
         try {
-            var holder = mekanism.api.MekanismAPI.CHEMICAL_REGISTRY.getHolder(stack.id()).orElse(null);
+            var holder = MekanismAPI.CHEMICAL_REGISTRY.getHolder(stack.id()).orElse(null);
             if (holder != null) {
                 return holder.value().getTextComponent();
             }
         } catch (NoClassDefFoundError | RuntimeException absent) {
-            // Mekanism absent, or the id names a chemical this pack does not ship.
+            // 通用机械缺席，或该 id 指向本整合包未提供的化学品。
         }
         return Component.literal(stack.id().getPath());
     }
 
     /**
-     * An essentia entry's display name.
+     * 要素条目的显示名。
      *
-     * <p>Guarded: {@code Aspect} is a Thaumcraft class, and this screen loads whether or not the
-     * mod is installed. Without it the raw tag is shown, which is still unambiguous.</p>
+     * <p>加了保护：{@code Aspect} 是神秘时代的类，而本界面无论该模组是否安装都会加载。
+     * 没有它时显示原始标签，那至少不含歧义。</p>
      */
     private static Component essentiaName(GPReactionStack stack) {
         String tag = stack.essentiaTag();
@@ -1027,10 +995,10 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
     }
 
     /**
-     * Production rate in the unit the machine already uses: per second.
+     * 用机器自己已经在用的单位表示产率：每秒。
      *
-     * <p>Only fluids and chemicals are measured in millibuckets. Items count in whole items, and
-     * essentia counts in whole aspect units, so printing "mB" for those would be wrong.</p>
+     * <p>只有流体与化学品以毫桶计。物品按整个物品计，要素按完整的要素单位计，
+     * 因此为它们打印 "mB" 是错的。</p>
      */
     private static Component rateText(GPReactionProducts.Line line) {
         String rate = formatRate(line.perSecond());
@@ -1042,18 +1010,17 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
     }
 
     /**
-     * Formats a rate with the precision its magnitude deserves.
+     * 按数值量级给出合适精度的速率格式。
      *
-     * <p>One integer digit keeps two decimals, two digits keep one, and three or more are rounded to
-     * a whole number: {@code 1.25}, {@code 12.5}, {@code 125}. More precision than that is noise at
-     * this size, and fewer digits would make a slow reaction read as zero.</p>
+     * <p>一位整数保留两位小数，两位整数保留一位，三位及以上取整：{@code 1.25}、{@code 12.5}、{@code 125}。
+     * 再多精度在这个尺寸下只是噪声，更少的位数会让慢反应读作零。</p>
      *
-     * <p>A large rate is grouped the way the player's language groups numbers, so
-     * {@code 100000000} reads as {@code 100,000,000} instead of an unbroken run of digits.</p>
+     * <p>较大的速率按玩家语言的分组方式显示，因此 {@code 100000000} 读作 {@code 100,000,000}，
+     * 而不是一串不断的数字。</p>
      */
     private static String formatRate(double rate) {
-        // Round to the finest precision first: the tier depends on how many integer digits the value
-        // ends up with, and rounding can change that (9.999 becomes 10, which is a two digit rate).
+        // 先按最细精度取整：小数位数取决于该值最终有几位整数，
+        // 而取整可能改变这一点（9.999 变成 10，即两位整数的速率）。
         double rounded = Math.round(rate * 100.0D) / 100.0D;
         double magnitude = Math.abs(rounded);
         int integerDigits = magnitude < 1.0D ? 1 : (int) Math.floor(Math.log10(magnitude)) + 1;
@@ -1063,38 +1030,39 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
             return GPEnergyFormat.formatExpanded(Math.round(rounded));
         }
 
-        String text = String.format(java.util.Locale.ROOT, "%." + decimals + "f", rounded);
+        String text = BigDecimal.valueOf(rounded)
+                .setScale(decimals, RoundingMode.HALF_UP)
+                .toPlainString();
         int dot = text.indexOf('.');
         if (dot < 0) {
             return GPEnergyFormat.formatExpanded(Math.round(rounded));
         }
         long whole = Long.parseLong(text.substring(0, dot));
-        // Grouping applies to the integer half only; the fraction is kept exactly as formatted.
+        // 分组只作用于整数部分；小数部分原样保留。
         return GPEnergyFormat.formatExpanded(whole) + text.substring(dot);
     }
 
-    /** Scrollbar for the output list, drawn only when the rows do not all fit. */
+    /** 输出列表的滚动条，只在行数不能全部显示时绘制。 */
     private void renderListScrollbar(GuiGraphics graphics, int rowCount) {
         int visibleRows = Math.max(1, LIST_HEIGHT / ROW_HEIGHT);
         if (rowCount <= visibleRows) {
             return;
         }
-        // Drawn from renderLabels, whose pose is already shifted to the panel origin, so the rail's
-        // own panel coordinates need no further offset.
+        // 由 renderLabels 绘制，其姿态已平移到面板原点，
+        // 因此轨道自身的面板坐标无需再偏移。
         LIST_RAIL.draw(graphics, rowCount, visibleRows, (int) Math.round(this.scrollTarget), 0, 0);
     }
 
-    /** Current product list for this machine, read from the client cache. */
+    /** 本机当前的产物列表，读自客户端缓存。 */
     private List<GPReactionProducts.Line> products() {
         BlockPos pos = this.menu.getMachinePos();
         return pos == null ? List.of() : GPReactionProducts.get(pos.asLong());
     }
 
     /**
-     * Scroll position, eased toward the target so the wheel glides instead of jumping.
+     * 滚动位置，向目标缓动，使滚轮滑动而不是跳变。
      *
-     * <p>The visible rows are computed from the real list length, so a short list cannot be scrolled
-     * past its end.</p>
+     * <p>可见行数按真实列表长度计算，因此短列表无法滚过末尾。</p>
      */
     private double scroll() {
         int rowCount = this.products().size();
@@ -1105,7 +1073,7 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
         return this.scrollCurrent;
     }
 
-    /** Wheel over the list area scrolls the product rows. */
+    /** 在列表区域滚动滚轮时滚动产物行。 */
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (this.menu.getStatus() == GPReactorStatus.PROCESSING
@@ -1120,13 +1088,11 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
     }
 
     /**
-     * Draws the item tooltip, which the container screen does not do on its own here.
+     * 绘制物品提示，容器界面在这里不会自己绘制它。
      *
-     * <p>This build of {@code AbstractContainerScreen.render} never calls its own
-     * {@code renderTooltip}: the deferred tooltip is only flushed by
-     * {@code Screen.renderWithTooltip}, which container screens do not go through. A container
-     * screen therefore has to ask for the tooltip explicitly, otherwise nothing shows up over the
-     * slots at all.</p>
+     * <p>本构建的 {@code AbstractContainerScreen.render} 从不调用自己的 {@code renderTooltip}：
+     * 延迟的提示只由 {@code Screen.renderWithTooltip} 冲刷，而容器界面不走那条路径。
+     * 因此容器界面必须显式请求提示，否则槽上什么都不会显示。</p>
      */
     @Override
     public void render(@NotNull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
@@ -1148,14 +1114,14 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
         renderButtonTooltip(graphics, mouseX, mouseY);
     }
 
-    /** Explains whichever button the cursor is over; the icons alone are not self-evident. */
+    /** 解释光标所在的按钮；单看图标并不自明。 */
     private void renderButtonTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
-        // The switches explain themselves; the first one under the cursor wins.
+        // 开关自己解释自己；光标下的第一个生效。
         GPButton.renderTooltips(graphics, this.font, List.of(this.tooltipped),
                 mouseX, mouseY, this.leftPos, this.topPos);
 
-        // Only the icon itself explains itself; the rest of a pane is just a container, so it shows
-        // no tooltip at all.
+        // 只有图标本身解释自己；侧栏其余部分只是容器，
+        // 因此完全不显示提示。
         Pane iconPane = paneIconAt(mouseX, mouseY);
         if (iconPane != null) {
             graphics.renderTooltip(this.font, Component.translatable(iconPane == this.overclockPane
@@ -1165,7 +1131,7 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
             return;
         }
 
-        // Each box names what it edits, so the two panes' identical layouts stay tellable apart.
+        // 每个输入框说明它编辑什么，使两个侧栏相同的布局仍能区分。
         Pane fieldPane = paneFieldAt(mouseX, mouseY);
         if (fieldPane != null) {
             graphics.renderTooltip(this.font, Component.translatable(
@@ -1176,7 +1142,7 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
             return;
         }
 
-        // The trough has no text of its own, so its numbers are only readable here.
+        // 能量槽自己没有文字，因此它的数字只能在这里读到。
         if (inside(mouseX - this.leftPos, mouseY - this.topPos,
                 ENERGY_X, ENERGY_Y, ENERGY_WIDTH, ENERGY_HEIGHT)) {
             graphics.renderTooltip(this.font,
@@ -1185,7 +1151,7 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
         }
     }
 
-    /** Stored and capacity, plus the total the input ports can accept per tick. */
+    /** 存储与容量，加上输入端口每 tick 可接受的总量。 */
     private List<Component> energyTooltip() {
         return List.of(
                 Component.translatable("gui.goldenparadigm.chemical_reactor.energy",
@@ -1196,11 +1162,10 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
     }
 
     /**
-     * The lock button's tooltip: its state, plus the pinned recipe id once there is one.
+     * 锁定按钮的提示：它的状态，以及已有固定配方时的配方 id。
      *
-     * <p>The id is appended only while a recipe is actually pinned. Saying "locked, nothing pinned
-     * yet" would be noise — the state line already covers that, and the id appears as soon as a
-     * craft starts. The id is drawn in grey so it reads as reference data rather than a label.</p>
+     * <p>只有在确实固定了配方时才附加 id。提示"已锁定，尚未固定"只是噪声——
+     * 状态行已经说明了，而合成一开始 id 就会出现。id 用灰色绘制，使它读作参考数据而不是标签。</p>
      */
     private Component lockTooltip() {
         Component state = Component.translatable(this.menu.isLockRecipe()
@@ -1224,17 +1189,16 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        // A click anywhere but the name box commits it, so a rename lands without closing the window.
+        // 除名字框外的任何点击都会提交它，因此重命名不必关闭窗口就能生效。
         if (this.nameField != null && !this.nameField.isMouseOver(mouseX, mouseY)) {
             commitName();
         }
-        // A click outside every pane box commits them all, the same way the name box behaves.
+        // 点击任何侧栏输入框之外会提交全部，与名字框的行为相同。
         if (paneFieldAt(mouseX, mouseY) == null) {
             commitOverclock();
         }
-        // Only the icon toggles the pane. The rest of it is a container the player may want to
-        // click through — the ceiling box lives in there, and a click meant for it must not also
-        // fold the pane away.
+        // 只有图标可切换侧栏。其余部分是一个容器，玩家可能想点击穿透过去——
+        // 上限输入框就在里面，一次冲着它的点击不能同时把侧栏收起来。
         Pane clicked = paneIconAt(mouseX, mouseY);
         if (button == 0 && clicked != null) {
             clicked.open = !clicked.open;
@@ -1251,18 +1215,17 @@ public class GPMachineScreen extends AbstractContainerScreen<GPMachineMenu> {
     }
 
     /**
-     * Commits the name on Enter, which is what a player expects from a text box.
+     * 回车时提交名字，这是玩家对文本框的预期。
      *
-     * <p>Escape keeps its usual meaning of closing the window, so the name is still committed by
-     * {@link #onClose} on the way out.</p>
+     * <p>Esc 保留关闭窗口的通常含义，因此退出时名字仍会由 {@link #onClose} 提交。</p>
      */
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if ((keyCode == 257 || keyCode == 335)
                 && this.nameField != null && this.nameField.isFocused()) {
             commitName();
-            // Through the screen: it owns the focus pointer, and clearing only the field leaves it
-            // pointing here, which makes the field unclickable afterward.
+            // 通过界面提交：焦点指针由它持有，只清除输入框会让指针仍指向这里，
+            // 之后该框就无法点击了。
             this.setFocused(null);
             return true;
         }

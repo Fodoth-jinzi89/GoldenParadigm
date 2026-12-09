@@ -1,6 +1,8 @@
 package net.fodoth.skina.goldenparadigm;
 
 import com.mojang.logging.LogUtils;
+import net.fodoth.skina.goldenparadigm.config.GPConfigScreen;
+import net.fodoth.skina.goldenparadigm.config.GPConfigState;
 import net.fodoth.skina.goldenparadigm.config.GPMultiblockConfig;
 import net.fodoth.skina.goldenparadigm.multiblock.GPMultiblockBlocks;
 import net.fodoth.skina.goldenparadigm.multiblock.GPBlocks;
@@ -10,13 +12,18 @@ import net.fodoth.skina.goldenparadigm.multiblock.machine.GPReactorMultiblock;
 import net.fodoth.skina.goldenparadigm.multiblock.machine.GPVacuumCoolerMultiblock;
 import net.fodoth.skina.goldenparadigm.multiblock.port.GPPortCapabilities;
 import net.fodoth.skina.goldenparadigm.multiblock.port.GPPortMenu;
+import net.fodoth.skina.goldenparadigm.multiblock.port.compat.GPPortEssentiaEndpointProvider;
 import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPChemicalReactionRecipes;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.ModLoadingContext;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import org.slf4j.Logger;
@@ -31,12 +38,11 @@ public class GoldenParadigm {
     public GoldenParadigm(IEventBus modEventBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.COMMON, GPMultiblockConfig.SPEC);
         if (FMLEnvironment.dist.isClient()
-                && net.neoforged.fml.ModList.get().isLoaded("cloth_config")) {
-            net.neoforged.neoforge.client.gui.IConfigScreenFactory factory =
-                    (mod, parent) -> net.fodoth.skina.goldenparadigm.config
-                            .GPConfigScreen.create(parent);
-            net.neoforged.fml.ModLoadingContext.get().registerExtensionPoint(
-                    net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,
+                && ModList.get().isLoaded("cloth_config")) {
+            IConfigScreenFactory factory =
+                    (mod, parent) -> GPConfigScreen.create(parent);
+            ModLoadingContext.get().registerExtensionPoint(
+                    IConfigScreenFactory.class,
                     () -> factory);
         }
 
@@ -49,8 +55,8 @@ public class GoldenParadigm {
         GPChemicalReactionRecipes.register(modEventBus);
 
         modEventBus.addListener(GPPortCapabilities::register);
-        modEventBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) ->
-                net.fodoth.skina.goldenparadigm.config.GPConfigState.setReady());
+        modEventBus.addListener((FMLCommonSetupEvent event) ->
+                GPConfigState.setReady());
 
         NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) ->
                 event.addListener(new MultiblockPatterns.ReloadListener()));
@@ -59,10 +65,9 @@ public class GoldenParadigm {
         }
 
         // TE 端点只在装了模组时注册；类本身用到的 TE 类型在缺失时不会被解析。
-        if (net.neoforged.fml.ModList.get().isLoaded("thaumicenergistics")) {
+        if (ModList.get().isLoaded("thaumicenergistics")) {
             modEventBus.addListener(
-                    net.fodoth.skina.goldenparadigm.multiblock.port.compat
-                            .GPPortEssentiaEndpointProvider::register);
+                    GPPortEssentiaEndpointProvider::register);
         }
 
         GPMultiblockBlocks.logSummary();
@@ -70,7 +75,7 @@ public class GoldenParadigm {
     }
 
     private static void registerClientReloadListeners(
-            net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent event) {
+            RegisterClientReloadListenersEvent event) {
         event.registerReloadListener(new MultiblockPatterns.ReloadListener());
     }
 }

@@ -31,6 +31,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Nameable;
+import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -53,6 +54,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -78,7 +80,7 @@ import net.fodoth.skina.goldenparadigm.multiblock.api.MultiblockOrientation;
 import net.fodoth.skina.goldenparadigm.multiblock.port.GPPortBlock;
 import net.fodoth.skina.goldenparadigm.multiblock.port.GPPortBlockEntity;
 import net.fodoth.skina.goldenparadigm.multiblock.port.GPPortChannels;
-import net.fodoth.skina.goldenparadigm.multiblock.port.GPPortEnergyTiers;
+import net.fodoth.skina.goldenparadigm.multiblock.api.PortEnergyTiers;
 import net.fodoth.skina.goldenparadigm.multiblock.port.GPPortStorages;
 import net.fodoth.skina.goldenparadigm.multiblock.api.PortTier;
 
@@ -94,146 +96,135 @@ import net.fodoth.skina.goldenparadigm.multiblock.api.PortTier;
  * 于是未成型、空闲、关机三种外观都能由 blockstate 独立选出。</p>
  */
 public class GPMachineBlockEntity extends MultiblockHostBlockEntity
-        implements Nameable, net.minecraft.world.WorldlyContainer {
+        implements Nameable, WorldlyContainer {
 
     public static final String MACHINE_ID = "chemical_reactor";
 
     /** 结构自检间隔从配置读取，默认 200 tick。 */
     public static int structureCheckIntervalTicks() {
-        return net.fodoth.skina.goldenparadigm.config.GPMultiblockConfig
+        return GPMultiblockConfig
                 .structureScanIntervalTicks();
     }
 
     /** 空闲机器寻找配方的间隔，配置默认 20 tick。 */
     private static int recipeSearchIntervalTicks() {
-        return net.fodoth.skina.goldenparadigm.config.GPMultiblockConfig
+        return GPMultiblockConfig
                 .recipeSearchIntervalTicks();
     }
 
     /**
-     * Tier the host builds when nothing has chosen one.
+     * 未指定时主机建造的层级。
      *
-     * <p>Also the tier a freshly placed host starts at, so an untouched machine behaves exactly as
-     * it did before tiers existed.</p>
+     * <p>也是新放置的主机起始的层级，所以未被动过的机器与层级功能出现之前完全一致。</p>
      */
     public static final int DEFAULT_STRUCTURE_TIER = 1;
 
     /**
-     * Most tiers a shape may have. Bounded because the projector derives a tier from how many it
-     * is holding, and a stack of 64 must not turn into 64 different structures.
+     * 形状可用的最高层级。设上限是因为投影器按手持数量推导层级，
+     * 一叠 64 个不能变成 64 种不同结构。
      */
     public static final int MAX_STRUCTURE_TIER = 2;
 
-    /** The controller slot behaves like an ordinary storage slot, so it stacks to a full stack. */
+    /** 控制器槽等同普通存储槽，因此可以叠满一整叠。 */
     public static final int CONTROLLER_SLOT_LIMIT = 64;
 
     /**
-     * Why the machine last switched itself off.
+     * 机器上次自行停机的原因。
      *
-     * <p>Kept apart from {@link #running} because "off" alone cannot say whether the player pressed
-     * the button or a trip did it, and the status line in the GUI has to tell them apart. Reset when
-     * the machine starts again, so it always describes the most recent stop.</p>
+     * <p>与 {@link #running} 分开存放："关"本身分不清是玩家按了按钮还是跳了闸，
+     * 而界面状态行必须能区分二者。重新启动时复位，所以它总描述最近一次停机。</p>
      */
     private GPReactorStatus stopReason = GPReactorStatus.OFF;
 
     /**
-     * Which tier shape this host assembles.
+     * 本主机装配的层级形状。
      *
-     * <p>Held on the entity rather than as a block state property on purpose: the blockstate already
-     * has six bits (facing, mirrored, running, crafting, roll, formed) and every one of them
-     * multiplies the variant count, so a seventh would have doubled 384 files' worth of models for a
-     * value that never needs to be read while rendering the block itself.</p>
+     * <p>有意放在实体上而不是做成方块状态属性：方块状态已有六位（facing、mirrored、running、
+     * crafting、roll、formed），每一位都成倍放大变体数量，再加第七位会让 384 个文件的模型翻倍，
+     * 而这个值在渲染方块本身时从不需要读取。</p>
      *
-     * <p>The projector writes it when a player picks a tier, and every later step — the shape
-     * match, the build pass, the panel readout — reads it back from here, so there is one answer
-     * rather than a value agreed between two places.</p>
+     * <p>玩家选择层级时由投影器写入，之后每一步——形状匹配、建造流程、面板读数——都从这里读回，
+     * 因此只有一个答案，而不是两处各自协商的值。</p>
      */
     private int structureTier = DEFAULT_STRUCTURE_TIER;
 
     /**
-     * The craft read back from disk, waiting for the shape to be re-resolved.
+     * 从磁盘读回、等待形状重新解析的合成。
      *
-     * <p>{@code loadAdditional} runs before the world is reachable enough to ask the recipe manager
-     * for a recipe, so the id is parked here and picked up on the first tick that has a structure.
-     * Held as an id rather than a value because a datapack may have removed the recipe while the
-     * world was closed, and that has to mean "nothing to resume" rather than a stale match.</p>
+     * <p>{@code loadAdditional} 执行时世界还不足以向配方管理器查询配方，因此这里先把 id 存下，
+     * 等第一个有结构的 tick 再取用。存 id 而不存对象，是因为数据包可能在世界关闭期间删除了该配方，
+     * 那时必须是"没有可恢复的东西"，而不是沿用旧匹配。</p>
      */
     @Nullable
     private ResourceLocation pendingRecipe;
     private int pendingProgress;
     private int pendingLength;
-    /** Copies the saved craft ran, read back so a resumed craft keeps its parallel bill. */
+    /** 存档中的合成运行的份数，读回后让恢复的合成保留其并行账单。 */
     private int pendingCopies = 1;
-    /** The saved craft's roll, parked until the recipe is resolved again. */
+    /** 存档中合成的抽取结果，暂存到配方重新解析为止。 */
     @Nullable
     private List<GPReactionStack> pendingRolledInputs;
     @Nullable
     private List<GPReactionStack> pendingRolledOutputs;
-    /** Whether the saved roll was settled by expectation, parked alongside it. */
+    /** 存档中的抽取是否按期望值结算，与之一同暂存。 */
     private boolean pendingRolledByExpectation;
-    /** The group the parked craft belonged to; unlimited when the save did not name one. */
+    /** 暂存合成所属的组；存档未指明时为不受限。 */
     @Nullable
     private Integer pendingChannel;
     @Nullable
     private Integer pendingMode;
 
     /**
-     * Ticks a freshly loaded machine waits before the base tick may start anything.
+     * 刚载入的机器等待的 tick 数，期间基础 tick 不得启动任何工作。
      *
-     * <p>Not the same thing as the resume: this guards against a <em>new</em> craft. A chunk comes
-     * back before its neighbours, so for the first moments after a load the machine can look
-     * assembled with ports that have not been read yet. Matching in that window takes ingredients
-     * that the real contents would not have paid for.</p>
+     * <p>与恢复不同：这里防的是<em>新的</em>合成。区块比邻居先回来，载入后的最初时刻机器看上去
+     * 已装配，但端口可能还没读到。此时匹配会取用真实内容根本付不起的材料。</p>
      */
     private int settleTicks;
 
     /**
-     * How many ticks the saved craft has been looked for without finding it yet.
+     * 已多少次查找存档合成仍未找到。
      *
-     * <p>A load returns the block entity before the recipe manager has synced on a cold start, so the
-     * first few lookups legitimately find nothing. Counted rather than retried forever, because a
-     * recipe that really was removed has to stop being asked about.</p>
+     * <p>冷启动时载入在配方管理器同步之前就返回实体，因此最初几次查不到是正常的。计次而不是无限重试，
+     * 因为真正被删掉的配方必须停止询问。</p>
      */
     private int resumeAttempts;
 
     /**
-     * Products of the running reaction, resolved for the GUI.
+     * 正在进行的反应的产物，供界面读取。
      *
-     * <p>Not persisted: they describe the craft in flight, which is rebuilt from the inputs after a
-     * reload. A stale list would make the GUI quote outputs for a reaction that is not running.</p>
+     * <p>不持久化：它描述飞行中的合成，重载后由输入重建。陈旧的列表会让界面为一个并未进行的反应
+     * 报出产物。</p>
      */
     private List<GPReactionStack> activeProducts = List.of();
 
-    /** Length of the running craft, needed to turn per-craft amounts into a rate. */
+    /** 正在进行的合成的时长，用于把每份用量换算成速率。 */
     private int activeProcessingTime;
 
     /**
-     * The inputs this run actually consumes, rolled once when it started.
+     * 本次运行实际消耗的输入，在开始时抽取一次。
      *
-     * <p>Held for the whole craft rather than re-rolled, so the amounts drawn match what the run
-     * decided on: the roll covers every copy, and a second roll at consumption time would take a
-     * different set. {@code null} when the recipe has no chances at all, which is the common case and
-     * means "consume everything".</p>
+     * <p>整个合成期间保留而不重新抽取，使取用的数量与运行决定的一致：抽取覆盖所有份数，
+     * 若在消耗时再抽一次会取到另一组。配方完全没有概率时为 {@code null}，这是常见情况，
+     * 意为"全部消耗"。</p>
      */
     @Nullable
     private List<GPReactionStack> rolledInputs;
 
     /**
-     * The outputs this run actually produces, rolled at the same moment as {@link #rolledInputs}.
+     * 本次运行实际产出的输出，与 {@link #rolledInputs} 同一时刻抽取。
      *
-     * <p>Delivered at the end and mirrored to the GUI in between, so a player watching the craft sees
-     * what it will really hand over rather than what the recipe could have produced.</p>
+     * <p>结束时交付，中途镜像给界面，因此旁观合成的玩家看到的是真正会交出的东西，
+     * 而不是配方可能产出的一切。</p>
      */
     @Nullable
     private List<GPReactionStack> rolledOutputs;
 
     /**
-     * Whether this run's roll was settled at its expectation rather than drawn.
+     * 本次运行的抽取是否按期望值结算而非随机抽取。
      *
-     * <p>A settled roll already has the copies folded into its amounts, so the run must not scale
-     * them again — {@link #copiesOf} answers one while this is set. Kept as a flag rather than
-     * inferred from the amounts, because the two modes produce indistinguishable lists and a resumed
-     * craft has to know which one it was.</p>
+     * <p>已结算的抽取把份数折进了用量里，运行不得再缩放一次——置位时 {@link #copiesOf} 返回 1。
+     * 用标志而不是从用量推断，因为两种模式产生的列表无法区分，而恢复的合成必须知道自己属于哪种。</p>
      */
     private boolean rolledByExpectation;
 
@@ -245,34 +236,33 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     private static final String TAG_BATCH_MODE = "BatchMode";
     private static final String TAG_ISOLATE_INPUT = "IsolateInput";
     private static final String TAG_RUNNING = "Running";
-    /** The craft in flight, so leaving the world mid-reaction does not eat its inputs. */
+    /** 飞行中的合成，因此中途退出世界不会吞掉其输入。 */
     private static final String TAG_ACTIVE_RECIPE = "ActiveRecipe";
     private static final String TAG_ACTIVE_PROGRESS = "ActiveProgress";
     private static final String TAG_ACTIVE_LENGTH = "ActiveLength";
     private static final String TAG_ACTIVE_OVERCLOCK = "ActiveOverclock";
-    /** How many copies the saved craft ran; without it a resumed craft would bill a single one. */
+    /** 存档合成运行的份数；没有它恢复的合成只会按单份计费。 */
     private static final String TAG_ACTIVE_COPIES = "ActiveCopies";
-    /** The roll that decided this craft's inputs and outputs, so a reload does not re-roll them. */
+    /** 决定本次合成输入与产出的抽取，使重载不再重抽。 */
     private static final String TAG_ROLLED_INPUTS = "RolledInputs";
     private static final String TAG_ROLLED_OUTPUTS = "RolledOutputs";
-    /** Whether the saved roll was settled by expectation, and so already holds the copies. */
+    /** 存档的抽取是否按期望值结算，因此其中已含份数。 */
     private static final String TAG_ROLLED_BY_EXPECTATION = "RolledByExpectation";
-    /** The group the craft was matched against, so it keeps drawing from and delivering to it. */
+    /** 合成匹配时所属的组，使其持续从该组取用并向该组交付。 */
     private static final String TAG_ACTIVE_CHANNEL = "ActiveChannel";
     private static final String TAG_ACTIVE_MODE = "ActiveMode";
-    /** How far this machine may overclock; see {@link #NO_OVERCLOCK_LIMIT}. */
+    /** 本机最多可超频多少；见 {@link #NO_OVERCLOCK_LIMIT}。 */
     private static final String TAG_OVERCLOCK_LIMIT = "OverclockLimit";
-    /** Parallel ceiling; see {@link #ALWAYS_MAX_PARALLEL}. */
+    /** 并行上限；见 {@link #ALWAYS_MAX_PARALLEL}。 */
     private static final String TAG_PARALLEL_LIMIT = "ParallelLimit";
-    /** Which tier shape this host is building; absent means {@link #DEFAULT_STRUCTURE_TIER}. */
+    /** 本主机正在建造的层级形状；缺省表示 {@link #DEFAULT_STRUCTURE_TIER}。 */
     private static final String TAG_STRUCTURE_TIER = "StructureTier";
 
     /**
-     * Starts at one so the very first server tick performs a check.
+     * 从 1 开始，使第一个服务器 tick 就做一次检查。
      *
-     * <p>That covers both "placed the machine" and "chunk reloaded": in either case the block
-     * should resolve its assembly state immediately instead of showing the unassembled texture
-     * for a further ten seconds.</p>
+     * <p>这样同时覆盖"刚放下机器"与"区块重载"：两种情况方块都应立即确定装配状态，
+     * 而不是再显示十秒未装配的贴图。</p>
      */
     private int scanCountdown = 1;
 
@@ -280,11 +270,10 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     private int recipeSearchCooldown;
 
     /**
-     * Whether the structure's coils are currently lit, or {@code null} before the first sync.
+     * 结构线圈当前是否点亮，首次同步前为 {@code null}。
      *
-     * <p>Cached so the structure can be walked only when the answer changes, and starting null
-     * forces one pass after a chunk reload, where the master's own block state is restored from
-     * disk and therefore looks unchanged.</p>
+     * <p>缓存起来以便只在结果变化时遍历结构；初值为 null 会在区块重载后强制走一遍，
+     * 因为此时主机自己的方块状态是从磁盘恢复的，看起来毫无变化。</p>
      */
     @Nullable
     private Boolean coilLight;
@@ -295,11 +284,10 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     private boolean lockRecipe;
 
     /**
-     * Id of the reaction {@link #lockRecipe} pins the machine to.
+     * {@link #lockRecipe} 把机器锁定到的那条反应的 id。
      *
-     * <p>Held by id rather than by object: recipes are reloaded by data pack changes, and a stale
-     * instance would quietly stop matching. The id survives a reload and simply fails to resolve if
-     * the recipe is removed, which reads as "locked to something that no longer exists".</p>
+     * <p>按 id 而非对象保存：配方会因数据包变化而重载，陈旧的实例会悄悄停止匹配。
+     * id 能跨重载存活，配方被移除时只是解析不到，读作"锁定到了一个已不存在的东西"。</p>
      */
     @Nullable
     private ResourceLocation lockedRecipeId;
@@ -307,137 +295,122 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     private boolean batchMode = true;
 
     /**
-     * The "input isolated" switch, on by default.
+     * "输入隔离"开关，默认打开。
      *
-     * <p>Isolated means each port answers only for the channels it names, which is what lets one
-     * machine carry several independent production lines. Turning it off makes the machine ignore
-     * every port's channel field and treat them all as channel {@code 0}, so the whole structure
-     * behaves as one line — useful when a layout was built with channels the recipe does not
-     * distinguish.</p>
+     * <p>隔离意味着每个端口只对自己声明的频道负责，这正是让一台机器承载多条独立产线的机制。
+     * 关闭后机器忽略每个端口的频道字段，把它们都当作频道 {@code 0}，整个结构表现为一条线——
+     * 当布局使用了配方并不区分的频道时很有用。</p>
      *
-     * <p>On by default because that is the behaviour a channel-less layout already had: every port
-     * defaults to channel 0, which joins everything.</p>
+     * <p>默认打开，因为无频道布局原本就是这个行为：每个端口默认频道 0，于是全部并在一起。</p>
      */
     private boolean isolateInput = true;
 
     /**
-     * The channel group the running craft belongs to, or {@code null} when idle.
+     * 正在进行的合成所属的频道组，空闲时为 {@code null}。
      *
-     * <p>Locked when a recipe starts and held until it finishes, so the products go back to the
-     * group that supplied the inputs and the energy is drawn from that same group throughout. A
-     * player cannot change channels mid-craft because the window refuses edits while the machine is
-     * busy; this field is what makes the products land where the inputs came from even if the ports
-     * are rearranged in some other way.</p>
+     * <p>配方开始时锁定并保持到结束，因此产物回到供给输入的组，能量也全程取自同一组。
+     * 合成过程中玩家无法改频道，因为机器繁忙时窗口拒绝编辑；即使端口被以别的方式重排，
+     * 这个字段也让产物落在输入来源处。</p>
      */
     @Nullable
     private Integer activeChannel;
 
     /**
-     * The mode being tried, or {@code null} when no mode is in force.
+     * 正在尝试的模式，没有模式生效时为 {@code null}。
      *
-     * <p>Set alongside {@link #selectedChannel} during a search and pinned with it when a craft
-     * starts, so the run keeps matching the mode it began under.</p>
+     * <p>搜索期间与 {@link #selectedChannel} 一同设置，合成开始时一同固定，
+     * 使本次运行持续匹配它开始时的模式。</p>
      */
     @Nullable
     private Integer selectedMode;
 
-    /** The mode pinned for the running craft; {@code null} when none. */
+    /** 为正在进行的合成固定的模式；没有时为 {@code null}。 */
     @Nullable
     private Integer activeMode;
 
     /**
-     * Overclock levels this craft runs at, pinned when it started.
+     * 本次合成使用的超频级数，在开始时固定。
      *
-     * <p>Pinned rather than read live: the limit comes from the energy ports, and a player adding a
-     * port mid-craft must not change how much power the run in flight is billed.</p>
+     * <p>固定而不实时读取：上限来自能源端口，玩家在合成中途加装端口不得改变飞行中运行的耗电。</p>
      */
     private int activeOverclock;
 
     /**
-     * How many copies of the recipe this craft runs, from parallel times batch.
+     * 本次合成运行多少份配方，即并行乘以批次。
      *
-     * <p>Recorded rather than re-derived: essentia and chemical amounts are not part of the matched
-     * item/fluid lists, so recovering the multiplier from those lists only works while a recipe has
-     * item outputs at all. Keeping the figure makes a purely typed recipe scale exactly like an
-     * item one.</p>
+     * <p>记录下来而非事后推导：要素与化学品的用量不属于匹配的物品/流体列表，
+     * 从那些列表反推倍数只在配方有物品产出时才成立。保留这个数字让纯类型配方与物品配方一样缩放。</p>
      *
-     * <p>Not persisted: it describes the craft in flight, which is rebuilt after a reload.</p>
+     * <p>不持久化：它描述飞行中的合成，重载后会重建。</p>
      */
     private int runCopies = 1;
 
     /**
-     * The exact per-tick bill of the running craft, before any overclock.
+     * 正在进行的合成每 tick 的精确账单，未计超频。
      *
-     * <p>{@code BigInteger} because the product of a large multiplier and a costly recipe has no
-     * reason to fit an {@code int} — and saturating it here would silently make a huge machine
-     * behave like a merely large one. Billing saturates only when it reaches the FE API.</p>
+     * <p>用 {@code BigInteger} 是因为大倍数与昂贵配方的乘积没有理由塞进 {@code int}——
+     * 在此处饱和会让巨型机器表现得像只是"较大"的机器。只有到达 FE API 时才饱和。</p>
      */
     private BigInteger runCost = BigInteger.ZERO;
 
     /**
-     * The channel group whose ports may be used, or {@code null} when every port is allowed.
+     * 可使用的端口所属的频道组，所有端口都允许时为 {@code null}。
      *
-     * <p>Every port query — input handlers, output ports, energy — filters through this, so a port
-     * on another channel is invisible to the machine while a group is being tried. Idle, it is
-     * {@code null} and the whole machine is visible, which is what the window shows when it has no
-     * craft to report.</p>
+     * <p>每次端口查询——输入处理器、输出端口、能源——都经此过滤，因此尝试某组时，
+     * 其他频道的端口对机器不可见。空闲时为 {@code null}，整台机器可见，
+     * 也是窗口在无合成可报告时显示的状态。</p>
      */
     @Nullable
     private Integer selectedChannel;
 
-    /** Channel text of every port as of the last tick, used to notice edits. */
+    /** 上一 tick 时所有端口的频道文本，用于察觉编辑。 */
     private String lastChannelSignature = "";
 
     /**
-     * Source of the tie-breaking shuffle among equal-priority ports.
+     * 同优先级端口之间打破平局的洗牌源。
      *
-     * <p>Reseeded when a craft starts, so the order is fixed for that craft — the inputs it drew
-     * and the ports it will deliver to stay the same — but differs between crafts, which is what
-     * keeps one port from always being the one drained first.</p>
+     * <p>合成开始时重新播种，因此顺序在本次合成期间固定——取用的输入和交付的端口保持一致——
+     * 但不同合成之间不同，这使某个端口不会总被第一个抽干。</p>
      */
     private Random portShuffle = new Random();
 
-    /** Ports of the group in force, in the order fixed for the current craft. */
+    /** 生效组的端口，按当前合成固定的顺序排列。 */
     @Nullable
     private List<MultiblockPortBinding> cachedPorts;
 
-    /** Group the cached order was built for. */
+    /** 该缓存顺序对应的组。 */
     @Nullable
     private Integer cachedPortGroup;
 
-    /** Bumped whenever the cached order is dropped, so a stale group check cannot reuse it. */
+    /** 每次丢弃缓存顺序时递增，使过期的组检查无法复用它。 */
     private int portGeneration;
 
-    /** Value of {@link #portGeneration} the cached order was built at. */
+    /** 缓存顺序建立时的 {@link #portGeneration} 值。 */
     private int portGenerationCache = -1;
 
     /**
-     * The channels this machine can run, in the order they are tried.
+     * 本机可运行的频道，按尝试顺序排列。
      *
-     * <p>Gathered from every port's channel field: each named channel contributes a group, and the
-     * groups are sorted ascending with the wildcard last. The wildcard is last because a group made
-     * only of wildcard ports is a subset of every other group — it can never match a recipe the
-     * others failed on — but it is still tried, since a machine whose ports are all wildcards has
-     * no other group at all.</p>
+     * <p>由每个端口的频道字段汇集：每个具名频道贡献一组，各组升序排列，通配组排在最后。
+     * 通配组排最后是因为只由通配端口组成的组是其他所有组的子集——别人匹配失败的配方它也匹配不上——
+     * 但仍要尝试，因为端口全为通配的机器只有这一组。</p>
      *
-     * <p>Duplicate groups are dropped: two channels that happen to select the same ports would
-     * otherwise each pay for a full recipe search.</p>
+     * <p>重复的组会被丢弃：两个频道若恰好选中同一批端口，否则各自都要付一次完整搜索的代价。</p>
      */
     private List<Integer> channelGroups() {
         if (this.structure == null) {
             return List.of(GPPortChannels.WILDCARD);
         }
         if (!this.isolateInput) {
-            // Isolation off: the ports' channel fields are ignored, so there is exactly one group to
-            // try — the wildcard — and every port joins it. Searching the declared channels would
-            // only repeat the same match against the same ports.
+            // 关闭隔离：忽略端口的频道字段，于是只有一组可试——通配组——所有端口都归入其中。
+            // 再去搜索已声明的频道，只会对同一批端口重复同一次匹配。
             return List.of(GPPortChannels.WILDCARD);
         }
         TreeSet<Integer> seen = new TreeSet<>();
         boolean anyWildcard = false;
         for (MultiblockPortBinding port : this.structure.getPorts()) {
-            // Skipped for the same reason it is skipped in portAllowed: a dynamo belonging to
-            // channel 3 would otherwise put a group 3 on the list that has nothing in it.
+            // 跳过它的理由与 portAllowed 中相同：属于频道 3 的发电机否则会在列表上放出一个
+            // 里面什么都没有的组 3。
             if (isDynamo(port)) {
                 continue;
             }
@@ -460,24 +433,21 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * The modes to try, in the order to try them.
+     * 要尝试的模式，按尝试顺序排列。
      *
-     * <p>Derived from the ports of the current group, ranked by the same priority order the ports
-     * themselves use. A port's mode field lists the modes it serves, and {@code 0} is the wildcard:
-     * such a port serves every mode and therefore contributes no entry of its own.</p>
+     * <p>由当前组的端口推导，按端口自身使用的同一优先级排序。端口的模式字段列出它服务的模式，
+     * {@code 0} 是通配：这样的端口服务所有模式，因此不贡献自己的条目。</p>
      *
-     * <p>So a group whose ports are ranked {@code -2, 3, 4, 21, 1, 0} yields the mode order
-     * {@code -2, 3, 4, 21, 1} — the wildcard port adds nothing to the list. The wildcard mode is
-     * still appended last, so a group made only of wildcard ports still has one mode to run in.</p>
+     * <p>所以端口排序为 {@code -2, 3, 4, 21, 1, 0} 的组给出模式顺序 {@code -2, 3, 4, 21, 1}
+     * ——通配端口不为列表添加任何东西。通配模式仍追加在最后，使全通配端口的组也有一个模式可跑。</p>
      */
     private List<Integer> modeOrder() {
         if (this.structure == null) {
             return List.of(GPPortChannels.WILDCARD);
         }
 
-        // Walk the ports in priority order, so the modes come out in the same ranking the ports do.
-        // Entries are added once, in first-seen order: a mode named by several ports belongs to all
-        // of them and needs only one attempt.
+        // 按优先级顺序遍历端口，使模式与端口得到同样的排序。
+        // 每个条目只添加一次，按首次出现顺序：多个端口声明的模式属于它们全部，只需尝试一次。
         LinkedHashSet<Integer> ordered = new LinkedHashSet<>();
         @SuppressWarnings("unused") boolean anyWildcardPort = false;
         for (MultiblockPortBinding port : sortedPorts()) {
@@ -491,13 +461,13 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         }
 
         List<Integer> modes = new ArrayList<>(ordered);
-        // The wildcard mode is last for the same reason the wildcard channel is: it can match what
-        // every other mode already tried, so it is the fallback rather than the first choice.
+        // 通配模式排最后，理由同通配频道：它能匹配其他所有模式已经试过的东西，
+        // 所以它是兜底而非首选。
         modes.add(GPPortChannels.WILDCARD);
         return modes;
     }
 
-    /** The modes a bound port declares, read from the port's own block entity. */
+    /** 绑定端口声明的模式，直接从端口自己的方块实体读取。 */
     private List<Integer> modesOf(MultiblockPortBinding port) {
         if (this.level != null
                 && this.level.getBlockEntity(port.pos()) instanceof GPPortBlockEntity entity) {
@@ -521,11 +491,10 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Removes groups that select exactly the same ports as an earlier one.
+     * 丢弃与更早的组选中完全相同端口的组。
      *
-     * <p>Two channels can name the same set when every port on one is also on the other, which is
-     * common with a wildcard-heavy layout. Matching a recipe twice against the same port set would
-     * only repeat a search that already failed.</p>
+     * <p>当一组端口也全在另一组里时，两个频道会指向同一批端口，这在通配端口很多的布局中很常见。
+     * 对同一批端口匹配两次配方，只会重复一次已经失败的搜索。</p>
      */
     private List<Integer> dropDuplicateGroups(List<Integer> groups) {
         List<Integer> kept = new ArrayList<>();
@@ -538,7 +507,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         return kept;
     }
 
-    /** A stable description of which ports a channel group would select. */
+    /** 某个频道组会选中哪些端口的稳定描述。 */
     private String portSignatureFor(int channel) {
         StringBuilder out = new StringBuilder();
         if (this.structure != null) {
@@ -552,31 +521,29 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Whether a port is a dynamo hatch — a legal part of the shape that this machine never uses.
+     * 端口是否是发电机仓——形状允许但本机从不使用的一类部件。
      *
-     * <p>Only energy <em>input</em> hatches power a reaction. A dynamo may still be placed, because
-     * the pattern's {@code any} cell accepts one, but it is not part of the machine: it neither
-     * supplies energy nor receives products, and it must not claim a channel group of its own.
-     * Every port query starts here, so one predicate covers all of them.</p>
+     * <p>只有能源<em>输入</em>仓为反应供电。发电机仍可放置，因为图案的 {@code any} 单元接受它，
+     * 但它不属于本机：既不供电也不接收产物，而且不得自成一个频道组。
+     * 所有端口查询都从这里开始，因此一个判定覆盖全部。</p>
      */
     private static boolean isDynamo(MultiblockPortBinding port) {
         return port.kind() == PortKind.ENERGY && !port.isInput();
     }
 
     /**
-     * Whether a port belongs to {@code channel}'s group. A {@code null} channel means "all".
+     * 端口是否属于 {@code channel} 的组。{@code null} 频道表示"全部"。
      *
-     * <p>This is the single place port membership is decided, so the "input isolated" switch is
-     * applied here and nowhere else: one answer covers the recipe search, the running craft's
-     * energy draw and its product delivery alike.</p>
+     * <p>这是唯一判定端口归属的地方，因此"输入隔离"开关只在此处生效，别无他处：
+     * 一个答案同时覆盖配方搜索、运行中合成的取电与产物交付。</p>
      */
     private boolean portJoins(MultiblockPortBinding port, @Nullable Integer channel) {
         if (channel == null) {
             return true;
         }
         if (!this.isolateInput) {
-            // Isolation off: every port is treated as if its channel field said 0, so the whole
-            // machine behaves as one group and the ports' own channel settings are ignored.
+            // 关闭隔离：每个端口都当作频道字段为 0，于是整台机器表现为一组，
+            // 端口自己的频道设置被忽略。
             return true;
         }
         List<Integer> channels = channelsOf(port);
@@ -584,18 +551,15 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * The ports of the group in force, ordered so the machine prefers the most important ones.
+     * 生效组的端口，按机器优先使用最重要端口的顺序排列。
      *
-     * <p>Order matters because every consumer of this list works through it in turn: the recipe
-     * matcher draws inputs from the first ports that can supply them, and delivery fills the first
-     * ports that have room. Sorting by descending priority therefore means "use the high-priority
-     * ports first, and only spill into the low-priority ones when those cannot cover it" — which is
-     * what allows one craft to draw across several ports.</p>
+     * <p>顺序重要，因为此列表的每个使用者都依次处理它：配方匹配器从最先能供货的端口取输入，
+     * 交付则填充最先有空位的端口。因此按优先级降序排序意味着"先用高优先级端口，
+     * 只有当它们不够时才溢出到低优先级端口"——这正是让一次合成跨多个端口取料的原因。</p>
      *
-     * <p>The result is cached for the current group and craft. Recomputing it per call would reshuffle
-     * the equal-priority band each time, so within a single craft the matcher would draw inputs from
-     * one port and the delivery code would fill a different one. The cache is dropped when the group
-     * changes and when a craft starts, which is the only moment a new order is wanted.</p>
+     * <p>结果按当前组与当前合成缓存。每次调用都重算会让同优先级段每次都重新洗牌，
+     * 于是在同一次合成里匹配器从一个端口取料而交付代码填另一个端口。
+     * 组变化与合成开始时丢弃缓存，那是唯一需要新顺序的时刻。</p>
      */
     private List<MultiblockPortBinding> sortedPorts() {
         if (this.structure == null) {
@@ -614,8 +578,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
                 ports.add(port);
             }
         }
-        // A stable sort by descending priority; ties keep their relative order and are then shuffled
-        // within each equal-priority band below.
+        // 按优先级降序的稳定排序；平级者保持相对顺序，随后在下面按同优先级段各自洗牌。
         ports.sort(Comparator.comparingInt(this::priorityOfPort).reversed());
 
         Random random = this.portShuffle;
@@ -640,11 +603,10 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Drops the cached port order, so the next query re-sorts and re-shuffles.
+     * 丢弃缓存的端口顺序，使下次查询重新排序与洗牌。
      *
-     * <p>Called when a craft starts and whenever the grouping changes. Between those points the
-     * order must stay put: the recipe was matched against one arrangement, and delivering to another
-     * would put products in ports the player never pointed at.</p>
+     * <p>在合成开始以及分组变化时调用。这些时刻之间顺序必须保持不变：配方是按某种排列匹配的，
+     * 向另一种排列交付会把产物放进玩家从未指过的端口。</p>
      */
     private void invalidatePortOrder() {
         this.cachedPorts = null;
@@ -652,19 +614,18 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * The group currently in force.
+     * 当前生效的组。
      *
-     * <p>A running craft outranks a search: while {@link #activeChannel} is set, every port query
-     * answers for that group, so the recipe keeps drawing energy and delivering products to the
-     * line it started on. Between crafts the search sets {@link #selectedChannel} group by group.
-     * {@code null} means no group is in force and the whole machine is visible.</p>
+     * <p>运行中的合成优先于搜索：{@link #activeChannel} 有值时，每次端口查询都按该组回答，
+     * 于是配方持续从其起始的产线取电并向其交付产物。合成之间由搜索逐组设置
+     * {@link #selectedChannel}。{@code null} 表示没有组生效，整台机器可见。</p>
      */
     @Nullable
     private Integer effectiveChannel() {
         return this.activeChannel != null ? this.activeChannel : this.selectedChannel;
     }
 
-    /** A port's priority, or zero for ports that are not ours. */
+    /** 端口的优先级，不属于本模组的端口为 0。 */
     private int priorityOfPort(MultiblockPortBinding port) {
         if (this.level != null
                 && this.level.getBlockEntity(port.pos()) instanceof GPPortBlockEntity entity) {
@@ -674,11 +635,10 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Freezes or unfreezes every port's channel field.
+     * 冻结或解冻每个端口的频道字段。
      *
-     * <p>Done while a craft runs so the grouping it was matched against cannot change underneath it.
-     * The lock is also released whenever the machine stops for any reason, because a port left
-     * frozen would look broken to the player.</p>
+     * <p>合成运行时如此处理，使它匹配时所用的分组无法在其下方改变。
+     * 机器因任何原因停机时也会解除锁定，因为被冻结的端口在玩家看来像是坏了。</p>
      */
     private void setChannelsLocked(boolean locked) {
         if (this.structure == null || this.level == null) {
@@ -692,13 +652,11 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Whether a port takes part in the craft under the current selection.
+     * 在当前选择下端口是否参与合成。
      *
-     * <p>Two independent filters, and both are necessary. The channel decides which production line
-     * the port belongs to; the port's own run switch decides whether it is in use at all. A
-     * switched-off port keeps its capability — a pipe may still fill or drain it — but the machine
-     * neither draws from it nor delivers into it, which is what "taken out of service" means for a
-     * part that sits in a shared wall.</p>
+     * <p>两个独立的过滤，且都必要。频道决定端口属于哪条产线；端口自身的运行开关决定它是否启用。
+     * 关掉的端口保留其能力——管道仍可向它灌入或抽出——但机器既不从它取用也不向它交付，
+     * 这就是嵌在共用墙里的部件"停用"的含义。</p>
      */
     private boolean portAllowed(MultiblockPortBinding port) {
         if (isDynamo(port)) {
@@ -713,39 +671,38 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * True while a craft is under way.
+     * 合成进行中返回 true。
      *
-     * <p>Reported to the port window, which refuses channel edits during a run: the channels decide
-     * where a craft's inputs and products go, and moving them mid-craft would redirect a reaction
-     * that was matched against a different set of ports.</p>
+     * <p>供端口窗口使用，运行期间拒绝频道编辑：频道决定合成的输入与产物去向，
+     * 中途移动会把一个按另一批端口匹配的反应改道。</p>
      */
     @SuppressWarnings("unused")
     public boolean isBusy() {
         return this.activeRecipe != null;
     }
 
-    /** The channel the running craft belongs to, or {@code null} when idle. */
+    /** 正在进行的合成所属的频道，空闲时为 {@code null}。 */
     @Nullable
     public Integer activeChannel() {
         return this.activeChannel;
     }
 
-    /** What the running craft will produce, or an empty list when nothing is running. */
+    /** 正在进行的合成将产出的东西，没有运行时为空的列表。 */
     public List<GPReactionStack> activeProducts() {
         return this.activeProducts;
     }
 
-    /** Energy held by the input ports, summed over the ports of the group in force. */
+    /** 输入端口中的能量，按生效组的端口求和。 */
     public int storedEnergy() {
         return getStoredInputEnergy();
     }
 
-    /** Total energy the input ports can hold, over the group in force. */
+    /** 生效组内输入端口可容纳的总能量。 */
     public int energyCapacity() {
         return getInputEnergyCapacity();
     }
 
-    /** The channel currently being tried by the search, or {@code null}. */
+    /** 搜索当前正在尝试的频道，或 {@code null}。 */
     @SuppressWarnings("unused")
     @Nullable
     public Integer selectedChannel() {
@@ -753,18 +710,11 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * A description of every port's channel, mode and run switch, used to notice edits.
+     * 每个端口的频道、模式与运行开关的描述，用于察觉编辑。
      *
-     * <p>The switch belongs here for the same reason the channel does: flipping it changes which
-     * ports take part, so the cached grouping and port order no longer describe the machine.</p>
-     */
-    /**
-     * A description of every port's channel and mode fields, used to notice edits.
-     *
-     * <p>The recipe cache is keyed on what the ports hold, which does not change when a player edits
-     * a channel or a mode. Folding both fields into this signature and comparing it every tick is
-     * what makes such an edit invalidate that cache, so the next look at the machine re-groups its
-     * ports instead of reusing a match made against the old layout.</p>
+     * <p>配方缓存以端口里装的东西为键，而玩家编辑频道或模式不会改变这些东西。
+     * 把两个字段折进这个签名并每 tick 比较，才能让这类编辑使该缓存失效，
+     * 于是下次查看机器时重新分组端口，而不是复用按旧布局做出的匹配。</p>
      */
     private String groupingSignature() {
         if (this.structure == null) {
@@ -775,9 +725,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
             out.append(port.pos().asLong()).append('=');
             if (this.level != null
                     && this.level.getBlockEntity(port.pos()) instanceof GPPortBlockEntity entity) {
-                // Mode and the run switch are part of the signature as well: they decide which
-                // recipes a group may run and which ports take part, so editing either has to drop
-                // the cached match exactly like a channel edit does.
+                // 模式与运行开关也属于签名的一部分：它们决定一组可跑哪些配方、哪些端口参与，
+                // 因此编辑其中任一者都必须像频道编辑一样丢弃缓存匹配。
                 out.append(entity.channelText()).append('/').append(entity.modeText())
                         .append('/').append(entity.isEnabled() ? '1' : '0');
             } else {
@@ -790,10 +739,9 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Drops the recipe cache when the ports' channels have changed since the last tick.
+     * 端口频道自上一 tick 起有变化时丢弃配方缓存。
      *
-     * <p>Called before the search runs. Clearing the same fields 原实现 clears on a reload is what
-     * makes the next search look again rather than reuse a stale one.</p>
+     * <p>在搜索之前调用。清空与重载时相同的字段，使下次搜索重新查找，而不是复用陈旧结果。</p>
      */
     private void invalidateIfGroupingChanged() {
         String signature = groupingSignature();
@@ -803,84 +751,74 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         this.lastChannelSignature = signature;
         this.lastRecipeSearchVersion = -1;
         this.lastInputSignature = Integer.MIN_VALUE;
-        // A channel edit changes which ports belong to each group, so the cached order no longer
-        // describes the machine and has to be rebuilt.
+        // 频道编辑改变了各组包含哪些端口，缓存的顺序不再描述本机，必须重建。
         invalidatePortOrder();
     }
 
     /**
-     * Whether the machine is switched on, as the GUI switch sees it.
+     * 机器是否开机，按界面开关所见。
      *
-     * <p>Not the same thing as the {@code running} block state: this flag survives an invalidated
-     * structure (so the switch does not silently flip back on its own), while the block state is
-     * only ever true for a formed machine. {@link #applyRunningState} is the single place that
-     * reconciles the two.</p>
+     * <p>与 {@code running} 方块状态不同：该标志在结构失效后仍保留（于是开关不会自己悄悄翻回去），
+     * 而方块状态仅在机器成型时才为真。{@link #applyRunningState} 是唯一调和二者之处。</p>
      */
     private boolean running;
 
     /**
-     * How long a reloaded machine leaves its ports alone, in ticks.
+     * 重载后的机器多少 tick 内不碰端口。
      *
-     * <p>Two seconds. Short on purpose: it only has to outlast the chunk and neighbour restore, not
-     * be a visible pause. The saved craft is resumed ahead of the base tick and does not wait for
-     * this; only starting something <em>new</em> does.</p>
+     * <p>两秒。故意很短：它只需挺过区块与邻居的恢复，不必是可感知的停顿。
+     * 存档合成在基础 tick 之前恢复，不等这个时间；只有启动<em>新</em>工作才等。</p>
      */
     private static final int SETTLE_TICKS = 40;
 
-    /** Lookups allowed before a saved craft is presumed gone. A cold start needs a handful. */
+    /** 判定存档合成已消失前允许的查询次数。冷启动需要若干次。 */
     private static final int RESUME_ATTEMPTS = 200;
 
-    /** Casings the shape needs at least. Mirrored in the item tooltip, which states the same floor. */
+    /** 形状至少需要的机壳数。物品提示中同步写了同一个下限。 */
     private static final int MIN_CASINGS = 8;
 
-    /** Value of {@link #overclockLimit} meaning "no ceiling". */
+    /** {@link #overclockLimit} 取此值表示"无上限"。 */
     public static final int NO_OVERCLOCK_LIMIT = -1;
 
     /**
-     * How far this machine may overclock, as the ratio's denominator.
+     * 本机最多超频多少，作为比值的分母。
      *
-     * <p>{@link #NO_OVERCLOCK_LIMIT} means unlimited, which is also the default: a machine nobody
-     * configured behaves exactly as it did before the setting existed.</p>
+     * <p>{@link #NO_OVERCLOCK_LIMIT} 表示不限制，也是默认值：没人设置过的机器与设置存在之前的行为一致。</p>
      */
     private int overclockLimit = NO_OVERCLOCK_LIMIT;
 
-    /** Value of {@link #parallelLimit} meaning "always run at the maximum". */
+    /** {@link #parallelLimit} 取此值表示"总是最大并行"。 */
     public static final int ALWAYS_MAX_PARALLEL = 0;
 
     /**
-     * Largest multiplier the batch/parallel search will ever consider.
+     * 批次/并行搜索会考虑的最大倍数。
      *
-     * <p>A recipe with no countable inputs divides to no ceiling at all, and scaling a record by an
-     * unbounded figure would build lists big enough to exhaust the heap before the fit check could
-     * refuse them. The cap is far above any port count a structure can hold, so it never limits a
-     * real machine.</p>
+     * <p>没有可计数输入的配方除出来的上限是无穷，按无穷倍数缩放记录会构造出足以在适配检查拒绝之前
+     * 耗尽堆的列表。这个上限远高于任何结构能容纳的端口数，因此从不会限制真实机器。</p>
      */
     private static final int MAX_SEARCHED_MULTIPLIER = 1 << 16;
 
     /**
-     * The ceiling on how many batches may run at once.
+     * 同时可运行的批次数量上限。
      *
-     * <p>{@link #ALWAYS_MAX_PARALLEL} is the default and means no ceiling of its own: the machine
-     * runs as many as its speed allows, which is what every machine did before this setting
-     * existed.</p>
+     * <p>{@link #ALWAYS_MAX_PARALLEL} 是默认值，表示自身无上限：机器按其速度尽可能多地运行，
+     * 这也是该设置存在之前每台机器的行为。</p>
      */
     private int parallelLimit = ALWAYS_MAX_PARALLEL;
 
-    /** The parallel ceiling; {@link #ALWAYS_MAX_PARALLEL} for no ceiling of its own. */
+    /** 并行上限；{@link #ALWAYS_MAX_PARALLEL} 表示自身无上限。 */
     public int getParallelLimit() {
         return this.parallelLimit;
     }
 
     /**
-     * Stores the parallel ceiling.
+     * 保存并行上限。
      *
-     * <p>Clamped rather than validated: a negative count has no meaning, so it collapses to the
-     * "always maximum" value instead of being rejected.</p>
+     * <p>钳制而非校验：负数没有意义，因此收敛到"总是最大"的值而不是被拒绝。</p>
      *
-     * <p>Also capped at what this machine's hardware grants, when it grants anything at all. The
-     * window clamps the box for the same reason, but a packet can carry any int — the limit the
-     * player sets and the limit the scheduler enforces have to be the same number, so the check
-     * belongs here rather than only in the window.</p>
+     * <p>当本机硬件给出上限时，也一并钳制到该值。窗口出于同样的理由钳制输入框，
+     * 但数据包可以携带任意 int——玩家设置的上限与调度器执行的上限必须是同一个数，
+     * 因此检查放在这里而不只是窗口里。</p>
      */
     public void setParallelLimit(int limit) {
         int sane = Math.max(ALWAYS_MAX_PARALLEL, limit);
@@ -896,27 +834,25 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         syncToClient();
     }
 
-    /** How far this machine may overclock; {@link #NO_OVERCLOCK_LIMIT} for no ceiling. */
+    /** 本机最多超频多少；{@link #NO_OVERCLOCK_LIMIT} 表示无上限。 */
     public int getOverclockLimit() {
         return this.overclockLimit;
     }
 
     /**
-     * The highest energy port tier present, as a one-based level.
+     * 在场的最高能源端口等级，以 1 为基。
      *
-     * <p>This is what caps overclocking: a machine is only as fast as the best energy hatch it can
-     * draw from. Zero when there is no energy input port at all.</p>
+     * <p>它决定超频上限：机器的速度只取决于它能取电的最好能源仓。完全没有能源输入端口时为 0。</p>
      */
     public int maxOverclock() {
         return energyPortCensus().topTier();
     }
 
     /**
-     * The ceiling this machine's class puts on parallel copies, or zero for none.
+     * 本机所属类施加的并行份数上限，0 表示没有。
      *
-     * <p>Separate from {@link #getParallelLimit()}, which is the player's setting: this is what the
-     * hardware grants. Zero means "no ceiling of its own", which is what every machine did before
-     * this hook existed — a subclass that does cap says so by returning a count.</p>
+     * <p>与 {@link #getParallelLimit()} 分开，后者是玩家的设置，这里是硬件给出的额度。
+     * 0 表示"自身无上限"，这也是该钩子存在之前每台机器的行为——有上限的子类返回一个数量即可。</p>
      */
     public int machineParallelCeiling() {
         return 0;
@@ -927,17 +863,14 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * The highest energy input port tier, and how many ports share it.
+     * 最高能源输入端口等级，以及有多少端口处于该等级。
      *
-     * <p>Both the overclock ceiling and the energy budget read this, so it is computed once per
-     * query rather than twice. Anything below the top tier contributes nothing to either: it cannot
-     * carry what the top one cannot, and counting it would let a pile of cheap ports beat one good
-     * one.</p>
+     * <p>超频上限与能量预算都要读它，因此每次查询只计算一次而不是两次。
+     * 低于最高等级的部分对二者都没有贡献：它承担不了最高等级无法承担的东西，
+     * 计入它会让一堆廉价端口压过一个好端口。</p>
      *
-     * <p>An assembly counts only while its own switch is on — the same rule
-     * {@link #getEnergyInputHandlers()} applies, since the two have to agree: the census decides what
-     * the machine may be asked to run, and counting a part that is never drawn from would let a
-     * craft start that cannot be powered.</p>
+     * <p>总成只有在其自身开关打开时才计入——与 {@link #getEnergyInputHandlers()} 同一条规则，
+     * 两者必须一致：普查决定机器可以要求运行什么，把它算进去会让一次无法供电的合成被启动。</p>
      */
     private EnergyCensus energyPortCensus() {
         if (this.structure == null || this.level == null) {
@@ -960,13 +893,11 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
                 continue;
             }
             if (entity.kind() == PortKind.GENERAL && !entity.joinsEnergyChannel()) {
-                // Switched out of the census by the player: still a part the machine can use, just
-                // not one that contributes power to this line.
+                    // 被玩家从普查中关掉：它仍是机器可用的部件，只是不为这条线供电。
                 continue;
             }
-            // Our own level, not 原实现的 tier: 原实现的 enum ends at IX and this one clamps to it, so
-            // every port above UV would be counted as IX and the upper half of the ladder would
-            // read as one tier.
+            // 用本模组自己的等级而不是基类的 tier：基类的枚举止于 IX 且此处会钳制到它，
+            // 于是 UV 以上的端口都会被当作 IX，等级表的上半段会读成同一级。
             int tier = entity.portTier().level();
             if (tier > top) {
                 top = tier;
@@ -978,53 +909,47 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         return new EnergyCensus(top, count);
     }
 
-    /** Set when the last search skipped at least one recipe for cost alone. */
+    /** 上次搜索是否仅因成本而跳过了至少一条配方。 */
     private boolean refusedForCost;
 
     /**
-     * The cheapest rejected recipe of the last search, in FE per tick.
+     * 上次搜索中因成本被拒的最便宜配方，单位 FE/t。
      *
-     * <p>The smallest, not the largest: it is the cheapest one the player is closest to affording,
-     * so naming it says how much more power is actually needed. Reporting a costly outlier would
-     * suggest a bigger shortfall than the one that matters.</p>
+     * <p>取最小而非最大：它是玩家最接近付得起的那条，报出它才能说明实际还差多少电。
+     * 报一个昂贵的外点会让人以为缺口比真正要紧的那个更大。</p>
      *
-     * <p>Only meaningful when every matching recipe was rejected — if any was affordable the machine
-     * runs that one instead, and this never surfaces.</p>
+     * <p>仅当所有匹配配方都被拒时才有意义——只要有一条付得起，机器就会跑那条，本值不会显现。</p>
      */
     private int refusedCost;
 
     /**
-     * The ceiling on a recipe's base energy cost, in FE per tick.
+     * 配方基础能耗的上限，单位 FE/t。
      *
-     * <p>"Dual hatch boost": a hatch supplies 2 A but one may only be drawn at 1 A for a recipe, so
-     * a lone MV hatch covers half an MV's throughput while a second of the same tier unlocks the
-     * whole of it — which is one tier's worth, the next voltage up.</p>
+     * <p>"双仓加成"：一个仓提供 2 A，但一条配方只允许以 1 A 抽取，因此单个 MV 仓只覆盖 MV 通量的
+     * 一半，而同等级再加一个才能解锁全部——也就是高一级电压的量。</p>
      *
-     * <p>So the booster is not a bonus on top of the hatch's rating: it is what makes a pair of
-     * hatches usable at their own stated voltage. A lone one runs the same recipes at half that
-     * rate.</p>
+     * <p>所以这个加成不是仓库定值之上再额外送的：它正是让一对仓能按自身标称电压使用的原因。
+     * 单个仓则以一半的速率跑同样的配方。</p>
      */
     public BigInteger maxRecipeCost() {
         EnergyCensus census = energyPortCensus();
         if (census.topTier() == 0) {
             return BigInteger.ZERO;
         }
-        BigInteger single = GPPortEnergyTiers.transferExact(census.topTier());
-        // Two or more of the top tier double it; a lone one only reaches half of that doubling.
+        BigInteger single = PortEnergyTiers.transferExact(census.topTier());
+        // 最高等级有两个及以上时翻倍；单个只到那次翻倍的一半。
         return census.topCount() >= 2 ? single.shiftLeft(1) : single.shiftRight(1);
     }
 
     /**
-     * The voltage the machine runs at, with the dual-hatch boost counted.
+     * 机器运行的电压，已计入双仓加成。
      *
-     * <p>The lone-hatch current limit does not lower this. A single hatch is still a hatch of its
-     * own voltage — it reads MV because it is an MV part, and what it loses is throughput, not
-     * rating. Reporting a downgraded voltage made the label disagree with the part the player had
-     * installed and with the power figure beside it, and a player reading "LV" next to an MV hatch
-     * had no way to tell the difference between a current limit and a wrong part.</p>
+     * <p>单仓的电流限制不会拉低它。单个仓仍属于它自己的电压——它读作 MV 因为它是 MV 部件，
+     * 它损失的是通量而不是标称等级。报一个降级后的电压会让标签与玩家实际安装的部件、
+     * 以及旁边的功率数字互相矛盾，而玩家看到 MV 仓旁写着 LV，无从分辨是电流限制还是装错了部件。</p>
      *
-     * <p>A pair reaches one tier above, since two hatches at 1 A each make a full 2 A of the next
-     * voltage. Capped at the top of the ladder: the boost cannot invent a tier above MAX.</p>
+     * <p>一对仓则达到高一级，因为两个各 1 A 的仓合成下一级电压的完整 2 A。上限为等级表顶端：
+     * 加总不能凭空造出 MAX 之上的等级。</p>
      */
     public int effectiveEnergyTier() {
         EnergyCensus census = energyPortCensus();
@@ -1035,28 +960,25 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         if (census.topCount() >= 2) {
             tier++;
         }
-        // Our own ladder, not 原实现的: ours has the tiers above UV, and clamping to 原实现的 length
-        // would report every one of them as IX.
+        // 用本模组自己的阶梯而不是基类的：本模组包含 UV 以上的等级，
+        // 若钳制到基类的长度，这些等级都会被报成 IX。
         return Math.max(1, Math.min(PortTier.values().length, tier));
     }
 
-    /** The cheapest rejected recipe of the last search, in FE per tick; zero when none. */
+    /** 上次搜索因成本被拒的最便宜配方，单位 FE/t；没有时为 0。 */
     public int refusedCost() {
         return this.refusedCost;
     }
 
     /**
-     * Whether a recipe's base cost fits what the energy ports can carry.
+     * 配方的基础成本是否在能源端口可承担的范围内。
      *
-     * <p>Compared against the base figure, not the overclocked one. Overclocking is the player's
-     * choice to trade power for speed, so it must not decide which recipes exist for the machine —
-     * judging by the boosted cost would leave a deliberately overclocked machine unable to start
-     * anything at the top of its budget. The boosted bill is what the store has to sustain, and a
-     * shortfall there trips the breaker as it would for any other power failure.</p>
+     * <p>比较的是基础值而非超频后的值。超频是玩家用功率换速度的选择，
+     * 因此不该决定机器有哪些配方可跑——按加成后的成本判定，会让有意超频的机器在预算顶端一条都起不来。
+     * 加成后的账单才是存储必须维持的，那里的缺口会像其他任何断电一样跳闸。</p>
      *
-     * <p>Checked before the craft starts rather than discovered mid-run: a recipe that cannot be
-     * powered should never begin, because starting it consumes the inputs and then trips the breaker
-     * on the first tick.</p>
+     * <p>在合成开始前检查而不是运行中才发现：供不起电的配方根本不该开始，
+     * 因为开始它会先消耗输入，然后在第一 tick 就跳闸。</p>
      */
     public boolean withinEnergyBudget(int baseCostPerTick) {
         return baseCostPerTick <= 0
@@ -1064,23 +986,22 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * The most steps the player may ask for, ignoring their current setting.
+     * 玩家最多可要求的级数，忽略其当前设置。
      *
-     * <p>This is the number the input box is capped at. Deliberately not the setting-aware figure
-     * below: capping a <em>setting</em> against a value derived from that same setting would make
-     * the control bite its own tail — lowering it once would forbid raising it again.</p>
+     * <p>这是输入框上限所用的数字。特意不用下面那个考虑设置的数值：
+     * 用由某个设置推导出的值去限制该<em>设置</em>本身，会让控件咬到自己的尾巴——
+     * 一旦调低就再也无法调高。</p>
      */
     public int overclockCeiling() {
         return maxOverclock();
     }
 
     /**
-     * The most steps this machine may apply, before a recipe has a say.
+     * 在配方发话之前，本机最多可施加的级数。
      *
-     * <p>Answered by the tier and the player's setting alone: {@code -1} means "as far as the tier
-     * goes", anything else is the player's own ceiling. What a given recipe can actually afford is
-     * a separate question, answered per recipe by — a step quadruples
-     * the bill, so a costly recipe may only reach a fraction of this number.</p>
+     * <p>只由等级与玩家设置回答：{@code -1} 表示"到等级允许的极限"，其他值即玩家自设的上限。
+     * 某条配方实际付得起多少是另一个问题，按配方单独回答——一级会让账单翻四倍，
+     * 因此昂贵的配方可能只够到这个数字的一小部分。</p>
      */
     public int reachableOverclock() {
         int tierCeiling = maxOverclock();
@@ -1091,31 +1012,28 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         return Math.clamp(wanted, 0, tierCeiling);
     }
 
-    /** The steps in force for whatever is running, or the ceiling while idle. */
+    /** 正在运行的东西所用的级数，空闲时为上限。 */
     public int effectiveOverclock() {
         return this.activeRecipe == null
                 ? reachableOverclock() : this.activeOverclock;
     }
 
     /**
-     * Energy one tick costs at {@code steps} overclocks.
+     * {@code steps} 级超频下每 tick 的能量成本。
      *
-     * <p>Each step quadruples the rate while halving the run time, so one craft costs twice as much
-     * in total. Exact, with no ceiling: the figure only has to be comparable while deciding how
-     * many copies and steps fit, and capping it there would quietly make a huge machine behave like
-     * a merely large one. Where an {@code int} is unavoidable — the FE API — the value is saturated
-     * at the point of use instead.</p>
+     * <p>每一级把速率翻四倍而把运行时间减半，因此一次合成的总成本翻倍。精确且不设上限：
+     * 这个数字只需在决定能装下多少份与多少级时可比，在此设上限会让巨型机器表现得像只是较大。
+     * 必须用 {@code int} 的地方——FE API——在使用点才饱和。</p>
      */
     private static BigInteger overclockedCost(BigInteger baseCost, int steps) {
         return baseCost.multiply(BigInteger.valueOf(4).pow(steps));
     }
 
     /**
-     * Run time in ticks at {@code steps} overclocks, never below one.
+     * {@code steps} 级超频下的运行时间（tick），不低于 1。
      *
-     * <p>The floor is the whole point of the "more overclock only costs more" rule: once a craft is
-     * down to a single tick there is nothing left to halve, so further steps keep raising the bill
-     * and leave the speed alone.</p>
+     * <p>这个下限正是"多超频只多花钱"规则的全部意义：一旦合成降到 1 tick 就没有可减半的东西，
+     * 再多的级数只会继续抬高账单而不改变速度。</p>
      */
     private static int overclockedLength(int baseLength, int steps) {
         int length = baseLength;
@@ -1126,30 +1044,27 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * The run time a recipe actually takes on this host, before overclocking.
+     * 配方在本主机上的实际运行时间，未计超频。
      *
-     * <p>Tier two of the basic kettle is a larger shape built around the same controller, and every
-     * recipe runs a fifth faster on it. Applied to the base length rather than to the finished
-     * figure so that an overclocked craft gets the same relative benefit; the floor of one tick
-     * still holds, since a craft cannot take less than a tick however much is stacked on it.</p>
+     * <p>基础反应釜的二级是围绕同一控制器的更大形状，每条配方在其上快五分之一。
+     * 作用于基础时长而非最终值，使超频的合成获得同样的相对收益；1 tick 的下限仍然成立，
+     * 因为无论叠加多少，合成都不可能短于 1 tick。</p>
      *
-     * <p>Only the basic kettle has a tier two — the other machines answer
-     * {@link #structureTier()} with the default, so they pass through unchanged.</p>
+     * <p>只有基础反应釜有二级——其他机器对 {@link #structureTier()} 回答默认值，因此原样通过。</p>
      */
     private int tieredLength(int baseLength) {
         if (this.structureTier <= DEFAULT_STRUCTURE_TIER) {
             return baseLength;
         }
-        // A fifth off, rounded down but never to zero: 20% of a short craft can be less than a tick,
-        // and a recipe that completes instantly would skip the energy charge entirely.
+        // 快五分之一，向下取整但不为零：短合成的 20% 可能不足 1 tick，
+        // 而瞬间完成的配方会完全跳过扣电。
         return Math.max(1, baseLength - baseLength / 5);
     }
 
-    /** Applies the pinned overclock to a freshly started craft. */
+    /** 把固定的超频级数应用到刚开始的合成上。 */
     private void applyOverclock(MatchedMultiblockRecipe recipe) {
-        // The record's int is already saturated, so the exact bill is rebuilt from runCost, which
-        // parallelRecipe filled in. A batch does not change the bill, so the parallel figure carries
-        // straight over; when nothing was parallelised runCost is zero and the record is used.
+        // 记录里的 int 已经饱和，因此精确账单由 runCost 重建，它由 parallelRecipe 填入。
+        // 批次不改变账单，所以并行数值直接沿用；没有并行时 runCost 为零，改用记录中的值。
         if (this.runCost.signum() <= 0) {
             this.runCost = BigInteger.valueOf(recipe.energyPerTick());
         }
@@ -1169,11 +1084,10 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Stores the overclock ceiling.
+     * 保存超频上限。
      *
-     * <p>Clamped rather than validated: anything below {@code -1} has no meaning, so it collapses to
-     * the unlimited value instead of being rejected — a typo in the box should leave the machine
-     * usable, not silently inert.</p>
+     * <p>钳制而非校验：小于 {@code -1} 的值没有意义，因此收敛到不限制的值而不是被拒绝——
+     * 输入框里的笔误应让机器仍可用，而不是悄悄失效。</p>
      */
     public void setOverclockLimit(int limit) {
         int sane = Math.max(limit, NO_OVERCLOCK_LIMIT);
@@ -1186,12 +1100,11 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * True when this entity was just read back from disk and has not yet re-scanned its shape.
+     * 本实体刚从磁盘读回、尚未重新扫描其形状时为 true。
      *
-     * <p>The scan that runs after a load looks exactly like the scan after a player finishes
-     * building the machine, but the two must not do the same thing: a machine switched off by hand
-     * has to stay off. This flag is what tells them apart — set in {@link #loadAdditional}, cleared
-     * the first time {@link #formStructure} succeeds.</p>
+     * <p>载入后的扫描看起来与玩家刚建造完成后的扫描一模一样，但两者不能做同样的事：
+     * 被手动关掉的机器必须保持关闭。这个标志用于区分二者——在 {@link #loadAdditional} 中置位，
+     * {@link #formStructure} 首次成功时清除。</p>
      */
     private boolean restoredFromDisk;
 
@@ -1200,11 +1113,10 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * The constructor a second machine uses.
+     * 第二种机器使用的构造器。
      *
-     * <p>Everything below this line is shared; a subclass exists only to answer the four
-     * questions in {@link #getPatternId}, {@link #getMachineId}, {@link #casingBlock} and
-     * {@link #getDisplayName}.</p>
+     * <p>以下内容全部共用；子类存在的意义只是回答 {@link #getPatternId}、{@link #getMachineId}、
+     * {@link #casingBlock} 与 {@link #getDisplayName} 这四个问题。</p>
      */
     protected GPMachineBlockEntity(
             BlockEntityType<?> type,
@@ -1218,60 +1130,57 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * The structure file a tier uses, relative to {@code multiblock/structures}.
+     * 某层级使用的结构文件，相对于 {@code multiblock/structures}。
      *
-     * <p>Tier one keeps the plain machine id so every existing save and structure file stays as it
-     * was; higher tiers append {@code _t<tier>}. Kept static so the projector and the builder can
-     * name a tier's shape without an entity in hand.</p>
+     * <p>一级沿用朴素的机器 id，使每个既有存档与结构文件保持不变；更高层级追加 {@code _t<层级>}。
+     * 保持静态，以便投影器与建造器在手上没有实体时也能指出某层级的形状。</p>
      */
     public static String structureId(int tier) {
         return tier <= DEFAULT_STRUCTURE_TIER ? MACHINE_ID : MACHINE_ID + "_t" + tier;
     }
 
     /**
-     * The tier a player is asking for by holding a given number of projectors.
+     * 玩家手持某一数量的投影器所请求的层级。
      *
-     * <p>One projector means the base shape; anything more means the top tier. Written as a count
-     * rule rather than a per-item choice so the projector stays an ordinary item — there is no
-     * component to inspect, and the number in hand is already visible to the player.</p>
+     * <p>一个投影器表示基础形状；更多表示最高层级。写成按数量计算的规则而不是逐物品选择，
+     * 是为了让投影器保持为普通物品——没有组件要检查，而手持数量玩家本就看得见。</p>
      *
-     * <p>Clamped to {@link #MAX_STRUCTURE_TIER}, which is why a stack of 64 does not mean tier 64.</p>
+     * <p>钳制到 {@link #MAX_STRUCTURE_TIER}，因此一叠 64 个并不意味着 64 级。</p>
      */
     public static int tierForProjectorCount(int count) {
         if (count <= 1) {
             return DEFAULT_STRUCTURE_TIER;
         }
-        return Math.min(MAX_STRUCTURE_TIER, 1 + (count - 1));
+        return MAX_STRUCTURE_TIER;
     }
 
     /**
-     * Whether a tier has a shape authored for it.
+     * 某层级是否有为其编写的形状。
      *
-     * <p>Checked rather than assumed: a machine may only have a base shape, in which case a projector
-     * held in a stack must not claim a tier that no structure file describes.</p>
+     * <p>检查而不是假定：某台机器可能只有基础形状，此时手持一叠投影器不得声称一个没有结构文件
+     * 描述的层级。</p>
      */
     public static boolean hasTier(int tier) {
         return MultiblockPatterns.layout(
                 ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID, structureId(tier))) != null;
     }
 
-    /** Which tier shape this host is currently assembled from or building. */
+    /** 本主机当前由哪一层级的形状装配而成，或正在建造哪一层级。 */
     public int structureTier() {
         return this.structureTier;
     }
 
     /**
-     * Points the host at a different tier shape.
+     * 让主机改用另一层级的形状。
      *
-     * <p>An assembled machine cannot simply switch: the shape it matched no longer describes what
-     * is standing around it, and every binding it holds — the ports, the energy census, the craft in
-     * flight — was resolved against the old cells. So a formed host refuses the change and says why,
-     * and the player dismantles first.</p>
+     * <p>已装配的机器无法直接切换：它匹配的形状不再描述周围的东西，而它持有的每个绑定——
+     * 端口、能源普查、飞行中的合成——都是按旧单元解析的。因此已成型的主机拒绝改动并说明原因，
+     * 由玩家先拆除。</p>
      *
-     * @return whether the tier was applied
+     * @return 层级是否已应用
      */
     public boolean setStructureTier(int tier) {
-        int wanted = Math.max(DEFAULT_STRUCTURE_TIER, Math.min(MAX_STRUCTURE_TIER, tier));
+        int wanted = Math.clamp(tier, DEFAULT_STRUCTURE_TIER, MAX_STRUCTURE_TIER);
         if (wanted == this.structureTier) {
             return false;
         }
@@ -1279,7 +1188,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
             return false;
         }
         this.structureTier = wanted;
-        // The old assembly, if any, was matched against the other shape and must not survive.
+        // 旧的装配（若有）是按另一个形状匹配的，不得留存。
         invalidateStructure();
         setChanged();
         syncToClient();
@@ -1293,16 +1202,15 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * The wall block this machine's shape is built from.
+     * 本机形状所用的墙体方块。
      *
-     * <p>Read here rather than compared inline so a subclass can answer with its own casing without
-     * the structure check needing to know which machine it is running for.</p>
+     * <p>在此读取而不是就地比较，使子类可以回答自己的机壳，而结构检查不必知道它正在为哪台机器工作。</p>
      */
     protected Block casingBlock() {
         return GPMultiblockBlocks.SHELL_PE.get();
     }
 
-    /** The translation key this machine is named by when the player has not renamed it. */
+    /** 玩家未重命名时，本机所用的翻译键。 */
     protected String nameKey() {
         return "block.goldenparadigm.chemical_plant_controller";
     }
@@ -1331,8 +1239,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     public void setCustomName(@Nullable Component customName) {
         this.customName = customName;
         setChanged();
-        // The GUI title comes from the client copy of this tile, so push the name right away
-        // instead of waiting for the chunk to be resent.
+        // 界面标题来自本方块的客户端副本，所以立刻推送名字，
+        // 而不是等区块被重新发送。
         syncToClient();
     }
 
@@ -1350,8 +1258,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
 
     @Override
     public AbstractContainerMenu createMenu(int containerId, @NotNull Inventory inventory, @NotNull Player player) {
-        // Catch the player up on the running craft: the product broadcast only fires on transitions,
-        // so without this the output list would stay empty until the current batch ended.
+        // 让玩家看到正在进行的合成：产物广播只在状态切换时触发，
+        // 没有这一步，产物列表会一直空到当前批次结束。
         if (player instanceof ServerPlayer serverPlayer) {
             sendProductsTo(serverPlayer);
         }
@@ -1359,62 +1267,58 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * The window type this machine opens.
+     * 本机打开的窗口类型。
      *
-     * <p>A hook because the menu type decides which screen the client builds: opening the advanced
-     * kettle with the basic type would ask for a window registered under a different id, and the
-     * GUI would not appear.</p>
+     * <p>做成钩子是因为菜单类型决定客户端构建哪个界面：用基础类型打开高级反应釜会请求一个以
+     * 其他 id 注册的窗口，界面根本不会出现。</p>
      */
     protected MenuType<?> menuType() {
         return GPReactorMultiblock.MENU.get();
     }
 
     /**
-     * Whether a recipe may be looked for.
+     * 是否可以寻找配方。
      *
-     * <p>The switch gates only <em>starting</em> work: a recipe already running is allowed to
-     * finish after the machine is switched off, because stopping it mid-craft would silently eat
-     * the inputs. The block state still flips to off immediately, so the GUI button and the texture
-     * agree with the player's click.</p>
+     * <p>该开关只拦<em>启动</em>工作：已在运行的配方允许在机器关闭后完成，
+     * 因为中途停止会悄悄吞掉输入。方块状态仍立即翻转为关，
+     * 因此界面按钮与贴图与玩家的点击一致。</p>
      */
     private boolean mayStartRecipe() {
         return this.running;
     }
 
     /**
-     * Drops the current recipe as a power failure.
+     * 以断电为由丢弃当前配方。
      *
-     * <p>Called when a tick's energy draw cannot be met, or when the shape turns out to be broken.
-     * Per the machine's contract this is destructive: the progress is reset, the already consumed
-     * inputs are <em>not</em> returned, and nothing is produced. The machine also switches itself
-     * off and does not restart on its own, so the player has to look at it.</p>
+     * <p>在某 tick 的能量抽取无法满足，或形状被判定为损坏时调用。按机器的约定这是破坏性的：
+     * 进度被复位，已消耗的输入<em>不</em>退还，也不产出任何东西。
+     * 机器还会自行关闭且不会自行重启，因此必须由玩家查看。</p>
      */
     private void tripBreaker() {
         tripBreaker(GPReactorStatus.NO_ENERGY);
     }
 
     /**
-     * Drops the current recipe and switches the machine off, recording why.
+     * 丢弃当前配方并关闭机器，同时记录原因。
      *
-     * <p>Per the machine's contract this is destructive: progress is reset, the already consumed
-     * inputs are <em>not</em> returned, and nothing is produced. The machine also does not restart
-     * on its own, so the player has to look at it.</p>
+     * <p>按机器的约定这是破坏性的：进度被复位，已消耗的输入<em>不</em>退还，也不产出任何东西。
+     * 机器也不会自行重启，因此必须由玩家查看。</p>
      */
+    @SuppressWarnings("SameParameterValue")
     private void tripBreaker(GPReactorStatus reason) {
         this.activeRecipe = null;
-        // Cleared with the craft, for the same reason completeRecipe clears them: applyOverclock
-        // prices the next craft from runCost, so a leftover figure would be billed for a craft that
-        // is no longer running.
+        // 与合成一同清空，理由同 completeRecipe 中的清理：applyOverclock 依据 runCost
+        // 为下一次合成定价，残留的数字会被计到一个已不再运行的合成上。
         this.runCost = BigInteger.ZERO;
         this.runCopies = 1;
         this.progress = 0;
         this.maxProgress = 0;
-        // Force a fresh search once the player switches the machine back on.
+        // 玩家重新开机后强制做一次新的搜索。
         this.lastRecipeSearchVersion = -1;
         this.lastInputSignature = Integer.MIN_VALUE;
         this.running = false;
         this.stopReason = reason;
-        // The craft is gone, so the ports are editable again.
+        // 合成已消失，端口重新可编辑。
         this.activeChannel = null;
         this.activeMode = null;
         this.selectedChannel = null;
@@ -1422,29 +1326,26 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         setChanged();
         syncToClient();
         applyRunningState();
-        // A tripped machine is no longer running anything, so the GUI stops listing outputs.
+        // 跳闸的机器不再运行任何东西，因此界面停止列出产物。
         this.activeProducts = List.of();
         this.activeProcessingTime = 0;
         broadcastProducts();
     }
 
     /**
-     * What the status line should show right now.
+     * 状态行此刻应显示的内容。
      *
-     * <p>The order encodes precedence: an unassembled machine never claims to be processing, and a
-     * genuinely running craft outranks the plain idle look.</p>
+     * <p>顺序体现了优先级：未装配的机器绝不声称正在处理，而真正在运行的合成优先于普通空闲外观。</p>
      *
-     * <p>{@link GPReactorStatus#STARTING} is deliberately not produced yet. It is reserved for the
-     * warm-up phase (energy still flowing in before the first tick can be paid), which the screen
-     * already knows how to draw; until that phase exists, a switched-on machine counts as idle.</p>
+     * <p>{@link GPReactorStatus#STARTING} 有意暂不产生。它是为预热阶段（第一个 tick 付费之前能量仍在流入）
+     * 预留的，界面已经会绘制它；在该阶段存在之前，已开机的机器算作空闲。</p>
      */
     public GPReactorStatus getStatus() {
         if (!isFormed()) {
             return GPReactorStatus.BROKEN_STRUCTURE;
         }
-        // The craft comes first. A switched-off machine still finishes the batch it already took
-        // the inputs for, so reporting the switch's reason while it does would tell the player the
-        // craft had been dropped when it is in fact still running.
+        // 合成优先。已关闭的机器仍会完成它已经取走输入的批次，
+        // 此时报告开关的原因，会让玩家以为合成已被丢弃，而它其实还在运行。
         if (this.activeRecipe != null) {
             return GPReactorStatus.PROCESSING;
         }
@@ -1457,12 +1358,12 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         return GPReactorStatus.IDLE;
     }
 
-    /** Progress of the active recipe in ticks, or zero when nothing is running. */
+    /** 当前配方的进度（tick），没有运行时为 0。 */
     public int getRecipeProgress() {
         return this.activeRecipe == null ? 0 : this.progress;
     }
 
-    /** Total length of the active recipe in ticks, or zero when nothing is running. */
+    /** 当前配方的总时长（tick），没有运行时为 0。 */
     public int getRecipeLength() {
         return this.activeRecipe == null ? 0 : this.maxProgress;
     }
@@ -1487,7 +1388,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         }
 
         if (this.activeRecipe == null) {
-            // Off means no new work; it does not stop a craft that is already running.
+            // 关闭表示不接新活；它不会停止已经在运行的合成。
             if (!mayStartRecipe()) {
                 return;
             }
@@ -1498,12 +1399,10 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
                 return;
             }
             this.recipeSearchCooldown = recipeSearchIntervalTicks();
-            // A player may have re-channeled a port since the last attempt. The cache is keyed on
-            // contents, which a channel edit does not touch, so it has to be dropped here or the
-            // machine would keep matching against the old grouping.
+            // 玩家可能自上次尝试以来改了端口频道。缓存以内容为键，而频道编辑不会改变内容，
+            // 因此必须在此丢弃，否则机器会一直按旧分组匹配。
             invalidateIfGroupingChanged();
-            // Chunk reloads and port changes can leave the shape stale; a stale shape must never
-            // start a reaction.
+            // 区块重载与端口变化可能让形状变陈旧；陈旧的形状绝不能启动反应。
             if (!this.structure.isFullyLoaded(level)) {
                 return;
             }
@@ -1516,53 +1415,49 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
             if (!this.structure.isFullyLoaded(level) || !this.structure.stillValid(level)) {
                 return;
             }
-            // Parallel first, then batch. Parallel multiplies the per-tick bill and leaves the
-            // length alone, so it has to happen before the overclock looks for room in that bill;
-            // batching only stretches a short recipe and costs nothing extra, so it goes last.
+            // 先并行，再批次。并行放大每 tick 的账单而不改变时长，所以必须在超频于该账单中找余量之前完成；
+            // 批次只是拉长一条短配方且不额外耗电，因此放在最后。
             MatchedMultiblockRecipe parallelised = parallelRecipe(found);
             MatchedMultiblockRecipe batched = batchRecipe(parallelised);
             if (!startRecipe(batched)) {
-                // Not enough inputs or no room for the results; try again on a later tick.
+                // 输入不足或产物无处可放；稍后的 tick 再试。
                 this.selectedChannel = null;
                 this.selectedMode = null;
                 return;
             }
-            // Pin the group this recipe came from. Everything the craft does from here — drawing
-            // energy, delivering products — stays inside it, so a later rearrangement of the ports
-            // cannot move the results to a different production line.
+            // 固定这条配方来源的组。从这里开始合成所做的一切——取电、交付产物——都留在这个组内，
+            // 于是之后对端口的重排无法把结果送到另一条产线。
             this.activeChannel = this.selectedChannel;
             this.activeMode = this.selectedMode;
-            // A fresh shuffle for this craft only: the ports keep one order for its whole run, so
-            // the inputs drawn and the outputs delivered stay consistent, but the next craft may
-            // drain them in a different order.
+            // 仅为本次合成重新洗牌：端口在其整个运行期保持一种顺序，使取用的输入与交付的输出一致，
+            // 而下一次合成可以按不同顺序抽取它们。
             this.portShuffle = new Random(level.getRandom().nextLong());
             invalidatePortOrder();
             setChannelsLocked(true);
-            // Inputs leave the ports as the craft starts, so what is in the machine always reflects
-            // what is still owed. Charging at completion let a player pull the ingredients back out
-            // mid-craft and still receive the products.
-            // Rolled first: the same draw has to decide which entries are taken and which are
-            // produced, and it must cover all copies of this run rather than each one separately.
+            // 输入在合成开始时就离开端口，因此机器里的内容始终反映还欠什么。
+            // 若在完成时扣料，玩家就能在合成中途把材料取回，却仍收到产物。
+            // 先抽取：同一次抽取必须决定取走哪些条目、产出哪些条目，且必须覆盖本次运行的所有份数，
+            // 而不是逐份分别抽取。
             rollChances(batched);
             consumeInputs(batched);
-            // A machine that locked without a target adopts whatever it starts next, which is what
-            // makes "lock now, decide later" work.
+            // 锁定但尚无目标的机器会采纳它接下来启动的那条配方，
+            // 这就是"先锁定、之后再决定"能成立的原因。
             if (this.lockRecipe && this.lockedRecipeId == null) {
                 this.lockedRecipeId = recipeIdOf(batched);
                 setChanged();
                 syncToClient();
                 broadcastRecipeLock();
             }
-            // Only now is the reaction really running, so this is when clients start showing it.
-            // The batched recipe is reported, so the listed amounts and rate match what is actually
-            // consumed and produced by this run rather than the single-craft figures.
+            // 现在反应才真正开始运行，因此客户端从此刻起显示它。
+            // 上报的是批次后的配方，使列出的数量与速率与本次运行实际消耗和产出的相符，
+            // 而不是单份的数字。
             this.activeProducts = productsOf(batched);
             this.activeProcessingTime = batched.processingTime();
-            // Shortens the run and raises the per-tick bill. Done after startRecipe, which set the
-            // unmodified length, so the two never disagree about which craft is running.
+            // 缩短运行时间并抬高每 tick 账单。放在 startRecipe 之后执行，因为那里设置的是未修正的时长，
+            // 这样两者对"哪个合成在运行"不会给出不同答案。
             applyOverclock(batched);
-            // The texture follows the craft now, so it has to be refreshed the moment one begins —
-            // there is no longer a standing "switch is on" state to make it look right by accident.
+            // 贴图现在跟随合成，因此必须在其开始的瞬间刷新——
+            // 已经没有一个常驻的"开关已打开"状态能让它碰巧看起来正确。
             applyRunningState();
             broadcastProducts();
             return;
@@ -1570,7 +1465,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
 
         // 形状是否还成立交给每 10 秒一次的扫描判定；逐 tick 重扫会让玩家拆换仓室的瞬间就停机。
 
-        // Billed at the rate pinned when the craft started, which is what the overclock bought.
+        // 按合成开始时固定的速率计费，这正是超频换来的东西。
         BigInteger bill = activePowerDraw();
         if (bill.signum() > 0 && !consumeEnergy(bill)) {
             tripBreaker();
@@ -1584,9 +1479,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         }
 
         completeRecipe();
-        // Falling through instead of returning means the next craft can start on this very tick.
-        // Returning here cost a tick of idleness between every batch, which on a fast recipe is a
-        // visible stutter in the output rate.
+        // 继续往下执行而不是返回，使下一单能在同一个 tick 开始。
+        // 在此返回会让每个批次之间浪费一个 tick 的空闲，在快配方上就是可见的输出速率抖动。
         if (!mayStartRecipe()) {
             return;
         }
@@ -1601,8 +1495,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         if (!this.structure.isFullyLoaded(level) || !this.structure.stillValid(level)) {
             return;
         }
-        // Parallel first, then batch: parallel multiplies the per-tick bill and leaves the length
-        // alone, so it has to be priced in before the overclock looks for room in that bill.
+        // 先并行，再批次：并行放大每 tick 账单而不改变时长，
+        // 因此必须在超频于该账单中找余量之前计入价格。
         MatchedMultiblockRecipe nextParallel = parallelRecipe(next);
         MatchedMultiblockRecipe nextBatched = batchRecipe(nextParallel);
         if (!startRecipe(nextBatched)) {
@@ -1625,14 +1519,13 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Whether the products of a finished recipe can be handed over.
+     * 完成的配方其产物能否交付出去。
      *
-     * <p>Decided against the output ports only. 原实现的 own version also counts its internal output
-     * buffer, which does not exist for this machine any more, so leaning on it would let a craft
-     * start with nowhere to put the results.</p>
+     * <p>只按输出端口判定。基类版本还会算上自己的内部输出缓冲，而本机已不存在该缓冲，
+     * 依赖它会让合成在无处安放结果的情况下启动。</p>
      *
-     * <p>With "void excess" on this always says yes: whatever the ports cannot take is destroyed on
-     * delivery, so a full output becomes a throughput decision rather than a stall.</p>
+     * <p>打开"销毁多余"时这里总回答是：端口装不下的东西在交付时被销毁，
+     * 于是满输出变成吞吐决策而不是卡死。</p>
      */
     @Override
     protected boolean canOutput(MatchedMultiblockRecipe recipe) {
@@ -1645,10 +1538,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
 
         List<ItemStack> items = recipe.itemOutputs();
         List<FluidStack> fluids = recipe.fluidOutputs();
-        // Every output handler is offered the whole product list at once, rather than each being
-        // asked on its own. That is what makes the spill-over work: a product that does not fit the
-        // first hatch is tried against the next. Asking per handler would refuse a craft that two
-        // hatches can plainly hold between them.
+        // 每个输出处理器一次性拿到整份产物列表，而不是逐个单独询问。这正是溢出机制生效的原因：
+        // 第一个仓放不下的产物会去试下一个。逐个询问会拒绝一次两个仓合起来显然装得下的合成。
         List<IItemHandler> itemHandlers = new ArrayList<>();
         List<IFluidHandler> fluidHandlers = new ArrayList<>();
         for (MultiblockPortBinding port : sortedPorts()) {
@@ -1674,34 +1565,30 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
                 }
             }
         }
-        // Items have a list overload that already spans the hatches; fluids do not, so the spill is
-        // simulated here the same way it is performed on delivery. Either way the question answered
-        // is "does everything fit somewhere", not "does everything fit in one hatch".
+        // 物品有一个已能跨多个仓的列表重载；流体没有，因此这里按交付时同样的方式模拟溢出。
+        // 无论如何，回答的问题是"所有东西是否有地方放"，而不是"是否装得进一个仓"。
         boolean itemsFit = MultiblockRecipeMatcher.canInsertItems(items, itemHandlers);
         boolean fluidsFit = fitsFluids(fluidHandlers, fluids);
         if (!itemsFit || !fluidsFit) {
             return false;
         }
-        // The other two kinds have no handler in 原实现的 view, so their room is asked of the ports
-        // directly. Without this a full essentia or chemical hatch would let the craft start and then
-        // lose that part of the product.
+        // 另外两类在基类视野中没有处理器，因此直接向端口询问空余。
+        // 少了这一步，装满的要素或化学品仓会让合成启动，然后丢掉那部分产物。
         return typedOutputsFit(recipe);
     }
 
     /**
-     * Whether the output ports have room for a recipe's essentia and chemicals.
+     * 输出端口是否有空间容纳配方的要素与化学品。
      *
-     * <p>Asked as "would the current contents plus the product still fit", which is the same question
-     * the item and fluid checks answer. The port's own stacking rules decide whether a second kind may
-     * join a tank, so this leans on the storage rather than re-implementing it.</p>
+     * <p>问法是"现有内容加上产物是否仍装得下"，与物品和流体检查回答的是同一个问题。
+     * 端口自身的堆放规则决定第二种能否进入同一罐，因此这里依赖存储实现而不是重新实现它。</p>
      */
     private boolean typedOutputsFit(MatchedMultiblockRecipe matched) {
         if (this.level == null || !(matched.recipe() instanceof GPChemicalReactionRecipe reaction)) {
             return true;
         }
-        // The record is already scaled by everything that ran before this point — parallel and, when
-        // applied, batch — so the figure is read from the recorded copies rather than multiplied
-        // again here.
+        // 记录在此前的一切——并行、以及适用时的批次——之后已经缩放，
+        // 因此数字直接读自记录的份数，而不在这里再乘一次。
         int multiplier = copiesOf(matched);
         for (GPReactionStack product : reaction.outputs()) {
             if (product.kind() != GPReactionStack.Kind.ESSENTIA
@@ -1731,18 +1618,16 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * The power the running craft actually draws each tick, after its overclock.
+     * 正在进行的合成每 tick 实际抽取的能量，已含其超频。
      *
-     * <p>The figure the machine is really billed, not the recipe's authored cost: a craft at two
-     * overclock steps pays sixteen times its base rate, and a tooltip quoting the base would be off
-     * by that factor on every overclocked run. Zero while nothing is running.</p>
+     * <p>这是机器真正被计费的数值，而不是配方编写的成本：两级超频的合成按基础速率的十六倍付费，
+     * 引用基础值的提示在每次超频运行上都会差这个倍数。没有运行时为 0。</p>
      */
     public BigInteger activePowerDraw() {
         if (this.activeRecipe == null) {
             return BigInteger.ZERO;
         }
-        // The exact parallel/batch bill, not the record's int: a huge craft would otherwise be
-        // billed as if its multiplier had been capped.
+        // 用精确的并行/批次账单，而不是记录里的 int：否则巨型合成会按被截断的倍数计费。
         return overclockedCost(this.runCost, this.activeOverclock);
     }
 
@@ -1751,15 +1636,14 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         this.progress = 0;
         this.maxProgress = 0;
         this.activeRecipe = null;
-        // Cleared with the craft: applyOverclock reads runCost to rebuild the bill, so a leftover
-        // figure would price the next craft — which may be a different recipe — at this one's rate.
+        // 与合成一同清空：applyOverclock 会读 runCost 重建账单，
+        // 残留的数字会按本次速率给下一次合成（可能是另一条配方）定价。
         this.runCost = BigInteger.ZERO;
         this.lastRecipeSearchVersion = -1;
         this.lastInputSignature = Integer.MIN_VALUE;
 
-        // The roll and the copy count are both still needed by delivery: productsOf scales the
-        // served list by runCopies and filters it by the roll. Both are cleared only afterwards, so
-        // the craft hands over exactly what it rolled, at the size it ran.
+        // 抽取结果与份数在交付时仍需要：productsOf 按 runCopies 缩放交付列表并按抽取过滤。
+        // 两者只在之后才清空，使合成恰好交出它抽到的、以其运行规模计的东西。
         if (finished != null) {
             deliver(deliveredItemOutputs(finished), deliveredFluidOutputs(finished));
             deliverTyped(typedOutputsOf(finished));
@@ -1769,45 +1653,41 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         this.rolledOutputs = null;
         this.setChanged();
         syncToClient();
-        // A batch that finishes while the machine is switched off must drop the running look now.
+        // 机器关闭期间完成的批次必须立刻去掉运行外观。
         applyRunningState();
-        // The craft is over, so no group owns the machine any more and the next search is free to
-        // pick whichever one matches.
+        // 合成结束，没有组再拥有这台机器，下一次搜索可以自由选择匹配的那一组。
         this.activeChannel = null;
         this.activeMode = null;
         this.selectedChannel = null;
         setChannelsLocked(false);
-        // The GUI stops listing the outputs as soon as nothing is running.
+        // 一旦没有东西在运行，界面就不再列出产物。
         this.activeProducts = List.of();
         this.activeProcessingTime = 0;
         broadcastProducts();
     }
 
     /**
-     * Re-attaches the craft that was running when the world was saved.
+     * 重新挂接世界存档时正在运行的合成。
      *
-     * <p>The inputs were already taken when it started, so dropping it on load would destroy them
-     * with nothing to show for it — the exact complaint this is here to answer. The recipe is looked
-     * up by id: if a datapack removed it while the world was closed there is nothing to resume, and
-     * the machine simply starts fresh.</p>
+     * <p>输入在它开始时已被取走，因此载入时丢弃会白白毁掉它们——这正是此处要解决的抱怨。
+     * 配方按 id 查找：如果数据包在世界关闭期间删除了它，则无可恢复，机器只是重新开始。</p>
      *
-     * <p>Progress is clamped to the stored length, which in turn is not trusted blindly: a stale
-     * length larger than the recipe's own is replaced by the recipe's, so a hand-edited save cannot
-     * make one craft run forever.</p>
+     * <p>进度被钳制到存储的时长，而该时长也不被盲目信任：比配方自身更长的陈旧时长会被配方值替换，
+     * 使手工编辑过的存档无法让一次合成永远跑不完。</p>
      */
     private void resumePendingRecipe(Level level) {
         if (this.pendingRecipe == null) {
             return;
         }
-        // Something already owns the machine — never overwrite a running craft with a stale one.
+        // 已有东西占有这台机器——绝不用陈旧的合成覆盖正在运行的合成。
         if (this.activeRecipe != null) {
             this.pendingRecipe = null;
             return;
         }
 
         ResourceLocation wanted = this.pendingRecipe;
-        // Walked rather than looked up by key: that is the same search the matcher already does, and
-        // it keeps this independent of the recipe manager's lookup overloads.
+        // 遍历而不是按键查找：这就是匹配器已经做过的同一次搜索，
+        // 也使这里不依赖配方管理器的各个查找重载。
         GPChemicalReactionRecipe found = null;
         for (RecipeType<GPChemicalReactionRecipe> type : recipeTypes()) {
             for (RecipeHolder<GPChemicalReactionRecipe> holder : level.getRecipeManager()
@@ -1822,9 +1702,9 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
             }
         }
         if (found == null) {
-            // Deliberately not cleared. A load hands the entity back before the recipe manager has
-            // necessarily synced, so an empty result here means "ask again", not "the recipe is
-            // gone" — giving up on the first tick would drop the craft on every single reload.
+            // 有意不清除。载入在配方管理器可能尚未同步时就返回实体，
+            // 因此此处的空结果意味着"再问一次"，而不是"配方没了"——
+            // 在第一个 tick 就放弃会让每次重载都丢掉合成。
             if (++this.resumeAttempts < RESUME_ATTEMPTS) {
                 return;
             }
@@ -1840,18 +1720,17 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
 
         MatchedMultiblockRecipe resumed = MatchedMultiblockRecipe.of(found);
         int length = resumed.processingTime();
-        // The saved length is only trusted as far as the recipe agrees with it: the overclock that
-        // produced it may no longer be reachable, and a longer run would never end.
+        // 存储的时长只在配方认可它的范围内被信任：产生它的超频可能已不可达，
+        // 而更长的运行将永远不会结束。
         this.maxProgress = Math.max(1, Math.min(this.pendingLength,
                 overclockedLength(tieredLength(length), Math.max(0, this.activeOverclock))));
         this.progress = Math.max(0, Math.min(this.pendingProgress, this.maxProgress));
         this.activeRecipe = resumed;
-        // Billing is driven by runCost, and this path rebuilds the record from the recipe
-        // definition, which knows nothing of the copies that were running, so both figures are
-        // restored from the save. Leaving runCost at zero would resume the craft for free.
+        // 计费由 runCost 驱动，而这条路径从配方定义重建记录，配方定义并不知道当时运行了多少份，
+        // 因此两个数字都从存档恢复。把 runCost 留在零会让合成免费恢复。
         this.runCopies = Math.max(1, this.pendingCopies);
-        // The roll comes back as it was saved. A craft whose recipe has since lost its chances has
-        // no saved roll either, so both stay null and the run behaves as an unconditioned one.
+        // 抽取结果按存档原样回来。若配方此后失去了概率，也就没有存档的抽取，
+        // 两者都保持 null，运行表现与无条件的合成相同。
         this.rolledInputs = this.pendingRolledInputs;
         this.rolledOutputs = this.pendingRolledOutputs;
         this.rolledByExpectation = this.pendingRolledByExpectation;
@@ -1859,8 +1738,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         this.pendingRolledOutputs = null;
         this.runCost = BigInteger.valueOf(resumed.energyPerTick())
                 .multiply(BigInteger.valueOf(this.runCopies));
-        // Pinned before the first tick can run, or the resumed craft would be billed against every
-        // port on the machine instead of the ones it was matched with.
+        // 在第一个 tick 运行之前固定，否则恢复的合成会按机器上所有端口计费，
+        // 而不是按它匹配时的那一批。
         this.activeChannel = this.pendingChannel;
         this.activeMode = this.pendingMode;
         this.selectedChannel = this.pendingChannel;
@@ -1872,7 +1751,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         this.pendingProgress = 0;
         this.pendingLength = 0;
         this.pendingCopies = 1;
-        // The craft owns the ports again, so their channels are frozen exactly as they were.
+        // 合成重新占有端口，因此它们的频道按原样冻结。
         setChannelsLocked(true);
         this.setChanged();
         syncToClient();
@@ -1881,16 +1760,13 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Finds the recipe this machine may start, honouring the recipe lock and the channel groups.
+     * 找到本机可启动的配方，遵循配方锁定与频道组。
      *
-     * <p>Each channel group is tried in turn, and the first group that yields a match wins: the
-     * machine then runs on that group alone, for both its energy and its ports, until the craft
-     * ends. That ordering is what lets one machine hold several independent production lines, with
-     * a port on channel {@code 5} staying idle while a channel {@code 1} recipe runs.</p>
+     * <p>逐组尝试，第一组给出匹配者胜出：此后机器只在该组上运行，能源与端口皆然，直到合成结束。
+     * 正是这种顺序让一台机器承载多条独立产线，频道 {@code 5} 的端口会在频道 {@code 1} 的配方运行时保持空闲。</p>
      *
-     * <p>The wildcard ports join every group, which is why the wildcard group is tried last: made
-     * only of wildcard ports, it is a subset of every other group and can only match when no
-     * narrower one did. It is still tried, because an all-wildcard machine has nothing else.</p>
+     * <p>通配端口加入每一组，因此通配组最后尝试：它只由通配端口组成，是其他所有组的子集，
+     * 只能在没有更窄的组匹配时匹配。它仍会被尝试，因为全通配的机器别无他组。</p>
      */
     @Nullable
     private MatchedMultiblockRecipe findLockedRecipe(Level level) {
@@ -1898,9 +1774,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         this.refusedCost = 0;
         for (int channel : channelGroups()) {
             this.selectedChannel = channel;
-            // Within a group the ports are ranked, and the modes are tried in that same ranking:
-            // the most important port's mode gets the first attempt, then the next, and so on down.
-            // A mode that yields nothing simply hands over to the one below it.
+            // 组内端口有排序，模式按同一排序尝试：最重要端口的模式先试，然后下一个，依此类推。
+            // 没有结果的模式直接让给下面那个。
             for (int mode : modeOrder()) {
                 this.selectedMode = mode;
                 MatchedMultiblockRecipe found = matchOneGroup(level);
@@ -1914,7 +1789,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         return null;
     }
 
-    /** One group's attempt: the locked recipe if there is one, otherwise a full search. */
+    /** 单个组的一次尝试：有锁定的配方就用它，否则做完整搜索。 */
     @Nullable
     private MatchedMultiblockRecipe matchOneGroup(Level level) {
         if (!this.lockRecipe || this.lockedRecipeId == null) {
@@ -1925,34 +1800,33 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         if (holder == null || !(holder.value() instanceof GPChemicalReactionRecipe recipe)) {
             return null;
         }
-        // A locked recipe still has to belong to the mode being tried: the lock names a recipe, not
-        // a permission to ignore the ports that make it.
+        // 锁定的配方仍须属于正在尝试的模式：锁定指的是某条配方，
+        // 而不是忽略组成它的那些端口的许可。
         if (!modeAccepts(this.selectedMode, recipe.mode())) {
             return null;
         }
-        // The lock names a recipe, not permission to drain a budget the ports no longer have — a
-        // player who removes an energy hatch must not keep running the old, costlier recipe.
+        // 锁定指的是某条配方，而不是允许透支端口已不再拥有的预算——
+        // 拆掉能源仓的玩家不得继续运行原来那条更贵的配方。
         if (!withinEnergyBudget(recipe.getEnergyPerTick())) {
             return null;
         }
 
-        // Ask the recipe itself: a MatchedMultiblockRecipe only knows the plain ItemStack snapshot
-        // taken when it was built, so a lock on an "any_components" recipe would never re-validate.
+        // 直接问配方本身：MatchedMultiblockRecipe 只知道构建时取的普通 ItemStack 快照，
+        // 因此对 "any_components" 配方的锁定将永远无法重新校验。
         MultiblockRecipeInput input = createRecipeInput();
         if (!recipe.matches(input, level)) {
             return null;
         }
         MatchedMultiblockRecipe matched = MatchedMultiblockRecipe.of(recipe);
-        // The recipe's own matching covers items and fluids. The other two kinds are checked here, or
-        // the machine would happily start a craft whose essentia or chemicals are not in the ports and
-        // then produce nothing it was supposed to consume.
+        // 配方自身的匹配覆盖物品与流体。另外两类在此检查，
+        // 否则机器会欣然启动一次要素或化学品并不在端口里的合成，然后什么都不产出。
         return typedInputsAvailable(recipe, 1) ? matched : null;
     }
 
     /**
-     * Whether the ports hold the essentia and chemicals a recipe asks for.
+     * 端口里是否有配方所需的要素与化学品。
      *
-     * @param multiplier how many crafts are being folded into one run
+     * @param multiplier 一次运行合并了多少次合成
      */
     private boolean typedInputsAvailable(GPChemicalReactionRecipe reaction, int multiplier) {
         if (this.level == null) {
@@ -1982,12 +1856,11 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Searches the applied recipe type, skipping recipes whose mode the current mode cannot serve.
+     * 搜索适用的配方类型，跳过当前模式无法服务的配方。
      *
-     * <p>原实现的 own search walks every recipe and stops at the first that matches the ports. Adding a
-     * mode filter means the walk has to be ours: the recipe list is the same, but a candidate is
-     * only tried when {@link #modeAccepts} allows it. Each candidate is asked to match itself, so
-     * per-entry component rules survive the search.</p>
+     * <p>基类的搜索遍历所有配方并在第一个与端口匹配者处停止。加入模式过滤后这个遍历必须是自己的：
+     * 配方列表相同，但候选只有 {@link #modeAccepts} 允许时才会被尝试。
+     * 每个候选都被要求自校验，因此逐条目的组件规则能挺过搜索。</p>
      */
     @Nullable
     private MatchedMultiblockRecipe findRecipeForMode(Level level) {
@@ -1996,10 +1869,9 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
             return null;
         }
 
-        // Two passes, not one. A wildcard recipe is legal under every mode, so a single pass would
-        // let a wildcard candidate win simply by sitting earlier in the recipe list — the mode was
-        // "checked" but never actually preferred. Tried in order of specificity instead: recipes
-        // written for this exact mode first, wildcard recipes only once those have all failed.
+        // 两遍而不是一遍。通配配方在每种模式下都合法，单遍会让通配候选仅凭在配方列表中位置靠前而胜出
+        // ——模式"检查过"却从未真正被优先。改为按特指程度排序尝试：
+        // 先试为当前模式写的配方，只有它们全部失败后才试通配配方。
         Integer mode = this.selectedMode;
         if (mode == null || mode == GPPortChannels.WILDCARD) {
             // 通配端口服务所有模式：默认端口（mode 0）就该能跑任何配方，
@@ -2014,10 +1886,10 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Searches recipes, either of one mode or of every mode.
+     * 搜索某一种模式或所有模式的配方。
      *
-     * @param wanted  the exact mode to accept, or {@code null} when {@code anyMode} is set
-     * @param anyMode whether the mode filter is skipped entirely
+     * @param wanted  要接受的精确模式；{@code anyMode} 置位时为 {@code null}
+     * @param anyMode 是否完全跳过模式过滤
      */
     @Nullable
     private MatchedMultiblockRecipe matchRecipesOfMode(
@@ -2029,17 +1901,16 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
                 if (!anyMode && (wanted == null || recipe.mode() != wanted)) {
                     continue;
                 }
-                // A recipe the ports cannot power is not a candidate at all. Checked here rather
-                // than at start so the search moves past it and finds something the machine can
-                // actually run.
+                // 端口供不起电的配方根本不是候选。在此检查而不是在启动时检查，
+                // 使搜索略过它并找到机器真正能运行的东西。
                 boolean budget = withinEnergyBudget(recipe.getEnergyPerTick());
                 boolean matches = budget && recipe.matches(input, level);
                 boolean typed = matches && typedInputsAvailable(recipe, 1);
                 if (!budget) {
-                    // Remembered so the status line can say why nothing started. A recipe skipped
-                    // here is indistinguishable from no recipe at all, otherwise.
+                    // 记下来，好让状态行说明为何没启动。此处被跳过的配方，
+                    // 否则与"根本没有配方"无法区分。
                     this.refusedForCost = true;
-                    // Zero doubles as "nothing recorded yet", so the first rejection wins outright.
+                    // 零同时表示"还没记录"，因此第一个被拒者直接胜出。
                     this.refusedCost = this.refusedCost == 0
                             ? recipe.getEnergyPerTick()
                             : Math.min(this.refusedCost, recipe.getEnergyPerTick());
@@ -2048,7 +1919,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
                 if (!matches) {
                     continue;
                 }
-                // 物品和流体在上一行已经查过，但配方还可能要求要素或化学品，而 原实现的匹配器
+                // 物品和流体在上一行已经查过，但配方还可能要求要素或化学品，而基类的匹配器
                 // 只认前两者。漏掉这一句，端口里没有要素时配方照样会开始，然后在
                 // consumeTypedInputs 里找不到货、静默跳过，最后把成品交出来 —— 表现就是
                 // 「机器忽略了要素把配方跑完」。这里和 matchOneGroup 必须用同一个判据。
@@ -2062,11 +1933,10 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Whether a recipe's mode is eligible while {@code mode} is the one being tried.
+     * 在 {@code mode} 为当前尝试的模式时，某配方的模式是否可用。
      *
-     * <p>Two wildcards meet here. A recipe marked mode {@code 0} serves every mode, and a {@code 0}
-     * mode is itself "any": so a wildcard recipe runs under any mode, and the wildcard mode accepts
-     * any recipe. A {@code null} mode means no filter is in force at all.</p>
+     * <p>此处两个通配相遇。标为模式 {@code 0} 的配方服务所有模式，而 {@code 0} 模式本身即"任意"：
+     * 因此通配配方能在任何模式下运行，通配模式也接受任何配方。{@code null} 模式表示完全没有过滤。</p>
      */
     private static boolean modeAccepts(@Nullable Integer mode, int recipeMode) {
         if (mode == null || mode == GPPortChannels.WILDCARD) {
@@ -2075,11 +1945,11 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         return recipeMode == GPPortChannels.WILDCARD || recipeMode == mode;
     }
 
-    /** The id of a matched recipe, or {@code null} when the manager does not know it. */
+    /** 已匹配配方的 id，管理器不认识它时为 {@code null}。 */
     @Nullable
     private ResourceLocation recipeIdOf(MatchedMultiblockRecipe matched) {
-        // Identity comparison is safe here: the manager holds one instance per recipe until the
-        // next reload, and a reload also clears the lock's meaning for the old instance.
+        // 这里的身份比较是安全的：管理器对每条配方只持有一个实例直到下次重载，
+        // 而重载也清掉了旧实例的锁定意义。
         if (this.level != null) {
             for (RecipeType<GPChemicalReactionRecipe> type : recipeTypes()) {
                 for (RecipeHolder<GPChemicalReactionRecipe> holder : this.level.getRecipeManager()
@@ -2094,17 +1964,14 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * The energy sources a reaction may draw from: the ports of the group in force.
+     * 反应可用的能量来源：生效组的端口。
      *
-     * <p>Filtered by channel for the same reason the item and fluid handlers are: an energy port on
-     * channel {@code 5} must not power a channel {@code 1} recipe. 原实现的 own implementation walks
-     * every energy input port without asking which line it belongs to, so the totals it reports —
-     * and the charge {@code consumeEnergy} draws — have to come from this list instead.</p>
+     * <p>按频道过滤，理由与物品和流体处理器相同：频道 {@code 5} 的能源端口不得为频道 {@code 1} 的配方供电。
+     * 基类的实现在遍历每个能源输入端口时不问它属于哪条线，因此它报告的合计——
+     * 以及 {@code consumeEnergy} 抽取的电量——必须改从本列表得出。</p>
      *
-     * <p>An assembly is included or not by its own switch, and by nothing else: a player who leaves
-     * one in the shape and turns it on means it to supply power, whatever else they placed beside
-     * it. Read per call rather than cached, since the switch and the channel fields may both change
-     * at any time.</p>
+     * <p>总成是否计入只由它自己的开关决定，别无其他：把它留在形状里并打开的玩家就是要它供电，
+     * 无论旁边还放了什么。每次调用时读取而不缓存，因为开关与频道字段随时可能变化。</p>
      */
     @Override
     public List<IEnergyStorage> getEnergyInputHandlers() {
@@ -2126,8 +1993,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
                     continue;
                 }
                 if (entity.kind() == PortKind.GENERAL && !entity.joinsEnergyChannel()) {
-                    // Switched out of the power path: the part still holds and passes contents, it
-                    // just contributes no charge to this line.
+                    // 被从供电路径中关掉：该部件仍能保存与传递内容，
+                    // 只是不为这条线贡献电力。
                     continue;
                 }
             }
@@ -2140,18 +2007,14 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * The item sources a reaction may draw from: the ports only, never an internal buffer.
+     * 反应可用的物品来源：仅端口，绝不含内部缓冲。
      *
-     * <p>原实现的 base implementation puts its own item buffer first and appends the ports. That buffer
-     * is filled from the ports by {@code tickPorts} and drawn down by crafting, which turns a simple
-     * "feed the machine" into a two-stage shuffle with its own capacity and its own copy of the
-     * contents. It also hides where the amounts actually come from, so a craft could start on
-     * buffered items the player never placed in a port this tick.</p>
+     * <p>基类的实现把自己的物品缓冲放在首位再接上端口。该缓冲由 {@code tickPorts} 从端口灌入，
+     * 再由合成取走，把简单的"给机器喂料"变成了带自身容量与自身内容副本的两段倒腾。
+     * 它还隐藏了数量真正的来源，使合成可以基于玩家本 tick 从未放进端口的缓冲物品启动。</p>
      *
-     * <p>This machine stores everything in its ports: what the player puts in an input hatch is
-     * exactly what a recipe sees, and what comes out is pushed straight to the output hatches. The
-     * buffer is left unused rather than removed, because the field belongs to 原实现 and its own code
-     * still touches it.</p>
+     * <p>本机把所有东西存在端口里：玩家放进输入仓的就是配方看到的，
+     * 产出的东西直接推入输出仓。缓冲保留但不使用，因为该字段属于基类且其自身代码仍会触碰它。</p>
      */
     @Override
     public List<IItemHandler> getItemInputHandlers() {
@@ -2172,7 +2035,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         return handlers;
     }
 
-    /** The fluid sources a reaction may draw from: the ports only, for the same reason. */
+    /** 反应可用的流体来源：同样仅端口，理由同上。 */
     @Override
     public List<IFluidHandler> getFluidInputHandlers() {
         List<IFluidHandler> handlers = new ArrayList<>();
@@ -2193,26 +2056,21 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Rolls a starting run's chances, once, and keeps the result for the whole craft.
+     * 抽取一次开始时各条目的概率，并在整个合成期间保留结果。
      *
-     * <p>Called immediately before the inputs are taken, so the amounts drawn and the amounts
-     * consumed come from the same roll. The roll is shared across every copy of the run: a batch of
-     * ten consumes ten copies' worth of an entry or none of it, which is what keeps a rare output
-     * rare under batching instead of turning it into a near certainty.</p>
+     * <p>在取走输入之前立即调用，使取用的数量与消耗的数量出自同一次抽取。
+     * 抽取在所有份数之间共享：十份的批次要么消耗十份量的某条目，要么一点都不消耗，
+     * 这使稀有产物在批次下仍然稀有，而不是变成几乎必然。</p>
      *
-     * <p>Past {@link GPReactionRoll#EXACT_ROLL_LIMIT} copies that stops being a sensible bargain: a
-     * handful of rare entries would either all arrive or all vanish on one coin flip, and the run's
-     * quantity is large enough that the player is reading the total, not the outcome. Such a run is
-     * settled at the expected quantity instead, which keeps the average and drops the noise. Those
-     * amounts already include the copies, so {@link #rolledByExpectation} is set and
-     * {@link #copiesOf} stops scaling them.</p>
+     * <p>份数超过 {@link GPReactionRoll#EXACT_ROLL_LIMIT} 后这种约定不再合理：
+     * 少量稀有条目会在一次抛硬币中全部到齐或全部消失，而运行的量已大到玩家看的是总量而非结果。
+     * 这样的运行改按期望值结算，保留平均值而去掉噪声。那些用量已包含份数，
+     * 因此会置上 {@link #rolledByExpectation} 并让 {@link #copiesOf} 停止缩放它们。</p>
      *
-     * <p>Only our own reaction carries chances, so anything else clears the fields and behaves as it
-     * always did.</p>
+     * <p>只有本模组自己的反应带概率，其他情况清空字段并照旧行为。</p>
      */
     private void rollChances(MatchedMultiblockRecipe recipe) {
-        // Cleared first: this decides whether the run is settled, so a flag left over from the
-        // previous craft must not be what answers it.
+        // 先清空：这里决定运行是否按结算处理，上一次合成残留的标志不能成为答案。
         this.rolledByExpectation = false;
         if (!(recipe.recipe() instanceof GPChemicalReactionRecipe reaction)) {
             this.rolledInputs = null;
@@ -2224,9 +2082,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
                 ? RandomSource.create()
                 : this.level.getRandom();
         if (copies > GPReactionRoll.EXACT_ROLL_LIMIT) {
-            // The whole part of each expectation is certain and only the leftover fraction is drawn,
-            // so a product whose expectation is under one unit still arrives now and then rather
-            // than never.
+            // 每个期望值的整数部分必然发生，只抽取剩余的小数部分，
+            // 因此期望不足一个单位的产物仍会偶尔出现，而不是永远不出现。
             this.rolledInputs = GPReactionRoll.settledInputs(reaction.inputs(), copies, random);
             this.rolledOutputs = GPReactionRoll.settledOutputs(reaction.outputs(), copies, random);
             this.rolledByExpectation = true;
@@ -2238,36 +2095,33 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         this.rolledByExpectation = false;
     }
 
-    /** The inputs a run actually takes; the whole authored list when nothing was rolled away. */
+    /** 一次运行实际取走的输入；什么都没抽掉时为配方编写的完整列表。 */
     private List<GPReactionStack> consumedInputsOf(GPChemicalReactionRecipe reaction) {
         return this.rolledInputs == null ? reaction.inputs() : this.rolledInputs;
     }
 
-    /** The outputs a run actually produces; the whole authored list when nothing was rolled away. */
+    /** 一次运行实际产出的输出；什么都没抽掉时为配方编写的完整列表。 */
     private List<GPReactionStack> producedOutputsOf(GPChemicalReactionRecipe reaction) {
         return this.rolledOutputs == null ? reaction.outputs() : this.rolledOutputs;
     }
 
     /**
-     * Removes a finished recipe's inputs from the ports.
+     * 从端口移除已完成配方的输入。
      *
-     * <p>Called at completion rather than at start, so an interrupted craft costs nothing. Nothing
-     * here can fail in normal play — the same amounts were matched when the craft began and the
-     * ports were only read meanwhile — but the matcher's return value is still respected so a
-     * partial removal is never paired with a full delivery.</p>
+     * <p>在完成时调用而不是开始时调用，因此被中断的合成不产生代价。正常游玩中这里不会失败——
+     * 合成开始时已匹配过同样的数量，其间端口只被读取——但仍尊重匹配器的返回值，
+     * 使部分移除绝不会与完整交付配对。</p>
      *
-     * <p>Chance-bearing entries are drawn from the run's roll, not from the recipe: an entry that
-     * lost its roll is present in the ports but is not taken, which is what makes a {@code 0} chance
-     * ingredient behave as a catalyst.</p>
+     * <p>带概率的条目从本次运行的抽取结果取用，而不是从配方取：抽输的条目仍在端口里但不会被取走，
+     * 这正是让 {@code 0} 概率的原料表现为催化剂的原因。</p>
      */
     private void consumeInputs(MatchedMultiblockRecipe recipe) {
         if (this.level == null || this.structure == null) {
             return;
         }
 
-        // Items and fluids keep their authored lists; the chance filter is applied per kind below.
-        // Building a filtered copy here instead would change what the port-side helpers see and make
-        // the four kinds disagree about which entries survived.
+        // 物品与流体保留其编写的列表；概率过滤在下面按类别施加。
+        // 若在此构造过滤后的副本，会改变端口侧辅助方法所见的内容，使四类对"哪些条目存活"产生分歧。
         if (!consumeItems(recipe, getItemInputHandlers())) {
             return;
         }
@@ -2276,10 +2130,10 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * The fluid inputs this run takes, after the chance filter.
+     * 本次运行取走的流体输入，已过概率过滤。
      *
-     * <p>原实现的 path takes a plain list, so the surviving entries are expanded back into fluid stacks
-     * and scaled by the run's copies, exactly as the record's own list would have been.</p>
+     * <p>基类的路径接受一个普通列表，因此存活的条目还要展开回流体栈并按运行份数缩放，
+     * 正如记录自己的列表本会经历的那样。</p>
      */
     private List<FluidStack> scaledFluidInputs(MatchedMultiblockRecipe recipe) {
         if (!(recipe.recipe() instanceof GPChemicalReactionRecipe reaction) || this.rolledInputs == null) {
@@ -2302,11 +2156,10 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Takes a recipe's item inputs from the ports, honouring each entry's component rule.
+     * 从端口取走配方的物品输入，遵循每个条目的组件规则。
      *
-     * <p>Walks the handlers twice: the plan decides how many units come from which slot, then the
-     * extraction actually performs it. Planning against a snapshot rather than extracting as it goes
-     * keeps a half-taken craft from being left behind when the last entry turns out to be short.</p>
+     * <p>遍历处理器两次：先做计划决定每个槽出多少单位，再实际执行抽取。
+     * 按快照做计划而不是边抽边算，避免最后一个条目不够时留下一个取了一半的合成。</p>
      */
     private boolean consumeItems(MatchedMultiblockRecipe recipe, List<IItemHandler> handlers) {
         List<ItemStack> pool = new ArrayList<>();
@@ -2335,14 +2188,13 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * The machine's own ports that can hold essentia or chemicals, in the order delivery follows.
+     * 本机自己的、能存放要素或化学品的端口，按交付遵循的顺序排列。
      *
-     * <p>Walked from the layout rather than from 原实现的 port list: that list holds only the kinds 原实现
-     * recognises, and these ports are our own block. It is also the same walk
-     * {@link #applyCasingToPorts} uses, so a port that shows the machine's casing is exactly a port
-     * its products can reach.</p>
+     * <p>从布局遍历而不是从基类的端口列表：那个列表只含基类认识的种类，
+     * 而这些端口是本模组自己的方块。这也与 {@link #applyCasingToPorts} 用的是同一次遍历，
+     * 因此显示本机机壳的端口正是其产物可以抵达的端口。</p>
      *
-     * @param input {@code true} for ports that feed the machine, {@code false} for those that receive
+     * @param input {@code true} 表示向机器供料的端口，{@code false} 表示接收产物的端口
      */
     private List<GPPortBlockEntity> typedPorts(boolean input) {
         if (this.level == null || this.structure == null) {
@@ -2366,11 +2218,10 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Removes the essentia and chemicals a craft was matched against.
+     * 移除合成匹配时用掉的要素与化学品。
      *
-     * <p>原实现的 inputs carry only items and fluids, so these two kinds are drawn from the ports'
-     * own storage. The amounts were already checked when the craft began, exactly like the items, so
-     * this cannot come up short in normal play.</p>
+     * <p>基类的输入只携带物品与流体，因此这两类从端口自己的存储中取用。
+     * 用量在合成开始时已经检查过，与物品完全一样，因此正常游玩中不会不够。</p>
      */
     private void consumeTypedInputs(MatchedMultiblockRecipe recipe) {
         if (this.level == null || !(recipe.recipe() instanceof GPChemicalReactionRecipe reaction)) {
@@ -2401,20 +2252,18 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Hands the products to the output ports.
+     * 把产物交给输出端口。
      *
-     * <p>There is no buffer to fall back on, so capacity is decided by the ports alone — which is
-     * what makes a full output port actually stop the machine instead of quietly filling an
-     * invisible tank behind it.</p>
+     * <p>没有可退回的缓冲，因此容量完全由端口决定——这正是让装满的输出端口真正停止机器，
+     * 而不是悄悄填充其背后一个看不见的罐的原因。</p>
      */
     private void deliver(List<ItemStack> items, List<FluidStack> fluids) {
         if (this.structure == null) {
             return;
         }
 
-        // The same shape as the capacity check: every hatch is offered the whole list, so a product
-        // spills over into the next one instead of loading up the first and dropping the rest. The
-        // check and the delivery have to agree here, or a craft that passed would still lose output.
+        // 与容量检查同样的形状：每个仓都拿到整份列表，于是产物溢出到下一个仓，
+        // 而不是把第一个装满然后倒掉其余。检查与交付必须在此一致，否则通过的合成仍会丢产物。
         List<IItemHandler> itemHandlers = new ArrayList<>();
         List<IFluidHandler> fluidHandlers = new ArrayList<>();
         for (MultiblockPortBinding port : sortedPorts()) {
@@ -2440,9 +2289,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
                 }
             }
         }
-        // No list overload exists for insertion, so each hatch is filled in turn and whatever it
-        // could not take is carried on to the next. Same order as the capacity check, which is the
-        // point: a craft that passed must not silently drop output here.
+        // 插入没有列表重载，因此逐个填充仓，装不下的部分继续传给下一个。
+        // 顺序与容量检查相同，这正是要点：通过的合成绝不能在此悄悄丢掉产物。
         List<ItemStack> remainingItems = items;
         for (IItemHandler handler : itemHandlers) {
             if (remainingItems.isEmpty()) {
@@ -2458,20 +2306,18 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
             remainingFluids = fillAndLeftover(handler, remainingFluids);
         }
 
-        // Anything still left had no room; with "void excess" that is the requested behaviour, and
-        // without it the craft would not have started.
+        // 剩下的说明没地方放了；打开"销毁多余"时这正是请求的行为，
+        // 未打开时合成根本不会开始。
     }
 
     /**
-     * Hands the typed products — essentia and chemicals — to the output ports.
+     * 把类型化产物——要素与化学品——交给输出端口。
      *
-     * <p>Kept beside {@link #deliver} rather than folded into it because 原实现的 matched recipe only
-     * carries items and fluids: those two kinds reach the ports through its own handler interfaces,
-     * while these reach the port's own storage. Splitting them here is what keeps this machine able to
-     * produce all four kinds without 原实现 having to know about two of them.</p>
+     * <p>放在 {@link #deliver} 旁边而不折进去，是因为基类的匹配配方只携带物品与流体：
+     * 那两类通过它自己的处理器接口到达端口，而这两类进入端口自己的存储。
+     * 在此分开处理，使本机能产出全部四类，而不需要基类知道其中两类。</p>
      *
-     * <p>Each port is offered the whole remainder in turn, the same spill-over rule the items use, so a
-     * product that does not fit one hatch moves on to the next.</p>
+     * <p>每个端口依次拿到整个剩余量，与物品相同的溢出规则，使装不进一个仓的产物转往下一个。</p>
      */
     private void deliverTyped(List<GPReactionStack> products) {
         if (this.structure == null) {
@@ -2501,34 +2347,29 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Runs as many copies of a recipe at once as the hatches can power.
+     * 一次运行配方尽可能多份，取决于仓库能供多少电。
      *
-     * <p><b>Parallel is not batch.</b> A batch merges N copies into one longer run at unchanged
-     * power, so the same energy is spent over N times the ticks. Parallel runs N copies
-     * <em>simultaneously</em>: the craft takes exactly as long as one, and the cost is multiplied by
-     * N. That is why this happens before {@link #batchRecipe}, and before the overclock is pinned —
-     * the boosted power is what the overclock then has to fit into.</p>
+     * <p><b>并行不是批次。</b> 批次把 N 份合并成一次更长的运行而不改变功率，
+     * 因此同样的能量施在 N 倍的 tick 上。并行是<em>同时</em>运行 N 份：
+     * 合成时长与一份相同，成本乘以 N。这就是它先于 {@link #batchRecipe}、也先于固定超频的原因——
+     * 加成后的功率才是超频随后必须挤进去的额度。</p>
      *
-     * <p>The number of copies is bounded by three things: the player's parallel ceiling, the power
-     * the hatches can deliver ({@link #maxRecipeCost()}), and how many copies the inputs and output
-     * space actually allow. The first two are checked here arithmetically, the last through
-     * {@link #fits}, because stacking rules and port space are only known to the matcher.</p>
+     * <p>份数受三件事约束：玩家的并行上限、仓库能输出的功率（{@link #maxRecipeCost()}），
+     * 以及输入与输出空间实际允许的份数。前两者在这里用算术检查，后者通过 {@link #fits} 检查，
+     * 因为堆放规则与端口空间只有匹配器知道。</p>
      *
-     * <p>Down-counting rather than dividing: {@code fits} is the authority on how far a multiplier
-     * can go, and a machine asked for 64 copies should not loop 64 times over a recipe that only
-     * allows two.</p>
+     * <p>递减而不是做除法：{@code fits} 才是倍数能到多远的权威，
+     * 一台被要求 64 份的机器不该在只允许两份的配方上循环 64 次。</p>
      */
     private MatchedMultiblockRecipe parallelRecipe(MatchedMultiblockRecipe recipe) {
-        // Reset first: a recipe that ends up un-parallelised must not inherit the previous craft's
-        // copies or bill.
+        // 先复位：最终没有并行的配方不得继承上一次合成的份数或账单。
         this.runCopies = 1;
         this.runCost = BigInteger.ZERO;
 
         int wanted = this.parallelLimit == ALWAYS_MAX_PARALLEL
                 ? Integer.MAX_VALUE : this.parallelLimit;
-        // A machine may cap parallelism on its own, below whatever the player asked for: the
-        // advanced kettle grants four copies per voltage tier it can reach. Zero means its class
-        // imposes no ceiling, which is the base kettle.
+        // 机器可以自行限制并行，低于玩家要求的值：高级反应釜每达到一个电压等级给四份。
+        // 零表示其所属类不设上限，也就是基础反应釜。
         int machineCeiling = machineParallelCeiling();
         if (machineCeiling > 0) {
             wanted = Math.min(wanted, machineCeiling);
@@ -2544,28 +2385,24 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
             return recipe;
         }
 
-        // Same merge-then-scale shape as a batch, but the length is untouched: the copies run at the
-        // same time, so the only figure that grows is the power bill.
+        // 与批次同样的先合并再缩放，但时长不变：各份同时运行，唯一增长的是电费账单。
         List<ItemStack> inputs = mergeItems(scaleItems(recipe.itemInputs(), multiplier));
         List<FluidStack> fluidInputs = mergeFluids(scaleFluids(recipe.fluidInputs(), multiplier));
         List<ItemStack> outputs = mergeItems(scaleItems(recipe.itemOutputs(), multiplier));
         List<FluidStack> fluidOutputs = mergeFluids(scaleFluids(recipe.fluidOutputs(), multiplier));
 
-        // The true bill is kept alongside the record. 原实现的 field is an int, so a large multiplier
-        // could not be stored there; the exact figure lives both in runCost (which billing uses) and
-        // on the record itself through the exact-energy hook, so anything else reading the recipe
-        // sees the same number.
+        // 真实账单与记录并存。基类的字段是 int，放不下大倍数；精确值既在 runCost 中（计费使用），
+        // 也通过精确能量钩子放在记录本身，使其他读取配方的地方看到同一个数字。
         BigInteger cost = BigInteger.valueOf(recipe.energyPerTick())
                 .multiply(BigInteger.valueOf(multiplier));
         this.runCopies = multiplier;
         this.runCost = cost;
 
-        MatchedMultiblockRecipe scaled = new MatchedMultiblockRecipe(recipe.recipe(), inputs,
+        return new MatchedMultiblockRecipe(recipe.recipe(), inputs,
                 fluidInputs, outputs, fluidOutputs, recipe.processingTime(), saturate(cost));
-        return scaled;
     }
 
-    /** An exact figure as the {@code int} an API insists on, saturated rather than wrapped. */
+    /** 把精确值化为 API 坚持要求的 {@code int}，饱和而不是回绕。 */
     private static int saturate(BigInteger value) {
         if (value.compareTo(BIG_INT_MAX) >= 0) {
             return Integer.MAX_VALUE;
@@ -2574,17 +2411,15 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * How many copies of a recipe the energy hatches can power at once.
+     * 能源仓一次能供多少份配方并行运行。
      *
-     * <p><b>Parallel raises the current, not the voltage.</b> The tier decides which recipes a
-     * machine may run at all — that is {@link #maxRecipeCost()}, and for a lone hatch it is only
-     * half the rated power because the rest of the tick is the craft's own draw. Running N copies
-     * at once does not make the machine any better at high tiers; it just pulls more current at the
-     * same voltage. So the budget here is the hatches' whole rated throughput, which for a single
-     * hatch is twice {@code maxRecipeCost} and for a pair is the same figure.</p>
+     * <p><b>并行提高的是电流，不是电压。</b> 等级决定机器能运行哪些配方——那是 {@link #maxRecipeCost()}，
+     * 对单个仓而言只有标称功率的一半，因为 tick 的其余部分是合成自身的抽取。
+     * 同时运行 N 份并不会让机器更擅长高等级配方，它只是在同一电压下抽取更大电流。
+     * 因此这里的预算是仓库的完整标称通量：单个仓是 {@code maxRecipeCost} 的两倍，一对仓则是同一个数。</p>
      *
-     * <p>That distinction is what a future 64 A hatch would exploit: it could never admit a
-     * higher-tier recipe, but it could run a great many cheap ones in parallel.</p>
+     * <p>这个区别正是将来 64 A 仓可以利用的地方：它永远不能允许更高等级的配方，
+     * 但可以并行运行大量廉价配方。</p>
      */
     private int affordableParallelism(int baseCostPerTick) {
         if (baseCostPerTick <= 0) {
@@ -2598,40 +2433,35 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         return copies.compareTo(BIG_INT_MAX) >= 0 ? Integer.MAX_VALUE : Math.max(1, copies.intValue());
     }
 
-    /** {@code Integer.MAX_VALUE} as a {@code BigInteger}, to keep the comparisons readable. */
+    /** {@code Integer.MAX_VALUE} 的 {@code BigInteger} 形式，便于比较读得清楚。 */
     private static final BigInteger BIG_INT_MAX = BigInteger.valueOf(Integer.MAX_VALUE);
 
     /**
-     * The throughput the energy hatches can supply to parallel copies, in FE per tick.
+     * 能源仓可供给并行份数的通量，单位 FE/t。
      *
-     * <p>One top-tier hatch is worth its full rated transfer here, where the recipe ceiling only
-     * counts half of it; two or more are worth twice that, matching
-     * {@link #maxRecipeCost()}'s dual-hatch boost so the two stay consistent.</p>
+     * <p>一个最高等级的仓在这里值其完整标称传输，而配方上限只算其中一半；
+     * 两个及以上则值其两倍，与 {@link #maxRecipeCost()} 的双仓加成一致，使二者保持一致。</p>
      */
     public BigInteger maxParallelPower() {
         EnergyCensus census = energyPortCensus();
         if (census.topTier() == 0) {
             return BigInteger.ZERO;
         }
-        BigInteger single = GPPortEnergyTiers.transferExact(census.topTier());
+        BigInteger single = PortEnergyTiers.transferExact(census.topTier());
         return census.topCount() >= 2 ? single.shiftLeft(1) : single;
     }
 
     /**
-     * Scales a short reaction up so one run lasts at least the configured minimum.
+     * 把一段短反应放大，使一次运行至少达到配置的最小时长。
      *
-     * <p>The multiplier is the smallest whole number that reaches the floor, which is what makes a
-     * batch "just long enough" instead of needlessly long. It is then lowered as far as the machine
-     * actually allows: inputs on hand and free output space both cap how many crafts can be folded
-     * into one run. That lowering is what keeps the feature usable at all — a recipe asking for a
-     * stack of inputs could otherwise never start.</p>
+     * <p>倍数取达到下限所需的最小整数，这使批次"刚好够长"而不是无谓地长。
+     * 随后按机器实际允许的程度下调：手头输入与空闲输出空间都限制能合并多少次合成。
+     * 这个下调正是让该功能可用的原因——一条要求一整叠输入的配方否则永远无法开始。</p>
      *
-     * <p>When the multiplier lands on one, the recipe is returned untouched, so a long reaction and
-     * a machine without batch mode behave exactly as before.</p>
+     * <p>倍数为一时配方原样返回，因此长反应与未开启批次模式的机器行为完全如旧。</p>
      *
-     * <p>Runs after {@link #parallelRecipe} deliberately: parallel multiplies the power bill, and a
-     * batch does not, so folding copies together first and then multiplying the price would charge
-     * for copies that were never actually run at once.</p>
+     * <p>有意在 {@link #parallelRecipe} 之后运行：并行会放大电费而批次不会，
+     * 先合并各份再乘价格，会为那些实际从未同时运行的份收费。</p>
      */
     private MatchedMultiblockRecipe batchRecipe(MatchedMultiblockRecipe recipe) {
         if (!this.batchMode) {
@@ -2639,7 +2469,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         }
 
         int baseTime = Math.max(1, recipe.processingTime());
-        int floorTicks = net.fodoth.skina.goldenparadigm.config.GPMultiblockConfig
+        int floorTicks = GPMultiblockConfig
                 .batchMinTicks();
         if (baseTime >= floorTicks) {
             return recipe;
@@ -2651,34 +2481,29 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
             return recipe;
         }
 
-        // Merged, not merely scaled: a batch that produces four stacks of one item should present as
-        // one entry of four hundred, otherwise the list, the space check and the delivery all see a
-        // scatter of identical rows competing for separate slots.
-        // The typed multiplier accumulates with parallel's: a batch of a parallel run is copies x
-        // batch, and essentia has to follow exactly that.
+        // 合并而不只是缩放：一个产出四叠同种物品的批次应表现为一个四百个的条目，
+        // 否则列表、空间检查与交付都会看到一堆相同行在争抢各自的槽。
+        // 类型化倍数与并行的累乘：并行的批次是 份数 x 批次，要素必须完全跟随这个数。
         this.runCopies = (int) Math.min(Integer.MAX_VALUE, (long) this.runCopies * multiplier);
         List<ItemStack> inputs = mergeItems(scaleItems(recipe.itemInputs(), multiplier));
         List<FluidStack> fluidInputs = mergeFluids(scaleFluids(recipe.fluidInputs(), multiplier));
         List<ItemStack> outputs = mergeItems(scaleItems(recipe.itemOutputs(), multiplier));
         List<FluidStack> fluidOutputs = mergeFluids(scaleFluids(recipe.fluidOutputs(), multiplier));
 
-        // Energy per tick is untouched: the run is longer, so the total cost grows with it, which is
-        // what a bigger batch should cost.
+        // 每 tick 能量不变：运行更长，因此总成本随其增长，这正是一个更大批次应有的代价。
         return new MatchedMultiblockRecipe(recipe.recipe(), inputs, fluidInputs,
                 outputs, fluidOutputs, baseTime * multiplier, recipe.energyPerTick());
     }
 
     /**
-     * Largest multiplier the machine can actually run, capped at {@code wanted}.
+     * 机器实际能运行的最大倍数，以 {@code wanted} 为上限。
      *
-     * <p>The search is narrowed twice before anything is tried. A division over the ports gives the
-     * most copies the ingredients could ever cover — an upper bound, since entries may compete for
-     * one stack and output space is ignored. Then the range is halved instead of walked: "does this
-     * batch fit" is monotone in the multiplier, because every demand and every product grows with
-     * it, so if a candidate fits, so does everything below it.</p>
+     * <p>尝试任何值之前先把范围收窄两次。对端口做一次除法给出材料最多能覆盖多少份——
+     * 这是上界，因为条目可能争抢同一个堆，且忽略了输出空间。
+     * 之后用折半而不是逐个走：'这个批次是否装得下'对倍数单调，
+     * 因为每一项需求与每一项产物都随其增长，所以候选装得下则其下方的一切也装得下。</p>
      *
-     * <p>Halving matters when the ports are short — the common case is a batch of one, which a
-     * countdown reaches only after trying every rejected value first.</p>
+     * <p>端口紧张时折半很关键——最常见的情况是批次为一，而倒数法要先试遍所有被拒的值才到它。</p>
      */
     private int maxFeasibleMultiplier(MatchedMultiblockRecipe recipe, int wanted) {
         if (wanted <= 1) {
@@ -2687,9 +2512,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         MultiblockRecipeInput available = createRecipeInput();
         long coverable = GPReactionMatcher.capacity(itemInputsOf(recipe),
                 Math.max(1, this.runCopies), available.getItems(), available.getFluids());
-        // A recipe whose inputs all resolve to "no ceiling" reports Long.MAX_VALUE. Multiplying that
-        // out would build a scaled copy list large enough to exhaust the heap, so the batch is capped
-        // at a size the machines are physically able to run anyway.
+        // 输入全部解析为"无上限"的配方会报告 Long.MAX_VALUE。乘出来会构造出足以耗尽堆的缩放列表，
+        // 因此批次被限制在机器物理上本来就能运行的规模。
         coverable = Math.min(coverable, MAX_SEARCHED_MULTIPLIER);
         int high = (int) Math.min(wanted, coverable);
         if (high <= 1) {
@@ -2699,15 +2523,14 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
             return high;
         }
 
-        // The search below treats 1 as a known fit, so it is checked rather than assumed: output
-        // space can still refuse the plain batch, and answering 1 for a batch that cannot run at all
-        // would start a craft that never finishes.
+        // 下面的搜索把 1 当作已知可行，因此这里要检查而不是假定：输出空间仍可能拒绝朴素批次，
+        // 而对一个根本跑不了的批次回答 1 会启动一次永远完不成的合成。
         if (!fits(recipe, 1)) {
             return 1;
         }
 
-        // Invariant: low is known to fit, high is known not to. Closing the gap leaves low as the
-        // answer, and every probe is a real fit check — no candidate is skipped on the way down.
+        // 不变式：low 已知可行，high 已知不可行。收紧间隙后 low 即答案，
+        // 每一次探测都是真实的适配检查——下降途中不会跳过任何候选。
         int low = 1;
         while (high - low > 1) {
             int middle = (low + high) >>> 1;
@@ -2721,14 +2544,13 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Whether the ports hold the recipe's item inputs.
+     * 端口里是否有配方的物品输入。
      *
-     * <p>Goes through {@link GPReactionMatcher} rather than 原实现的 matcher: a reaction may ask for an
-     * item by id alone (a used coolant cell), which an exact-component comparison cannot express.</p>
+     * <p>经由 {@link GPReactionMatcher} 而不是基类的匹配器：反应可以仅按 id 要求某个物品
+     * （例如用过的冷却单元），这是精确组件比较无法表达的。</p>
      *
-     * <p>The counts are the recipe's own, so the multiplier is parallel times the batch candidate —
-     * the record's item lists were already scaled and cannot be used here without losing the
-     * per-entry component rules.</p>
+     * <p>数量用配方自身的，因此倍数是并行乘以批次候选——记录的物品列表已被缩放，
+     * 在此使用会丢失逐条目的组件规则。</p>
      */
     private boolean matchesItems(MatchedMultiblockRecipe matched, int batchCandidate,
                                  MultiblockRecipeInput available) {
@@ -2737,10 +2559,10 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * The item inputs this run takes, after the chance filter.
+     * 本次运行取走的物品输入，已过概率过滤。
      *
-     * <p>The recipe's own list when nothing is probabilistic, so the common path is untouched; a
-     * filtered list otherwise, drawn from the run's roll.</p>
+     * <p>没有概率性条目时用配方自己的列表，因此常见路径不受影响；否则用从本次运行抽取结果中
+     * 过滤出的列表。</p>
      */
     private List<GPReactionStack> consumedItemInputs(MatchedMultiblockRecipe matched) {
         if (!(matched.recipe() instanceof GPChemicalReactionRecipe reaction) || this.rolledInputs == null) {
@@ -2756,29 +2578,29 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * The matched recipe's item inputs, with the parallel and batch copies already folded in.
+     * 已匹配配方的物品输入，并行的与批次的份数已折入。
      *
-     * <p>Read from the recipe rather than from the matched record so the per-entry component rules
-     * survive; the record's item lists were flattened to plain stacks when it was built.</p>
+     * <p>从配方读取而不是从匹配记录读取，以保留逐条目的组件规则；
+     * 记录里的物品列表在构建时已被压平为普通栈。</p>
      */
     private static List<GPReactionStack> itemInputsOf(MatchedMultiblockRecipe matched) {
         if (matched.recipe() instanceof GPChemicalReactionRecipe reaction) {
             return reaction.inputs();
         }
-        // A recipe this machine did not define: fall back to the flattened item list, which matches
-        // exactly — the only rule an unknown recipe type can carry.
+        // 本机未定义的配方：退回压平的物品列表，它精确匹配——
+        // 未知配方类型能携带的唯一规则。
         List<GPReactionStack> inputs = new ArrayList<>();
         for (ItemStack stack : matched.itemInputs()) {
             if (!stack.isEmpty()) {
                 inputs.add(new GPReactionStack(GPReactionStack.Kind.ITEM,
-                        net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()),
-                        stack.getCount(), java.util.Optional.empty()));
+                        BuiltInRegistries.ITEM.getKey(stack.getItem()),
+                        stack.getCount(), null));
             }
         }
         return inputs;
     }
 
-    /** The matched recipe's fluid inputs, already scaled. */
+    /** 已匹配配方的流体输入，已缩放。 */
     private static List<GPReactionStack> fluidInputsOf(MatchedMultiblockRecipe matched) {
         if (matched.recipe() instanceof GPChemicalReactionRecipe reaction) {
             return reaction.inputs();
@@ -2787,14 +2609,14 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         for (FluidStack stack : matched.fluidInputs()) {
             if (!stack.isEmpty()) {
                 inputs.add(new GPReactionStack(GPReactionStack.Kind.FLUID,
-                        net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(stack.getFluid()),
-                        stack.getAmount(), java.util.Optional.empty()));
+                        BuiltInRegistries.FLUID.getKey(stack.getFluid()),
+                        stack.getAmount(), null));
             }
         }
         return inputs;
     }
 
-    /** Whether every scaled input is available and every scaled output would fit. */
+    /** 每个缩放后的输入是否可得，每个缩放后的输出是否装得下。 */
     private boolean fits(MatchedMultiblockRecipe recipe, int multiplier) {
         MultiblockRecipeInput available = createRecipeInput();
         if (!matchesItems(recipe, multiplier, available)) {
@@ -2810,17 +2632,15 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         List<ItemStack> outputs = mergeItems(scaleItems(recipe.itemOutputs(), multiplier));
         List<FluidStack> fluidOutputs = mergeFluids(scaleFluids(recipe.fluidOutputs(), multiplier));
 
-        // With "void excess" on, output space no longer caps the batch: the surplus is destroyed on
-        // delivery, so the multiplier is limited by inputs alone. The typed inputs still have to be
-        // on hand, though — those are consumed, not spawned.
+        // 打开"销毁多余"时，输出空间不再限制批次：多余部分在交付时销毁，
+        // 因此倍数只受输入限制。不过类型化输入仍须在手——它们是被消耗的，不是凭空产出的。
         if (this.voidOutput) {
             return fitsTypedInputs(recipe, multiplier);
         }
 
-        // Item and fluid output ports, resolved the same way 原实现 resolves them: through the
-        // structure's own port bindings, since the helper it uses internally is private. Both kinds
-        // are checked here — a full fluid tank stalls the machine exactly like a full item slot,
-        // and there is no buffer behind them to absorb the surplus any more.
+        // 物品与流体输出端口，按基类解析它们的方式解析：经由结构自身的端口绑定，
+        // 因为它内部使用的辅助方法是私有的。两类都在此检查——装满的流体罐与装满的物品槽
+        // 同样会卡住机器，而且背后不再有缓冲吸收多余部分。
         List<IItemHandler> itemHandlers = new ArrayList<>();
         List<IFluidHandler> fluidHandlers = new ArrayList<>();
         for (MultiblockPortBinding port : sortedPorts()) {
@@ -2846,32 +2666,30 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
                 }
             }
         }
-        // Offered together, so a product may land in whichever hatch has room for it. Asking per
-        // hatch would refuse a craft the hatches can plainly hold between them.
+        // 一起提供，使产物可以落在任何有空位的仓里。逐个仓询问会拒绝一次几个仓合起来显然装得下的合成。
         if (!MultiblockRecipeMatcher.canInsertItems(outputs, itemHandlers)
                 || !fitsFluids(fluidHandlers, fluidOutputs)) {
             return false;
         }
-        // The other two kinds cap the batch the same way: a hatch already holding something else
-        // cannot take a scaled-up product, and finding that out after the craft started would lose
-        // it. Batch mode is therefore limited by them too, and by the parallel copies already
-        // folded into the recipe — hence totalCopies, not just the batch candidate.
+        // 另外两类同样限制批次：已装别的东西的仓放不下放大后的产物，
+        // 而到合成开始后才发现就会丢掉它。因此批次模式也受它们限制，并受已折入配方的并行份数限制——
+        // 所以要用 totalCopies，而不只是批次候选。
         return fitsTypedOutputs(recipe, multiplier) && fitsTypedInputs(recipe, multiplier);
     }
 
     /**
-     * The total number of copies a fit check has to reserve typed space for.
+     * 一次适配检查必须为类型化空间预留的份数总和。
      *
-     * <p>{@code batchCandidate} is only the batch under consideration; the recipe has already been
-     * scaled by parallel, so the true multiple is that field times this candidate. Using only the
-     * candidate would let a recipe pass the check and then overrun the hatches when it finishes.</p>
+     * <p>{@code batchCandidate} 只是正在考虑的批次；配方已被并行缩放过，
+     * 因此真正的倍数应为该字段乘以这个候选。只用候选会让某配方通过检查，
+     * 然后在完成时撑爆仓库。</p>
      */
     private int totalCopies(int batchCandidate) {
         long total = (long) Math.max(1, this.runCopies) * Math.max(1, batchCandidate);
         return (int) Math.min(Integer.MAX_VALUE, total);
     }
 
-    /** Whether the scaled essentia and chemical products fit the output ports. */
+    /** 缩放后的要素与化学品产物是否装得进输出端口。 */
     private boolean fitsTypedOutputs(MatchedMultiblockRecipe matched, int batchCandidate) {
         if (!(matched.recipe() instanceof GPChemicalReactionRecipe reaction)) {
             return true;
@@ -2879,8 +2697,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         if (this.level == null) {
             return false;
         }
-        // Parallel multiplied the recipe before this check ran, so the reservation is the batch
-        // candidate times what was already running.
+        // 并行在此检查运行之前就缩放了配方，因此预留量是批次候选乘以已在运行的量。
         int multiplier = totalCopies(batchCandidate);
         for (GPReactionStack product : reaction.outputs()) {
             if (product.kind() != GPReactionStack.Kind.ESSENTIA
@@ -2909,18 +2726,17 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         return true;
     }
 
-    /** Whether the scaled essentia and chemical inputs are on hand. */
+    /** 缩放后的要素与化学品输入是否在手。 */
     private boolean fitsTypedInputs(MatchedMultiblockRecipe matched, int batchCandidate) {
         return matched.recipe() instanceof GPChemicalReactionRecipe reaction
                 && typedInputsAvailable(reaction, totalCopies(batchCandidate));
     }
 
     /**
-     * Whether every fluid in {@code stacks} fits across {@code handlers}, spilling as needed.
+     * {@code stacks} 中的每个流体是否都能装进 {@code handlers}，必要时溢出。
      *
-     * <p>Simulated rather than performed: each tank is asked what it would accept, and the accepted
-     * amount is deducted before the next tank is tried. The order matches delivery, so a craft that
-     * passes here really does fit.</p>
+     * <p>模拟而不实际执行：每个罐被询问愿意接受多少，接受量在下个罐尝试前扣除。
+     * 顺序与交付一致，因此通过检查的合成都确实装得下。</p>
      */
     private static boolean fitsFluids(List<IFluidHandler> handlers, List<FluidStack> stacks) {
         List<FluidStack> remaining = new ArrayList<>();
@@ -2935,8 +2751,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
             }
             List<FluidStack> next = new ArrayList<>();
             for (FluidStack stack : remaining) {
-                // One call against the whole handler, the same way delivery fills it: it already
-                // spans its own tanks, so looping over them would only re-ask the first.
+                // 对整个处理器调用一次，方式与交付填充它时相同：它本身已覆盖自己的各个罐，
+                // 再循环各罐只会反复询问第一个。
                 int accepted = handler.fill(stack,
                         IFluidHandler.FluidAction.SIMULATE);
                 if (accepted < stack.getAmount()) {
@@ -2949,12 +2765,11 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Inserts as much of {@code stacks} as {@code handler} will take, and returns the rest.
+     * 尽可能多地插入 {@code stacks}，并返回剩下的部分。
      *
-     * <p>The accepted amount is measured by simulation first, because {@code insertItem} reports
-     * leftovers per slot rather than per list: it is called slot by slot, and each call is given the
-     * stack's running remainder. That is also how a single-cell handler refuses a kind it already
-     * holds elsewhere, so the simulation honours the mode for free.</p>
+     * <p>接受量先通过模拟测量，因为 {@code insertItem} 报告的是每个槽的剩余而不是整份列表的：
+     * 它逐槽调用，每次传入栈的当前余量。这也是单格处理器拒绝已存于他处的同类的方式，
+     * 因此模拟顺带遵守了该模式。</p>
      */
     private static List<ItemStack> insertAndLeftover(IItemHandler handler, List<ItemStack> stacks) {
         List<ItemStack> leftover = new ArrayList<>();
@@ -2973,16 +2788,15 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         return leftover;
     }
 
-    /** Fluid counterpart of {@link #insertAndLeftover}. */
+    /** {@link #insertAndLeftover} 的流体版本。 */
     private static List<FluidStack> fillAndLeftover(IFluidHandler handler, List<FluidStack> stacks) {
         List<FluidStack> leftover = new ArrayList<>();
         for (FluidStack stack : stacks) {
             if (stack.isEmpty()) {
                 continue;
             }
-            // One call, not one per tank. The handler already spans its own tanks — filling it in a
-            // loop just asked the same first tank for room again and again, so an entry larger than
-            // a single tank could never spread across the empty ones beside it.
+            // 一次调用而不是每罐一次。处理器本身已覆盖自己的各个罐——循环填充只会反复向第一个罐要空间，
+            // 于是大于单罐量的条目永远无法分散到旁边的空罐里。
             int accepted = handler.fill(stack,
                     IFluidHandler.FluidAction.EXECUTE);
             if (accepted < stack.getAmount()) {
@@ -2993,11 +2807,10 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Folds entries of the same item into one, summing their counts.
+     * 把同种物品的条目合并为一个并求和。
      *
-     * <p>Not the same thing as merging stacks down to the slot limit: this keeps the total in a
-     * single entry so the rest of the machine reasons about "how much of this item" rather than
-     * about how many rows it happened to be written as.</p>
+     * <p>这与把栈合并到堆叠上限不是一回事：它把总量留在一个条目里，
+     * 使机器其余部分思考的是"这种物品有多少"，而不是它恰好被写成多少行。</p>
      */
     private static List<ItemStack> mergeItems(List<ItemStack> stacks) {
         List<ItemStack> merged = new ArrayList<>();
@@ -3021,7 +2834,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         return merged;
     }
 
-    /** Fluid counterpart of {@link #mergeItems}. */
+    /** {@link #mergeItems} 的流体版本。 */
     private static List<FluidStack> mergeFluids(List<FluidStack> stacks) {
         List<FluidStack> merged = new ArrayList<>();
         for (FluidStack stack : stacks) {
@@ -3044,7 +2857,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         return merged;
     }
 
-    /** Multiplies item amounts, leaving empty entries alone. */
+    /** 乘算物品数量，空条目保持不变。 */
     private static List<ItemStack> scaleItems(List<ItemStack> stacks, int multiplier) {
         List<ItemStack> scaled = new ArrayList<>(stacks.size());
         for (ItemStack stack : stacks) {
@@ -3052,14 +2865,14 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
                 continue;
             }
             ItemStack copy = stack.copy();
-            // Saturating multiply: a huge batch must not wrap into a negative or tiny count.
+            // 饱和乘法：巨大批次不能让数量回绕成负数或极小值。
             copy.setCount((int) Math.min(Integer.MAX_VALUE, (long) stack.getCount() * multiplier));
             scaled.add(copy);
         }
         return scaled;
     }
 
-    /** Multiplies fluid amounts, leaving empty entries alone. */
+    /** 乘算流体数量，空条目保持不变。 */
     private static List<FluidStack> scaleFluids(List<FluidStack> stacks, int multiplier) {
         List<FluidStack> scaled = new ArrayList<>(stacks.size());
         for (FluidStack stack : stacks) {
@@ -3074,20 +2887,18 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Turns a running recipe into the plain list the GUI draws.
+     * 把正在运行的配方转成界面绘制的普通列表。
      *
-     * <p>Read here, on the server, so the screen never needs to know any recipe class. Our own
-     * reaction carries typed outputs that can include fluids and chemicals; any other recipe type
-     * 原实现 matches is flattened from its item and fluid outputs instead, which keeps the list correct
-     * even for a recipe this machine did not define.</p>
+     * <p>在服务器端读取，使界面永远不需要知道任何配方类。本模组自己的反应携带可能包含流体与化学品的
+     * 类型化产物；基类匹配的任何其他配方类型则由其物品与流体产物压平，
+     * 这让即使本机未定义的配方列表也保持正确。</p>
      */
     private List<GPReactionStack> productsOf(MatchedMultiblockRecipe matched) {
-        // Our own reaction carries typed outputs, so it is used directly: scaling it is a
-        // multiplication, where flattening it would lose the essentia and chemicals entirely — those
-        // have no item or fluid form to flatten into.
+        // 本模组自己的反应携带类型化产物，因此直接使用：缩放它只是一次乘法，
+        // 而压平它会完全丢掉要素与化学品——它们没有可压平成的物品或流体形式。
         if (matched.recipe() instanceof GPChemicalReactionRecipe reaction) {
-            // The run's own roll decides which outputs exist at all, so the preview lists exactly
-            // what will be handed over rather than what the recipe could have produced.
+            // 本次运行的抽取决定到底哪些输出存在，因此预览列出的正是将要交出的东西，
+            // 而不是配方可能产出的一切。
             List<GPReactionStack> authored = producedOutputsOf(reaction);
             int multiplier = copiesOf(matched);
             if (multiplier <= 1) {
@@ -3106,25 +2917,24 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
             if (!stack.isEmpty()) {
                 flattened.add(new GPReactionStack(GPReactionStack.Kind.ITEM,
                         BuiltInRegistries.ITEM.getKey(stack.getItem()),
-                        stack.getCount(), Optional.empty()));
+                        stack.getCount(), null));
             }
         }
         for (FluidStack stack : matched.fluidOutputs()) {
             if (!stack.isEmpty()) {
                 flattened.add(new GPReactionStack(GPReactionStack.Kind.FLUID,
                         BuiltInRegistries.FLUID.getKey(stack.getFluid()),
-                        stack.getAmount(), Optional.empty()));
+                        stack.getAmount(), null));
             }
         }
         return flattened;
     }
 
     /**
-     * The item products a finished craft hands over, after its roll.
+     * 完成的合成交付的物品产物，已过其抽取。
      *
-     * <p>Derived from {@link #productsOf} rather than from the record's own list so the chance filter
-     * applies here too: the record still carries every authored output, and delivering that would
-     * give the player the entries their roll turned down.</p>
+     * <p>由 {@link #productsOf} 推导而不是取自记录自己的列表，使概率过滤在此同样适用：
+     * 记录仍携带每个编写的输出，直接交付会把玩家抽取时被拒的条目也给出去。</p>
      */
     private List<ItemStack> deliveredItemOutputs(MatchedMultiblockRecipe finished) {
         List<ItemStack> items = new ArrayList<>();
@@ -3140,7 +2950,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         return items;
     }
 
-    /** The fluid products a finished craft hands over, after its roll. */
+    /** 完成的合成交付的流体产物，已过其抽取。 */
     private List<FluidStack> deliveredFluidOutputs(MatchedMultiblockRecipe finished) {
         List<FluidStack> fluids = new ArrayList<>();
         for (GPReactionStack product : productsOf(finished)) {
@@ -3156,11 +2966,10 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * The essentia and chemical products of a finished craft, scaled to its batch size.
+     * 完成的合成的要素与化学品产物，按其批次规模缩放。
      *
-     * <p>Read from the recipe rather than from 原实现的 matched view, which carries only items and
-     * fluids. The batch multiplier is recovered from the item totals because that view is where it
-     * was recorded.</p>
+     * <p>从配方读取而不是从基类的匹配视图读取，后者只携带物品与流体。
+     * 批次倍数从物品总量还原，因为那个视图正是记录它的地方。</p>
      */
     private List<GPReactionStack> typedOutputsOf(MatchedMultiblockRecipe finished) {
         return productsOf(finished);
@@ -3168,20 +2977,18 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
 
 
     /**
-     * How many copies of the recipe a matched run represents.
+     * 一次已匹配运行代表多少份配方。
      *
-     * <p>Read from {@link #runCopies}, which parallel and batch each multiply as they scale. Deriving
-     * it from the item lists instead — the previous approach — worked only for recipes that had item
-     * outputs at all, and left essentia and chemicals unscaled for a recipe made purely of them.
-     * Typed amounts therefore follow exactly the same multiplier as items and fluids.</p>
+     * <p>读自 {@link #runCopies}，并行与批次在缩放时各自乘过它。改从物品列表推导——之前的做法——
+     * 只对带物品产出的配方有效，会让纯要素与化学品的配方不被缩放。
+     * 因此类型化用量与物品、流体遵循完全相同的倍数。</p>
      *
-     * <p>Falls back to one when the run was not scaled, and to the old derivation when a caller is
-     * looking at a record matched before this craft started: guessing high would over-deliver.</p>
+     * <p>运行未被缩放时回退到 1，调用方查看的是本次合成开始之前匹配的记录时则回退到旧的推导方式：
+     * 猜高了会多交付。</p>
      */
     private int copiesOf(MatchedMultiblockRecipe matched) {
-        // A settled roll already folded the copies into its amounts. Answering one keeps the four
-        // places that scale by this — the preview, the consumption, the space check and the
-        // delivery — from multiplying a figure that is no longer per-copy.
+        // 已按期望值结算的抽取把份数折进了用量。回答 1 可避免依赖它的四处——
+        // 预览、消耗、空间检查与交付——去乘一个已不再是"每份"的数字。
         if (this.rolledByExpectation) {
             return 1;
         }
@@ -3205,17 +3012,16 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
             return 1;
         }
         long ratio = delivered / authored;
-        // A merged list can lose a few to rounding, so the ratio is only trusted when it divides
-        // cleanly; otherwise the run is treated as a single craft rather than over-delivering.
+        // 合并后的列表可能因取整少掉几个，因此只有整除时才信任这个比值；
+        // 否则按单次合成处理，而不是多交付。
         return ratio * authored == delivered ? (int) Math.min(ratio, Integer.MAX_VALUE) : 1;
     }
 
     /**
-     * Mirrors the product list to everyone close enough to have the GUI open.
+     * 把产物列表镜像给所有靠得足够近、可能开着界面的玩家。
      *
-     * <p>Sent on the transitions only �?started and finished �?because the list is constant for the
-     * whole craft; the progress the GUI shows comes from the menu's own data slots. A player who
-     * opens the GUI mid-craft is caught up by {@link #sendProductsTo}.</p>
+     * <p>只在状态切换时发送——开始与结束——因为整次合成期间列表是常量；
+     * 界面显示的进度来自菜单自己的数据槽。中途打开界面的玩家由 {@link #sendProductsTo} 补上。</p>
      */
     private void broadcastProducts() {
         if (!(this.level instanceof ServerLevel server)) {
@@ -3231,25 +3037,24 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Sends the current product list to one player.
+     * 把当前产物列表发给一名玩家。
      *
-     * <p>Called when the GUI opens: the broadcast above only fires on transitions, so a player who
-     * opens the machine halfway through a craft would otherwise see an empty list until it ends.</p>
+     * <p>在界面打开时调用：上面的广播只在状态切换时触发，因此中途打开机器的玩家
+     * 否则会看到空列表，直到合成结束。</p>
      */
     public void sendProductsTo(ServerPlayer player) {
         PacketDistributor.sendToPlayer(player, new S2CReactionProductsPacket(
                 this.worldPosition, this.activeProducts, this.activeProcessingTime));
-        // The lock id is sent with the products so a player opening the GUI sees the pinned recipe
-        // immediately, without waiting for the next lock change.
+        // 锁定 id 与产物一同发送，使打开界面的玩家立即看到固定的配方，
+        // 而不必等下一次锁定变化。
         PacketDistributor.sendToPlayer(player,
                 new S2CRecipeLockPacket(this.worldPosition, this.lockedRecipeId));
     }
 
     /**
-     * Mirrors the pinned recipe id, or its absence, to nearby clients.
+     * 把固定的配方 id（或其缺失）镜像给附近客户端。
      *
-     * <p>Sent on the transitions only: the id cannot change while the lock holds, so there is nothing
-     * to repeat every tick.</p>
+     * <p>只在状态切换时发送：锁定生效期间 id 不会变化，因此没有每 tick 重复的必要。</p>
      */
     private void broadcastRecipeLock() {
         if (!(this.level instanceof ServerLevel server)) {
@@ -3265,17 +3070,17 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Takes {@code amount} FE from the energy input ports, all-or-nothing.
+     * 从能源输入端口抽取 {@code amount} FE，全有或全无。
      *
-     * <p>The stored total is checked first so a shortfall never leaves a partial payment behind:
-     * ports cannot be topped up within the same tick, and a half-paid tick would be lost energy.</p>
+     * <p>先检查存储总量，使缺口不会留下部分支付：端口在同一 tick 内无法补充，
+     * 半付的 tick 会变成丢失的能量。</p>
      */
     private boolean consumeEnergy(BigInteger amount) {
         if (amount.signum() <= 0) {
             return true;
         }
-        // The store and the FE API both speak int, so a bill beyond that cannot be paid: refusing it
-        // trips the breaker exactly like any other shortfall, which is the honest answer.
+        // 存储与 FE API 都只说 int，因此超过该范围的账单无法支付：
+        // 拒绝它就像其他任何缺口一样跳闸，这才是诚实的回答。
         if (amount.compareTo(BIG_INT_MAX) > 0) {
             return false;
         }
@@ -3298,11 +3103,10 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Total energy the machine can accept per tick.
+     * 机器每 tick 可接受的能量的总量。
      *
-     * <p>Summed from the same handlers 原实现 uses for its own totals, so the tooltip and the machine
-     * can never disagree. Our own buffer is zero-sized, so this is exactly the sum over the energy
-     * input ports.</p>
+     * <p>由基类计算其自身合计时所用的同一批处理器求和，使提示与机器绝不会互相矛盾。
+     * 本模组自己的缓冲为零容量，因此这恰好是能源输入端口的和。</p>
      */
     public int getInputEnergyRate() {
         long total = 0L;
@@ -3333,18 +3137,17 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Turns the recipe lock on or off.
+     * 打开或关闭配方锁定。
      *
-     * <p>Switching it on pins the machine immediately if a reaction is under way, so pressing the
-     * button mid-craft keeps that recipe; otherwise the lock stays open and the next recipe to start
-     * is adopted. Switching it off forgets the pinned id, because a lock that is off must not
-     * silently keep restricting the search.</p>
+     * <p>打开时若已有反应在进行，则立即固定，因此中途按下按钮会保留那条配方；
+     * 否则锁定保持开放，启动的下一条配方被采纳。关闭时忘记固定的 id，
+     * 因为关闭的锁定绝不能悄悄继续限制搜索。</p>
      */
     private void toggleRecipeLock() {
         this.lockRecipe = !this.lockRecipe;
         if (this.lockRecipe) {
-            // Only a running craft can name the recipe to pin; an idle machine decides on its next
-            // start, which tickRecipe handles while the id is still null.
+            // 只有运行中的合成才能指出要固定哪条配方；空闲机器在下次启动时决定，
+            // 由 tickRecipe 在 id 仍为 null 时处理。
             if (this.activeRecipe != null) {
                 this.lockedRecipeId = recipeIdOf(this.activeRecipe);
             }
@@ -3354,7 +3157,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         broadcastRecipeLock();
     }
 
-    /** Id of the pinned recipe, or {@code null} when nothing is pinned. */
+    /** 固定配方的 id，什么都没固定时为 {@code null}。 */
     @SuppressWarnings("unused")
     @Nullable
     public ResourceLocation getLockedRecipeId() {
@@ -3362,8 +3165,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Handles one of the GUI buttons. Called from
-     * {@link GPMachineMenu#clickMenuButton} on the server.
+     * 处理界面按钮之一。在服务器端由
+     * {@link GPMachineMenu#clickMenuButton} 调用。
      */
     public boolean handleMenuButton(Player player, int button) {
         switch (button) {
@@ -3372,9 +3175,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
             case GPMachineMenu.BUTTON_TOGGLE_BATCH -> this.batchMode = !this.batchMode;
             case GPMachineMenu.BUTTON_TOGGLE_ISOLATE -> {
                 this.isolateInput = !this.isolateInput;
-                // The grouping just changed, so whatever group the last search settled on is stale.
-                // Dropping it forces a fresh search on the next tick instead of letting the machine
-                // keep drawing from ports the new setting would not include.
+                // 分组刚刚改变，上次搜索定下的组已陈旧。丢弃它可强制下一 tick 重新搜索，
+                // 而不是让机器继续从新设置不会包含的端口取用。
                 this.selectedChannel = null;
                 this.lastInputSignature = Integer.MIN_VALUE;
                 this.lastRecipeSearchVersion = -1;
@@ -3386,8 +3188,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
             }
             case GPMachineMenu.BUTTON_REFRESH -> refreshStructure();
             case GPMachineMenu.BUTTON_DISMANTLE -> {
-                // Dismantling removes this tile, so there is nothing left to mark dirty or sync
-                // afterwards; the block removal itself is what tells the client.
+                // 拆除会移除本方块，因此之后没有东西可标脏或同步；
+                // 方块移除本身就是通知客户端的东西。
                 return dismantleStructure(player);
             }
             default -> {
@@ -3400,18 +3202,15 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * The on/off switch.
+     * 开/关切换。
      *
-     * <p>Switching on is only allowed when the structure is actually there: the switch performs a
-     * check first and falls back to off when that fails, so the switch can never disagree with the
-     * shape around the machine.</p>
+     * <p>只有结构确实存在时才允许开机：开关先做一次检查，失败时回落到关，
+     * 因此开关永远不会与机器周围的形状矛盾。</p>
      *
-     * <p>Switching off takes effect immediately for everything the player can see �?the button
-     * turns to pause and the texture repaints �?but a reaction already under way keeps running
-     * until it finishes. That is deliberate: aborting mid-craft would destroy the inputs the
-     * machine has already consumed, which is a much worse surprise than finishing the batch. Once
-     * it completes, nothing new starts.</p>
+     * <p>关机对玩家可见的一切立即生效——按钮变成暂停、贴图重绘——但已在进行的反应会继续跑到结束。
+     * 这是有意的：中途中止会毁掉机器已消耗的输入，那比跑完这一批糟糕得多。完成后不再启动新工作。</p>
      */
+    @SuppressWarnings("SameReturnValue")
     private boolean toggleRunning() {
         if (this.running) {
             this.running = false;
@@ -3420,8 +3219,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
             return true;
         }
 
-        // Switching on re-verifies the shape: the player may have finished it since the last
-        // ten second scan, or broken it, and the switch must reflect which.
+        // 开机时重新校验形状：玩家可能在上次十秒扫描之后完成了它，也可能破坏了它，
+        // 而开关必须反映实际情况。
         refreshStructure();
         if (!isFormed()) {
             this.running = false;
@@ -3430,22 +3229,20 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
             return true;
         }
         this.running = true;
-        // Clear the previous failure, so the status line describes the current attempt.
+        // 清除上一次的失败，使状态行描述本次尝试。
         this.stopReason = GPReactorStatus.OFF;
         applyRunningState();
         return true;
     }
 
     /**
-     * Runs a structure check immediately and syncs the result.
+     * 立即执行一次结构检查并同步结果。
      *
-     * <p>Backs the refresh button: the player may have changed the energy ports or completed or
-     * broken the shape since the last periodic scan, so both the assembly state and the energy
-     * totals shown by the GUI are recomputed at once.</p>
+     * <p>支撑刷新按钮：玩家可能自上次周期扫描以来改动过能源端口，或完成、破坏了形状，
+     * 因此装配状态与界面显示的能量合计都要立刻重算。</p>
      *
-     * <p>原实现的 {@code formStructure} returns {@code true} without rescanning when a structure is
-     * already assembled and still valid, so the two cases have to be handled apart: an assembled
-     * shape gets its port bindings rebuilt, and only an unassembled one is scanned for.</p>
+     * <p>基类的 {@code formStructure} 在结构已装配且仍然有效时直接返回 {@code true} 而不重扫，
+     * 因此两种情况必须分开处理：已装配的形状重建其端口绑定，只有未装配的才去扫描寻找。</p>
      */
     public void refreshStructure() {
         if (this.level == null || this.level.isClientSide) {
@@ -3455,16 +3252,14 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         MultiblockStructure structure = getStructure();
         if (structure != null) {
             if (!structure.isFullyLoaded(this.level)) {
-                // The chunk holding part of the shape is not loaded; leave the state untouched
-                // rather than tearing the machine down over a transient condition.
+                // 形状所在的区块未加载；保持状态不变，
+                // 而不是因瞬时状况把机器拆掉。
                 return;
             }
             if (structure.stillValid(this.level)) {
-                // Shape is intact: re-read the ports so the energy trough and the fluid buffers
-                // pick up anything the player changed.
-                // refreshPorts can hand back null when the shape no longer reads as assembled. That
-                // is not a transient state to ignore: the machine has to drop the stale assembly,
-                // otherwise the refresh button would leave it claiming a shape that is gone.
+                // 形状完好：重新读取端口，使能量槽与流体缓冲拿到玩家改动的结果。
+                // 形状不再读作已装配时 refreshPorts 可能返回 null，这不是可忽略的瞬时状态：
+                // 机器必须丢弃陈旧装配，否则刷新按钮会让它继续声称一个已消失的形状。
                 this.structure = structure.refreshPorts(this.level);
             } else {
                 invalidateStructure();
@@ -3477,24 +3272,22 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         // 手动刷新/开关机之后立刻允许找配方，不必再等一秒。
         this.recipeSearchCooldown = 0;
 
-        // The plates follow the shape, and a refresh is exactly when the shape may have changed
-        // hands: a port swapped for another kind, or the whole machine rebuilt in place.
+        // 面板跟随形状，而刷新正是形状可能变化之时：端口被换成另一种，或整台机器就地重建。
         if (this.structure != null) {
             applyCasingToPorts();
         }
 
         applyRunningState();
         setChanged();
-        // Energy totals come from the port bindings, so the client needs a fresh copy.
+        // 能量合计来自端口绑定，因此客户端需要一份新副本。
         syncToClient();
     }
 
     /**
-     * Puts the ports back to the standard plate when the shape no longer matches.
+     * 形状不再匹配时把端口恢复为标准面板。
      *
-     * <p>Called from the invalidation path rather than from teardown alone: a machine can come apart
-     * because a wall was broken, and those ports are still in the world and must not keep a plate
-     * that belongs to a shape that is gone.</p>
+     * <p>从失效路径调用而不是只在拆除时调用：机器可能因墙被破坏而散架，
+     * 而那些端口仍在世界中，不能继续保留一个属于已消失形状的面板。</p>
      */
     private void clearCasingFromPorts() {
         if (this.level == null || this.level.isClientSide) {
@@ -3506,8 +3299,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
                     || !portState.hasProperty(GPPortBlock.CASING)) {
                 continue;
             }
-            // Back to the shell of the port's own tier, not to the generic plate: an unformed hatch
-            // is meant to read as the voltage it is, the same way a freshly placed one does.
+            // 恢复为端口自身等级的外壳，而不是通用面板：未成型的仓应读作它所属的电压，
+            // 与刚放置时相同。
             int resting = GPMultiblockBlocks.tierShellIndex(port.portTier().colours());
             if (portState.getValue(GPPortBlock.CASING) != resting) {
                 this.level.setBlock(pos, portState.setValue(GPPortBlock.CASING, resting),
@@ -3518,30 +3311,27 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Re-matches the assembly after the host was rotated or mirrored.
+     * 主机被旋转或镜像后重新匹配装配。
      *
-     * <p>{@link #refreshStructure()} is not enough here: it only asks whether the shape it already
-     * matched is still intact, and that check does not involve the facing at all, so a rotated
-     * machine would happily keep claiming to be assembled in its old orientation. The stored match
-     * therefore has to be dropped and the pattern matched again against the new facing, roll and
-     * mirror.</p>
+     * <p>{@link #refreshStructure()} 在此不够：它只问已匹配的形状是否仍完好，
+     * 而该检查根本不涉及朝向，因此被旋转的机器会继续声称以旧朝向装配。
+     * 所以必须丢弃已存的匹配，并按新的朝向、旋转与镜像重新匹配图案。</p>
      *
-     * <p>The drop is done directly rather than through {@code invalidateStructure}, because that
-     * broadcasts an "invalidated" notice to nearby players; being told the machine fell apart
-     * every time it is turned would be wrong.</p>
+     * <p>直接丢弃而不经过 {@code invalidateStructure}，因为那会向附近玩家广播"失效"通知；
+     * 每次转动机器都被告知它散架了是错误的。</p>
      */
     public void reorient() {
         if (this.level == null || this.level.isClientSide) {
             return;
         }
 
-        // Turning the machine drops the old shape; formStructure re-matches it below.
+        // 转动机器会丢弃旧形状；下面的 formStructure 会重新匹配它。
         this.structure = null;
         this.running = false;
         applyRunningState();
 
-        // Matches again from scratch against the blockstate's new orientation. formStructure sets
-        // running back on when the shape fits, and leaves it off when it does not.
+        // 按方块状态的新朝向从零重新匹配。形状合适时 formStructure 会重新打开运行，
+        // 不合适时则保持关闭。
         formStructure(null);
 
         this.scanCountdown = structureCheckIntervalTicks();
@@ -3552,15 +3342,13 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Tears the whole shape down, including this host, and hands every block to the player.
+     * 拆除整个形状（含主机），并把每个方块交给玩家。
      *
-     * <p>The blocks are turned into items directly instead of going through
-     * {@code destroyBlock}, which would spawn loose drops on the ground: the player asked for the
-     * parts to end up in their inventory, and {@link GPItemPickupUtil} is what the rest of the mod
-     * uses to funnel stacks there, leaving whatever does not fit on the floor.</p>
+     * <p>方块直接转为物品而不走 {@code destroyBlock}，后者会在地上生成散落的掉落物：
+     * 玩家要求部件进入自己的背包，而 {@link GPItemPickupUtil} 正是本模组其余部分用来把栈送进去的
+     * 工具，装不下的留在原地。</p>
      *
-     * <p>When {@code avaritia_more_items} is present �?and this class only exists then �?the
-     * collected stacks are packed into better matter clusters first.</p>
+     * <p>当 {@code avaritia_more_items} 在场时——本类也只在那时存在——收集到的栈会先打包成更好的物质球。</p>
      */
     private boolean dismantleStructure(Player player) {
         if (this.level == null || this.level.isClientSide) {
@@ -3569,40 +3357,38 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
 
         MultiblockStructure structure = getStructure();
         if (structure == null) {
-            // Not assembled: nothing around the host belongs to us, so only the host is taken down.
-            // Removing the whole shape here would delete a player's walls, which is exactly what a
-            // dismantle button must never do.
+            // 未装配：主机周围没有属于本机的东西，因此只拆下主机本身。
+            // 在此移除整个形状会删掉玩家的墙，这正是拆除按钮绝不能做的事。
             return dismantleHostOnly(player);
         }
 
-        // Capture the layout before invalidating: 原实现 clears its structure field in there.
+        // 在失效之前先记录布局：基类会在那一步清空它的结构字段。
         List<BlockPos> shape = new ArrayList<>(structure.getBlocksExcludingMaster());
 
         List<ItemStack> parts = new ArrayList<>();
         List<FluidStack> fluids = new ArrayList<>();
-        // Before the blocks are removed: the handlers live on those block entities.
+        // 在移除方块之前：处理器存在于那些方块实体上。
         collectPortContents(parts, fluids);
         for (BlockPos pos : shape) {
             collectBlock(parts, pos);
         }
 
-        // The host itself is part of the haul, so it is packed with the rest instead of arriving
-        // as a separate stack.
+        // 主机本身也属于这趟搬运，因此与其余部分一并打包，
+        // 而不是作为单独一个栈到达。
         parts.add(createHostStack());
 
-        // Take the stored controller item along, otherwise breaking the host would drop it on the
-        // ground separately from the rest of the parts.
+        // 把存放的控制器物品一并带走，否则破坏主机会让它单独掉在地上，
+        // 与其余部件分离。
         ItemStack stored = this.controllerSlot.getStackInSlot(0);
         if (!stored.isEmpty()) {
             parts.add(stored.copy());
             this.controllerSlot.setStackInSlot(0, ItemStack.EMPTY);
         }
 
-        // Clear the assembly directly instead of calling invalidateStructure: that path also
-        // broadcasts an "invalidated" message to nearby players, which would be misleading here
-        // because the machine is being taken apart on purpose. The blocks go away below anyway.
-        // The ports are unfrozen first, while their positions are still known: the blocks are about
-        // to be removed, and a lock left on them would make the returned items useless.
+        // 直接清空装配而不调用 invalidateStructure：那条路径还会向附近玩家广播"失效"消息，
+        // 而此处机器是被有意拆解的，那会造成误解。方块随后也会消失。
+        // 先解冻端口，此时位置仍然可知：方块即将被移除，
+        // 留在它们上面的锁定会让归还的物品无法使用。
         setChannelsLocked(false);
         clearCasingFromPorts();
         this.activeChannel = null;
@@ -3611,10 +3397,10 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         this.structure = null;
         this.running = false;
 
-        // Hand everything over before the blocks go away, so this tile is still intact here.
+        // 在方块消失之前交出一切，此时本方块仍然完好。
         giveToPlayer(player, parts, fluids);
 
-        // Remove the shape, host last: the host is this block entity, which stops existing.
+        // 移除形状，主机最后：主机就是本方块实体，它会停止存在。
         for (BlockPos pos : shape) {
             this.level.removeBlock(pos, false);
         }
@@ -3623,19 +3409,16 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Takes down a half-built machine: the host plus every block in the pattern area that belongs to
-     * it.
+     * 拆下半建的机器：主机加上图案区域内属于它的每个方块。
      *
-     * <p>A partially placed machine is the common case when a player changes their mind, so the
-     * dismantle button has to work there too. The blocks are found by walking the pattern geometry
-     * around the host and testing each cell's predicate, which is the same test formation uses. Only
-     * cells whose predicate accepts the block are removed, so a wall that merely sits inside the
-     * bounding box — or a player's own casing used as a filler where the pattern expects something
-     * else — is left alone.</p>
+     * <p>玩家改变主意时半放置的机器是常见情况，因此拆除按钮在那里也必须可用。
+     * 方块通过遍历主机周围的图案几何并检测每个单元的判定条件来寻找，与成型使用同一套测试。
+     * 只有判定条件接受该方块的单元才会被移除，因此仅仅位于包围盒内的墙——
+     * 或玩家在图案要求别的东西处用作填充的自家机壳——保持不动。</p>
      */
     private boolean dismantleHostOnly(Player player) {
-        // The same detail scan the full path uses, so a half-built machine's hatches give back what
-        // they hold instead of being removed with the contents still inside.
+        // 与完整路径相同的细致扫描，使半建机器的仓交出其内容，
+        // 而不是带着内容一起被移除。
         List<BlockPos> area = partialShapeBlocks();
         List<ItemStack> parts = new ArrayList<>();
         List<FluidStack> fluids = new ArrayList<>();
@@ -3656,7 +3439,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         this.running = false;
         giveToPlayer(player, parts, fluids);
 
-        // Blocks go last, so the tile is still valid while the parts are being collected above.
+        // 方块最后移除，使上面的部件收集期间本方块仍然有效。
         for (BlockPos pos : area) {
             if (this.level != null) {
                 this.level.removeBlock(pos, false);
@@ -3669,15 +3452,13 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Positions in the pattern area that currently hold a block belonging to this machine.
+     * 图案区域内当前放有属于本机方块的位置。
      *
-     * <p>Walks our own structure layout, the same one the builder fills in and the projector draws,
-     * so a half-placed machine is identified by exactly the cells the player was asked to place.
-     * Wildcard cells are skipped: they explicitly mean "anything goes", so whatever stands there is
-     * the player's own and must survive.</p>
+     * <p>遍历本模组自己的结构布局，也就是建造器填充、投影器绘制的那一份，
+     * 因此半放置的机器恰按玩家被要求放置的单元来识别。通配单元被跳过：
+     * 它们明确表示"任意皆可"，因此立在那里的东西属于玩家，必须保留。</p>
      *
-     * <p>The host is skipped because the caller removes it separately, and air is skipped because
-     * there is nothing to take.</p>
+     * <p>主机被跳过，因为调用方单独移除它；空气被跳过，因为没有东西可取。</p>
      */
     private List<BlockPos> partialShapeBlocks() {
         List<BlockPos> blocks = new ArrayList<>();
@@ -3698,8 +3479,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         Direction forwards = MultiblockOrientation.patternForwards(facing);
         Direction up = MultiblockOrientation.up(facing, roll);
 
-        // Same anchor and same cell mapping as GPMultiblockBuilder, so the cells are the ones the
-        // player was told to fill.
+        // 与 GPMultiblockBuilder 相同的锚点与单元映射，因此这些单元正是玩家被要求填充的那些。
         MultiblockPattern.Master master = layout.master();
         BlockPos anchor = MultiblockOrientation.frontTopLeft(
                 this.worldPosition, forwards, up, mirrored,
@@ -3725,9 +3505,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
                         continue;
                     }
                     BlockState here = this.level.getBlockState(pos);
-                    // Only blocks that actually satisfy this cell's key are ours to take. A player's
-                    // spare dirt used as filler, or a wall standing inside the bounding box, does
-                    // not match and stays where it is.
+                    // 只有真正满足该单元键的方块才属于可取走之物。玩家用作填充的备用泥土，
+                    // 或立在包围盒内的墙，都不匹配，留在原处。
                     if (here.isAir() || !matchesKey(key, here)) {
                         continue;
                     }
@@ -3739,10 +3518,10 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Whether {@code state} satisfies a structure key: a block id or a {@code #tag}.
+     * {@code state} 是否满足某个结构键：方块 id 或 {@code #tag}。
      *
-     * <p>Kept identical to how the matcher resolves keys, so a cell counted here is a cell 原实现 would
-     * also accept — otherwise dismantling could take a block that formation never asked for.</p>
+     * <p>与匹配器解析键的方式保持完全一致，因此这里计入的单元也是基类会接受的单元——
+     * 否则拆除可能取走一个成型从未要求过的方块。</p>
      */
     private static boolean matchesKey(String key, BlockState state) {
         if (key.startsWith("#")) {
@@ -3756,14 +3535,12 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * The host's own item, carrying the anvil name the GUI title was showing.
+     * 主机自己的物品，携带界面标题曾显示的铁砧名。
      *
-     * <p>Kept out of the matter cluster: a cluster cannot carry a custom name, and the name is
-     * meant to survive taking the machine apart.</p>
+     * <p>不放进物质球：物质球无法携带自定义名称，而这个名称应当在拆解机器后存活下来。</p>
      *
-     * <p>The item comes from the block this tile sits in, not from a named constant: both kettles
-     * share one block class but are two different blocks, and dismantling an advanced machine used
-     * to hand back the basic controller.</p>
+     * <p>物品取自本方块所在的方块，而不是某个具名常量：两个反应釜共用同一个方块类，
+     * 却是两个不同的方块，而拆除高级机器过去会归还基础控制器。</p>
      */
     private ItemStack createHostStack() {
         ItemStack host = new ItemStack(getBlockState().getBlock().asItem());
@@ -3781,17 +3558,15 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         if (state.isAir()) {
             return;
         }
-        // No loot roll and no fortune: each block yields exactly one item. The NeoForge overload
-        // takes the hit result, which is null here because nothing was actually mined.
-        ItemStack stack = state.getBlock().getCloneItemStack(
-                state, null, this.level, pos, null);
+        // 不掷掉落、不计时运：每个方块恰好产出一个物品。用不依赖命中结果的重载。
+        ItemStack stack = state.getBlock().getCloneItemStack(this.level, pos, state);
         if (stack.isEmpty()) {
             stack = new ItemStack(state.getBlock());
         }
         if (!stack.isEmpty()) {
-            // A renamed port has to come back renamed. Breaking one by hand keeps its name through
-            // the block's own drop, but the dismantle path builds the items itself from the block
-            // state, which carries no components — so the name is copied across here.
+            // 重命名过的端口必须以重命名状态回来。手挖时名称由方块自身的掉落保留，
+            // 但拆除路径从方块状态自行构建物品，而方块状态不携带组件——
+            // 因此名称在此拷贝过去。
             if (this.level.getBlockEntity(pos) instanceof GPPortBlockEntity port
                     && port.getCustomName() != null) {
                 stack.set(DataComponents.CUSTOM_NAME,
@@ -3802,16 +3577,14 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Empties every port into two clusters: one for items, one for fluids.
+     * 把所有端口倒空成两个集合：一个装物品，一个装流体。
      *
-     * <p>The whole machine's contents are pooled first and packed once, so a dismantle yields one
-     * item cluster and one fluid cluster rather than one per hatch — which is what "a better matter
-     * cluster" means to a player: the machine comes back as a couple of spheres, not a wall of
-     * separate stacks.</p>
+     * <p>整台机器的内容先汇集起来再一次打包，因此一次拆除产出一个物品球和一个流体球，
+     * 而不是每个仓一个——这正是玩家理解的"更好的物质球"：
+     * 机器回来后是几个球，而不是一面单独的栈墙。</p>
      *
-     * <p>Energy is deliberately not carried: a spent hatch comes back as the hatch alone. Charge has
-     * no container item to travel in, and inventing one would let a player move power around as an
-     * inventory item.</p>
+     * <p>有意不携带能量：用过的仓只作为仓本身回来。电荷没有可承载的容器物品，
+     * 而发明一个会让玩家能把电力当作背包物品搬来搬去。</p>
      */
     private void collectPortContents(List<ItemStack> items, List<FluidStack> fluids) {
         if (this.level == null) {
@@ -3827,11 +3600,10 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Pools the contents of the ports at {@code positions}.
+     * 汇集 {@code positions} 处端口的内容。
      *
-     * <p>Driven by positions rather than by the assembled structure, because a half-built machine
-     * has no structure object yet — only blocks that answer to the pattern. Both teardown paths find
-     * their own positions and hand them here, so neither can forget the contents.</p>
+     * <p>由位置驱动而不是由已装配的结构驱动，因为半建的机器还没有结构对象——
+     * 只有响应图案的方块。两条拆除路径各自找到自己的位置并交给这里，因此谁都不会忘记内容。</p>
      */
     private void collectPortContents(
             List<BlockPos> positions, List<ItemStack> items, List<FluidStack> fluids) {
@@ -3874,11 +3646,10 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Sends the collected parts to the player, packed into better matter clusters.
+     * 把收集到的部件发送给玩家，打包成更好的物质球。
      *
-     * <p>Every part goes in the same cluster, the host included. The cluster is what "更好的物质球"
-     * refers to, and letting the cluster item do the packing means the machine does not have to
-     * reimplement its capacity handling.</p>
+     * <p>每个部件都进入同一个球，主机也不例外。所谓"更好的物质球"指的就是这个球，
+     * 让球物品自己负责打包，机器就不必重新实现它的容量处理。</p>
      */
     @SuppressWarnings("unused")
     private void giveToPlayer(@Nullable Player player, List<ItemStack> parts) {
@@ -3886,11 +3657,10 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Sends the collected parts, and whatever the ports held, packed into matter clusters.
+     * 发送收集到的部件以及端口内原有的内容，打包成物质球。
      *
-     * <p>Two problems, two clusters: items go into a better matter cluster, fluids into a fluid one.
-     * One of each is the whole point of a dismantle — the contents of a dozen hatches come back as
-     * two spheres rather than a spill of stacks.</p>
+     * <p>两类问题两个球：物品进更好的物质球，流体进流体球。
+     * 各一个正是拆除的意义——十几个仓的内容回来是两个球，而不是散落一地的栈。</p>
      */
     private void giveToPlayer(
             @Nullable Player player, List<ItemStack> parts, List<FluidStack> fluids) {
@@ -3901,7 +3671,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         List<ItemStack> stacks = new ArrayList<>(parts);
         for (FluidStack fluid : fluids) {
             if (!fluid.isEmpty()) {
-                ItemStack bucket = net.neoforged.neoforge.fluids.FluidUtil.getFilledBucket(fluid);
+                ItemStack bucket = FluidUtil.getFilledBucket(fluid);
                 if (!bucket.isEmpty()) {
                     stacks.add(bucket);
                 }
@@ -3919,17 +3689,17 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
             return;
         }
 
-        // No player to give them to: leave them in the world at the machine instead of voiding.
+        // 没有玩家可给：留在机器处的世界里，而不是销毁。
         for (ItemStack stack : stacks) {
             Block.popResource(this.level, this.worldPosition, stack);
         }
     }
 
     /**
-     * Drives both 原实现的 formed-side revalidation and our own unformed-side scan.
+     * 同时驱动基类的已成型侧复验与本模组自己的未成型侧扫描。
      *
-     * <p>原实现 also uses this value as the retry period when it restores a structure after a chunk
-     * reload, which is why it is kept at a sensible value rather than something much larger.</p>
+     * <p>基类还把这个值当作区块重载后恢复结构时的重试周期，
+     * 因此它被保持在一个合理的值上，而不是设得更大。</p>
      */
     @Override
     protected int getStructureCheckInterval() {
@@ -3937,11 +3707,10 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * The recipe types this machine searches, in priority order.
+     * 本机搜索的配方类型，按优先级排列。
      *
-     * <p>A list rather than a single type because a machine may accept more than one set: the
-     * advanced kettle runs its own recipes <em>and</em> the basic kettle's, so that upgrading a
-     * build does not orphan every pattern the player already made.</p>
+     * <p>用列表而不是单一类型，因为一台机器可以接受多套：高级反应釜既运行自己的配方
+     * <em>也</em>运行基础反应釜的配方，这样升级建造不会让玩家已有的每个图案作废。</p>
      */
     protected List<RecipeType<GPChemicalReactionRecipe>> recipeTypes() {
         return List.of(GPChemicalReactionRecipes.TYPE.get());
@@ -3949,24 +3718,22 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
 
     @Override
     protected void serverTick(Level level) {
-        // Before the base tick, not after it. 原实现的 tick is what starts recipes, so resuming only
-        // afterwards meant the machine had already committed ingredients to a fresh craft by the time
-        // the saved one was looked for — and that is the batch that went missing.
+        // 在基础 tick 之前而不是之后。基类的 tick 正是启动配方的环节，
+        // 因此只在之后恢复意味着机器在寻找存档合成之前，已经把材料交给了新的合成——
+        // 消失的正是那一批。
         resumePendingRecipe(level);
         super.serverTick(level);
 
-        // Keep the block state authoritative. 原实现的 AbstractConnectBlock.updateFormation also
-        // writes the formed property on neighbouring shell-family blocks, and the machine is one
-        // of them, so it can stamp the flag on a lone block as if it were a complete 1x1x1
-        // structure. Whatever the scan decided is the truth, so reassert it here.
+        // 保持方块状态为权威。基类的 AbstractConnectBlock.updateFormation 也会在邻近的
+        // 外壳族方块上写 formed 属性，而本机也是其中之一，于是它可能把一个孤立方块
+        // 标记为完整的 1x1x1 结构。扫描的决定才是真相，因此在此重申一次。
         applyRunningState();
 
-        // super already revalidated an assembled shape on this same interval and invalidated it if
-        // a block went missing, so the rescan only matters while the machine is unformed.
+        // 父类已在同一间隔上复验过已装配的形状，并在方块缺失时使其失效，
+        // 因此重扫只在机器未成型时才有意义。
         if (isFormed()) {
-            // An assembled machine still needs its plates kept current: a port swapped for another
-            // kind keeps the plate of the one it replaced until something asks again, and nothing
-            // else does while the shape holds.
+            // 已装配的机器仍需保持面板最新：端口被换成另一类时会一直保留被替换者的面板，
+            // 直到有东西再次请求，而形状不变时没有别的东西会这么做。
             if (--this.scanCountdown > 0) {
                 return;
             }
@@ -3983,25 +3750,22 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         // 手动刷新/开关机之后立刻允许找配方，不必再等一秒。
         this.recipeSearchCooldown = 0;
 
-        // A null player keeps the scan silent: it runs unattended, so there is nobody to notify.
+        // 玩家为 null 让扫描保持安静：它无人看管地运行，没有对象可通知。
         formStructure(null);
     }
 
     /**
-     * Assembles the machine, but only in the orientation the host itself is placed in.
+     * 装配机器，但只按主机自身所在的朝向。
      *
-     * <p>原实现的 {@code formStructure} calls {@code MultiblockStructure.scan}, which asks the
-     * pattern to {@code find} a match and that walks all twenty-four orientations and both
-     * mirrorings. For an asymmetric shape that means a host facing one way would happily form the
-     * mirrored structure of the host next to it, and a host spun by a quarter turn would form a
-     * shape that does not line up with its own front. Both are wrong: the machine may only form
-     * the shape that corresponds to its own {@code facing}, {@code roll} and {@code mirrored}
-     * blockstate.</p>
+     * <p>基类的 {@code formStructure} 调用 {@code MultiblockStructure.scan}，
+     * 后者让图案 {@code find} 一个匹配，而那会遍历全部二十四种朝向与两种镜像。
+     * 对不对称的形状，这意味着朝向一边的主机会欣然形成隔壁主机的镜像结构，
+     * 而被转四分之一圈的主机会形成一个与自身正面不对齐的形状。两者都是错的：
+     * 机器只能形成与其自身 {@code facing}、{@code roll} 和 {@code mirrored} 方块状态相符的形状。</p>
      *
-     * <p>So the search is replaced with a single {@code matches} call for exactly one orientation.
-     * The orientation is derived from the blockstate through
-     * {@link MultiblockOrientation}, which keeps the block, the models and the matcher on
-     * one convention.</p>
+     * <p>因此搜索被替换为针对唯一一个朝向的一次 {@code matches} 调用。
+     * 朝向经 {@link MultiblockOrientation} 从方块状态推导，
+     * 使方块、模型与匹配器遵循同一套约定。</p>
      */
     @Override
     public boolean formStructure(Player player) {
@@ -4047,9 +3811,9 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
             return false;
         }
 
-        // The pattern alone is not enough. Its "x" cells accept the casing tag, which also holds the
-        // ports, so a bare frame of ports would shape up without a single real casing — and the
-        // "any" cells accept anything at all, a dynamo hatch included. Both are rejected here.
+        // 只有图案还不够。它的 "x" 单元接受机壳标签，而该标签也包含端口，
+        // 因此纯端口框架会在没有任何真实机壳的情况下成型——而 "any" 单元接受任何东西，
+        // 包括发电机仓。两者都在此被拒。
         Component shapeProblem = checkShapeMaterials(structure);
         if (shapeProblem != null) {
             if (player != null) {
@@ -4062,23 +3826,21 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         this.patternVersion = MultiblockPatterns.getVersion();
         this.structureCheckTick = getStructureCheckInterval();
 
-        // The ports' plates follow the machine they are set into, and that choice lives in their own
-        // block state. Written here, on the tick the shape first matches, so the wall is correct
-        // before the player looks at it.
+        // 端口的层板跟随它们所嵌入的机器，而这个选择存在于它们自己的方块状态中。
+        // 在形状首次匹配的那个 tick 写入，使墙在玩家看到之前就是正确的。
         applyCasingToPorts();
         setChanged();
         syncToClient();
 
-        // Assembling switches the machine on — but only when the player just built it. The scan
-        // that runs after a chunk load is indistinguishable from the one after the last block is
-        // placed, so `restoredFromDisk` is what separates them: a machine read back from disk keeps
-        // whatever the switch said, including "off", instead of switching itself on at every load.
+        // 装配会打开机器——但只在玩家刚建成它时。区块载入后的扫描与最后一块被放置后的扫描
+        // 无法区分，因此由 `restoredFromDisk` 区分二者：从磁盘读回的机器保留开关的原有状态，
+        // 包括"关"，而不是每次载入都自行打开。
         if (this.restoredFromDisk) {
             this.restoredFromDisk = false;
         } else {
             this.running = true;
         }
-        // A fresh assembly is a fresh attempt; the previous failure no longer describes it.
+        // 新的装配是新的尝试；之前的失败不再描述它。
         this.stopReason = GPReactorStatus.OFF;
         this.scanCountdown = structureCheckIntervalTicks();
         // 手动刷新/开关机之后立刻允许找配方，不必再等一秒。
@@ -4088,24 +3850,21 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Ports whose plate this machine has changed.
+     * 本机改动过层板的端口。
      *
-     * <p>Remembered because the revert runs after the structure is gone: walking the pattern again
-     * at that moment would need a shape that no longer matches. Only ports this machine actually
-     * touched are listed, so a port the player built into another machine is never disturbed.</p>
+     * <p>记录下来是因为恢复在结构消失之后运行：那时再遍历图案需要一个已不再匹配的形状。
+     * 只列出本机真正改动过的端口，因此玩家建在另一台机器中的端口绝不会被打扰。</p>
      */
     private final Set<BlockPos> restyledPorts = new HashSet<>();
 
     /**
-     * Stamps this machine's casing onto every port of the current shape.
+     * 把本机的机壳盖到当前形状的每个端口上。
      *
-     * <p>The casing is written onto each port's block entity, which is where the renderer reads it:
-     * a block state's value set is closed, so it cannot name a casing from an open set, and the
-     * model asks the entity through its model data.</p>
+     * <p>机壳写进每个端口的方块实体，渲染器正是从那里读取：方块状态的值集是封闭的，
+     * 无法命名一个来自开放集的机壳，而模型通过模型数据向实体询问。</p>
      *
-     * <p>The cells are walked from our own layout rather than 原实现的 port list, because that list
-     * holds only what 原实现 recognised as a port — a hopper or canister is a port by our rules and
-     * would otherwise be skipped.</p>
+     * <p>单元从本模组自己的布局遍历，而不是基类的端口列表，因为那个列表只含基类
+     * 认定为端口的方块——漏斗或罐在本文规则下是端口，否则会被跳过。</p>
      */
     private void applyCasingToPorts() {
         if (this.level == null || this.level.isClientSide || this.structure == null) {
@@ -4113,8 +3872,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         }
         int casingIndex = GPMultiblockBlocks.casingIndex(casingBlock());
 
-        // Walked from our own layout rather than 原实现的 port list: that list holds only what 原实现
-        // matched as a port, and a hopper or canister is a port by our rules, not by 原实现的.
+        // 从本模组自己的布局遍历，而不是基类的端口列表：那个列表只含基类匹配为端口的方块，
+        // 而漏斗或罐按本模组规则是端口，按基类的则不是。
         for (BlockPos pos : shapeCells()) {
             BlockState portState = this.level.getBlockState(pos);
             if (!(portState.getBlock() instanceof GPPortBlock)
@@ -4124,8 +3883,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
             if (portState.getValue(GPPortBlock.CASING) == casingIndex) {
                 continue;
             }
-            // The state carries it: the connected-texture hook that picks a face's sheet is given
-            // the state and nothing else.
+            // 由状态携带：选择某面贴图的连接纹理钩子只会拿到状态，别无其他。
             this.level.setBlock(pos, portState.setValue(GPPortBlock.CASING, casingIndex),
                     Block.UPDATE_ALL);
             this.restyledPorts.add(pos.immutable());
@@ -4134,10 +3892,9 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Every position the current shape occupies.
+     * 当前形状占据的每个位置。
      *
-     * <p>Read from the layout and the host's own orientation, which is the same mapping the
-     * structure check and the projector use.</p>
+     * <p>由布局与主机自身朝向读取，与结构检查和投影器使用的是同一套映射。</p>
      */
     private List<BlockPos> shapeCells() {
         MultiblockPattern layout = MultiblockPatterns.layout(getPatternId());
@@ -4174,18 +3931,16 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Why the assembled shape is still not buildable, or {@code null} when it is.
+     * 已装配的形状为何仍不可建造，可建造时为 {@code null}。
      *
-     * <p>Driven by the source layout rather than by the matched structure, because the two cells
-     * differ in kind and 原实现的 pattern has forgotten which is which by the time it is matched:</p>
+     * <p>由源布局驱动而不是由匹配后的结构驱动，因为两类单元性质不同，
+     * 而基类的图案在匹配之后已记不清哪是哪个：</p>
      *
      * <ul>
-     *   <li>a casing cell needs a real casing, and the casing tag also lists the ports, so a frame
-     *       of nothing but buses would otherwise shape up;</li>
-     *   <li>an "any" cell is a structural gap, meant for filler or for a port, and contributes
-     *       nothing to the casing count — a casing dropped there is not one of the required eight;</li>
-     *   <li>a dynamo hatch belongs to neither kind. It is not part of this machine, so it may stand
-     *       in a gap but never in a casing cell.</li>
+     *   <li>机壳单元需要真实机壳，而机壳标签也列出端口，因此全是总线的框架否则也能成型；</li>
+     *   <li>"any" 单元是结构空隙，用于填充物或端口，对机壳数没有贡献——
+     *       放在那里的机壳不算必需的那八个之一；</li>
+     *   <li>发电机仓不属于任一类。它不是本机的一部分，因此可以立在空中，但绝不能立在机壳单元上。</li>
      * </ul>
      */
     @SuppressWarnings("unused")
@@ -4203,8 +3958,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         Direction forwards = MultiblockOrientation.patternForwards(facing);
         Direction up = MultiblockOrientation.up(facing, roll);
 
-        // Same anchor and same cell mapping the projector uses, so the cells judged here are the
-        // ones the player was told to fill.
+        // 与投影器相同的锚点与单元映射，因此这里判定的单元正是玩家被要求填充的那些。
         MultiblockPattern.Master master = layout.master();
         BlockPos anchor = MultiblockOrientation.frontTopLeft(
                 this.worldPosition, forwards, up, mirrored,
@@ -4217,7 +3971,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
             for (int row = 0; row < layout.depth(); row++) {
                 for (int column = 0; column < layout.width(); column++) {
                     char symbol = layout.symbolAt(column, layer, row);
-                    // An "any" cell is a gap. Whatever stands there is filler and does not count.
+                    // "any" 单元是空隙。立在那里的任何东西都是填充物，不计入。
                     if (layout.isWildcard(symbol)) {
                         continue;
                     }
@@ -4230,8 +3984,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
 
                     BlockState here = this.level.getBlockState(pos);
                     if (isDynamoBlock(here)) {
-                        // Only reachable in a casing cell: an "any" cell was already skipped, so a
-                        // dynamo here really is standing in for a casing.
+                        // 只在机壳单元中可达："any" 单元已被跳过，
+                        // 因此这里的发电机确实是在顶替机壳。
                         return Component.translatable(
                                 "message.goldenparadigm.chemical_reactor.no_dynamo");
                     }
@@ -4249,7 +4003,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         return null;
     }
 
-    /** Whether a state is one of this mod's energy output hatches. */
+    /** 某状态是否为本模组的能源输出仓之一。 */
     private static boolean isDynamoBlock(BlockState state) {
         return state.getBlock() instanceof GPPortBlock port
                 && port.kind() == PortKind.ENERGY
@@ -4257,13 +4011,11 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Releases everything the machine holds onto outside itself, before the block goes away.
+     * 在方块消失之前，释放机器对外界持有的一切。
      *
-     * <p>Called from the block's {@code onRemove}, which is the one path that bypasses every other
-     * teardown: a player breaking the controller with a pickaxe never reaches
-     * {@code invalidateStructure} or the dismantle code. Without this the ports would keep the
-     * channel lock that was applied while a craft ran, and the returned port items would be
-     * uneditable for good.</p>
+     * <p>由方块的 {@code onRemove} 调用，那是绕过其他所有拆除流程的唯一路径：
+     * 用镐破坏控制器的玩家永远到不了 {@code invalidateStructure} 或拆除代码。
+     * 没有这一步，端口会保留合成运行时施加的频道锁定，归还的端口物品将永久无法编辑。</p>
      */
     public void onBlockRemoved() {
         setChannelsLocked(false);
@@ -4273,13 +4025,12 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Drops the assembly without announcing it.
+     * 丢弃装配而不广播。
      *
-     * <p>原实现的 version broadcasts {@code multiblock.invalidated} to every player within 32 blocks.
-     * The machine already shows that state through its texture �?it turns unconstructed �?so the
-     * chat line is noise, and it would fire repeatedly on a busy machine. The bookkeeping 原实现的
-     * version performs is reproduced here so nothing else breaks: clearing the stored structure
-     * and the recipe-tracking fields.</p>
+     * <p>基类版本会向 32 格内每位玩家广播 {@code multiblock.invalidated}。
+     * 机器已通过贴图显示该状态——它变成未建造的样子——因此那条聊天消息只是噪声，
+     * 而且在繁忙的机器上会反复触发。基类版本所做的记账在此复现，以免其他东西出错：
+     * 清空存储的结构与配方跟踪字段。</p>
      */
     @Override
     public void invalidateStructure() {
@@ -4287,33 +4038,32 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
             return;
         }
 
-        // Unfreeze the ports before the structure reference goes away: the lock is held on the port
-        // entities, and after this line there is no longer a list of them to walk. Skipping this
-        // left every port of a dismantled machine permanently uneditable.
+        // 在结构引用消失之前解冻端口：锁定持有在端口实体上，
+        // 走过这一行之后就没有可遍历的列表了。跳过这一步曾让被拆除机器的每个端口
+        // 永久无法编辑。
         setChannelsLocked(false);
-        // Same reason as the lock: the ports are still in the world and must go back to the plain
-        // plate, which needs the positions remembered while this machine still knows them.
+        // 理由与锁定相同：端口仍在世界中，必须恢复为朴素面板，
+        // 而这需要在本机仍记得它们时使用位置。
         clearCasingFromPorts();
         this.activeChannel = null;
         this.activeMode = null;
         this.selectedChannel = null;
 
         this.structure = null;
-        // Reproduce 原实现的 own bookkeeping: leaving any of this behind would keep a matched recipe
-        // (and its progress) alive for a machine that no longer has a shape.
+        // 复现基类自己的记账：留下其中任何一项，都会让一台已无形状的机器
+        // 继续持有一个已匹配的配方（及其进度）。
         this.lastRecipeSearchVersion = -1;
         this.lastInputSignature = Integer.MIN_VALUE;
         this.activeRecipe = null;
         this.progress = 0;
         this.maxProgress = 0;
 
-        // Losing the shape switches the machine off; the player has to switch it back on. The
-        // blockstate change is also what tells the player, instead of a chat message. The status
-        // line names the reason, so it does not read as if the player had pressed the button.
+        // 失去形状会关闭机器；玩家必须重新打开它。方块状态变化也正是告知玩家的方式，
+        // 而不是聊天消息。状态行会说明原因，因此不会读作玩家按下了按钮。
         this.running = false;
         this.stopReason = GPReactorStatus.BROKEN_STRUCTURE;
         applyRunningState();
-        // Nothing can be running in a shape that is gone.
+        // 形状已消失，里面不可能有任何东西在运行。
         this.activeProducts = List.of();
         this.activeProcessingTime = 0;
         broadcastProducts();
@@ -4325,70 +4075,63 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * Mirrors the assembly and switch state onto the block, which is what selects the overlay.
+     * 把装配与开关状态镜像到方块上，正是它决定覆盖贴图。
      *
-     * <p>Three combinations matter and the blockstate JSON maps each to one texture: unformed
-     * always shows the unconstructed look regardless of the switch, formed and running shows
-     * idle, and formed and switched off shows off.</p>
+     * <p>三种组合重要，方块状态的 JSON 各映射到一张贴图：未成型无论开关如何都显示未建造外观，
+     * 已成型且运行显示空闲，已成型且已关闭显示关闭。</p>
      *
-     * <p>One exception: a machine switched off while a reaction is still finishing keeps the
-     * running look. The button has already flipped to pause and no new work starts, so the texture
-     * is the player's only indication that the last batch is still being processed; it drops to the
-     * off look once that batch completes.</p>
+     * <p>一个例外：反应仍在收尾时关闭的机器保持运行外观。按钮已经翻成暂停且不再接新活，
+     * 因此贴图是玩家唯一能看出最后一批仍在处理的迹象；该批次完成后它才降到关闭外观。</p>
      *
-     * <p>{@code RUNNING} mirrors the switch, not the craft. Those are three different states and the
-     * block state only has room for two of them, so the texture reports what a player glancing over
-     * wants to know first: whether the machine is working again. Assembled and switched on shows the
-     * idle look, assembled and switched off shows the off look, and the craft in progress is the
-     * window's own business — its status line and progress bar already say so.</p>
+     * <p>{@code RUNNING} 镜像的是开关而不是合成。这是三种不同状态，而方块状态只容得下其中两种，
+     * 因此贴图报告的是玩家瞥一眼最想知道的：机器是否又在工作。
+     * 已装配且开机显示空闲外观，已装配且关机显示关闭外观，进行中的合成属于窗口自己的事——
+     * 它的状态行与进度条已经说明了。</p>
      *
-     * <p>A switched-off machine keeps the running look while its last batch finishes, because work
-     * really is still happening.</p>
+     * <p>已关闭的机器在其最后一批完成期间保持运行外观，因为工作确实仍在发生。</p>
      */
     private void applyRunningState() {
         if (this.level == null) {
             return;
         }
         boolean formed = isFormed();
-        // The switch, plus a craft still in flight after the switch went off.
+        // 开关，加上开关关闭后仍在飞行中的合成。
         boolean running = formed && (this.running || this.activeRecipe != null);
 
         BlockState state = getBlockState();
         BlockState desired = state
                 .setValue(GPMachineBlock.FORMED, formed)
                 .setValue(GPMachineBlock.RUNNING, running)
-                // Crafting is the state the texture's middle look is for: assembled and switched on
-                // but with nothing to do reads as idle, and only a live reaction reads as working.
+                // 合成中正是贴图中间那种外观的用途：已装配且已开机但无事可做读作空闲，
+                // 只有活的反应才读作工作中。
                 .setValue(GPMachineBlock.CRAFTING,
                         formed && this.activeRecipe != null);
         if (desired != state) {
-            // Flag 2 is a plain client sync: no neighbour updates, so this cannot re-enter the
-            // structure scan while the machine is tearing its own shape down.
+            // 标志 2 是纯粹的客户端同步：不更新邻居，因此机器在拆解自身形状时
+            // 不会重入结构扫描。
             this.level.setBlock(this.worldPosition, desired, 2);
         }
 
-        // Driven by the craft state rather than the block-state change above: a reloaded chunk
-        // restores the master's state from disk, so the comparison can come back equal while the
-        // coils were never brought in line. `coilLight` starts null, which forces one pass.
+        // 由合成状态驱动，而不是由上面的方块状态变化驱动：重载的区块从磁盘恢复主机的状态，
+        // 因此比较可能返回相等，而线圈从未被同步。`coilLight` 初值为 null，强制走一遍。
         boolean crafting = desired.getValue(GPMachineBlock.CRAFTING);
         if (this.coilLight == null || this.coilLight != crafting) {
-            // Only on a real change: the scan walks every structure cell, and this method is
-            // called from a dozen places including the tick loop.
+            // 只在真正变化时执行：扫描会遍历结构的每个单元，而本方法从十几个地方被调用，
+            // 包括 tick 循环。
             this.coilLight = crafting;
             applyCoilLight(crafting);
         }
     }
 
     /**
-     * Lights or dims every coil in the assembled structure.
+     * 点亮或熄灭已装配结构中的每个线圈。
      *
-     * <p>The coils are ordinary structure fillers, so nothing tells them when the machine starts
-     * or stops; they would otherwise sit cold through every reaction. The master is the only block
-     * that knows the craft state, and it already recomputes that state for its own texture, so the
-     * two are driven from the same place and can never disagree.</p>
+     * <p>线圈是普通的结构填充物，因此没有东西告诉它们机器何时开始或停止；
+     * 否则它们会在每次反应中都冷着。主机是唯一知道合成状态的方块，而它已经为自己的贴图
+     * 重算该状态，因此两者由同一处驱动，永远不会互相矛盾。</p>
      *
-     * <p>Coils outside the structure are untouched: only cells the pattern places a coil in are
-     * visited, which is also what keeps this from relighting a decorative coil nearby.</p>
+     * <p>结构之外的线圈不受影响：只有图案放置了线圈的单元才会被访问，
+     * 这也避免点亮附近某个装饰性线圈。</p>
      */
     private void applyCoilLight(boolean lit) {
         MultiblockPattern layout = MultiblockPatterns.layout(getPatternId());
@@ -4403,7 +4146,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
                 state.getValue(GPMachineBlock.FACING), state.getValue(GPMachineBlock.ROLL));
         boolean mirrored = state.getValue(GPMachineBlock.MIRRORED);
 
-        // Same anchor and cell mapping the projector and the shape check use.
+        // 与投影器和形状检查相同的锚点与单元映射。
         MultiblockPattern.Master master = layout.master();
         BlockPos anchor = MultiblockOrientation.frontTopLeft(
                 this.worldPosition, forwards, up, mirrored,
@@ -4434,8 +4177,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     @Override
     protected void loadAdditional(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider registries) {
         super.loadAdditional(tag, registries);
-        // A reloaded chunk should re-resolve its assembly state on the next tick rather than
-        // wait out a fresh period.
+        // 重载的区块应在下一 tick 重新确定其装配状态，而不是等满一个周期。
         this.scanCountdown = 1;
 
         readDisplayState(tag, registries);
@@ -4445,8 +4187,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
                 : null;
         this.voidOutput = tag.getBoolean(TAG_VOID_OUTPUT);
         this.batchMode = !tag.contains(TAG_BATCH_MODE) || tag.getBoolean(TAG_BATCH_MODE);
-        // Absent means "on": machines saved before this switch existed never chose a value, and the
-        // isolated behaviour is the one they were running with.
+        // 缺省表示"开"：该开关存在之前保存的机器从未选择过值，
+        // 而隔离行为正是它们一直以来的运行方式。
         this.isolateInput = !tag.contains(TAG_ISOLATE_INPUT) || tag.getBoolean(TAG_ISOLATE_INPUT);
         this.running = tag.getBoolean(TAG_RUNNING);
         this.overclockLimit = tag.contains(TAG_OVERCLOCK_LIMIT)
@@ -4455,34 +4197,33 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         this.parallelLimit = tag.contains(TAG_PARALLEL_LIMIT)
                 ? tag.getInt(TAG_PARALLEL_LIMIT)
                 : ALWAYS_MAX_PARALLEL;
-        // Absent means tier one: every machine saved before tiers existed is a tier one shape.
+        // 缺省表示一级：层级存在之前保存的机器都是一级形状。
         this.structureTier = tag.contains(TAG_STRUCTURE_TIER)
-                ? Math.max(DEFAULT_STRUCTURE_TIER, Math.min(MAX_STRUCTURE_TIER, tag.getInt(TAG_STRUCTURE_TIER)))
+                ? Math.clamp(tag.getInt(TAG_STRUCTURE_TIER), DEFAULT_STRUCTURE_TIER, MAX_STRUCTURE_TIER)
                 : DEFAULT_STRUCTURE_TIER;
-        // A craft that was in flight resumes where it stopped. Only the identity and the counters
-        // are read here — the ports' contents were saved with the ports themselves, and the recipe
-        // is looked up again once the shape exists, because there is no world to look it up in yet.
+        // 飞行中的合成从它停止处恢复。这里只读取身份与计数器——
+        // 端口的内容随端口自身保存，而配方要等形状存在后再查一次，
+        // 因为此时还没有可供查询的世界。
         this.pendingRecipe = tag.contains(TAG_ACTIVE_RECIPE)
                 ? ResourceLocation.tryParse(tag.getString(TAG_ACTIVE_RECIPE))
                 : null;
         this.pendingProgress = tag.getInt(TAG_ACTIVE_PROGRESS);
         this.pendingLength = tag.getInt(TAG_ACTIVE_LENGTH);
         this.activeOverclock = tag.getInt(TAG_ACTIVE_OVERCLOCK);
-        // Saved with the craft: the record is rebuilt from the recipe definition on load, which
-        // knows nothing of how many copies were running, so without this a resumed parallel craft
-        // would quietly fall back to billing one copy.
+        // 与合成一同保存：载入时记录从配方定义重建，而配方定义不知道当时有多少份在运行，
+        // 因此没有它，恢复的并行合成会悄悄退化为按一份计费。
         this.pendingCopies = tag.contains(TAG_ACTIVE_COPIES) ? tag.getInt(TAG_ACTIVE_COPIES) : 1;
-        // Held aside until the recipe is resolved again: whether the recipe has chances at all is
-        // only known then, and a craft saved before chances existed has no roll to read.
+        // 暂存到配方重新解析为止：配方究竟有没有概率要到那时才知道，
+        // 而在概率功能存在之前保存的合成也没有抽取结果可读。
         this.pendingRolledInputs = GPReactionRoll.read(tag, TAG_ROLLED_INPUTS);
         this.pendingRolledOutputs = GPReactionRoll.read(tag, TAG_ROLLED_OUTPUTS);
         this.pendingRolledByExpectation = tag.getBoolean(TAG_ROLLED_BY_EXPECTATION);
         this.pendingChannel = tag.contains(TAG_ACTIVE_CHANNEL) ? tag.getInt(TAG_ACTIVE_CHANNEL) : null;
         this.pendingMode = tag.contains(TAG_ACTIVE_MODE) ? tag.getInt(TAG_ACTIVE_MODE) : null;
-        // Set unconditionally and never read back from the tag: waiting is what a load does, not
-        // something a save records, and an older save has no field to record it in.
+        // 无条件设置且从不从标签读回：等待是载入所做的事，而不是存档会记录的东西，
+        // 旧存档也没有记录它的字段。
         this.settleTicks = SETTLE_TICKS;
-        // The shape has to be re-resolved after a load, and that scan must not switch the machine on.
+        // 载入后必须重新解析形状，而那次扫描不得打开机器。
         this.restoredFromDisk = true;
     }
 
@@ -4501,9 +4242,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         tag.putInt(TAG_OVERCLOCK_LIMIT, this.overclockLimit);
         tag.putInt(TAG_PARALLEL_LIMIT, this.parallelLimit);
         tag.putInt(TAG_STRUCTURE_TIER, this.structureTier);
-        // A craft's inputs are taken when it starts, so a run that is not saved is a run whose
-        // ingredients are destroyed by logging out. Saved by id rather than by value: the recipe
-        // manager owns the instances, and one that no longer exists must simply not resume.
+        // 合成的输入在开始时就被取走，因此未保存的合成就是退出游戏会毁掉材料的合成。
+        // 按 id 保存而不是按值：配方管理器拥有这些实例，已不存在的配方就该无法恢复。
         if (this.activeRecipe != null) {
             ResourceLocation id = recipeIdOf(this.activeRecipe);
             if (id != null) {
@@ -4511,18 +4251,18 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
                 tag.putInt(TAG_ACTIVE_PROGRESS, this.progress);
                 tag.putInt(TAG_ACTIVE_LENGTH, this.maxProgress);
                 tag.putInt(TAG_ACTIVE_OVERCLOCK, this.activeOverclock);
-                // How many copies were running. Saved because the recipe alone does not say: a
-                // resumed craft would otherwise bill one copy and run at a fraction of its cost.
+                // 当时在运行多少份。保存它是因为单看配方无法知道：
+                // 否则恢复的合成只会按一份计费，却以成本的一小部分运行。
                 tag.putInt(TAG_ACTIVE_COPIES, Math.max(1, this.runCopies));
-                // The roll, for the same reason: rebuilding from the recipe would hand over the
-                // authored outputs rather than the ones this craft actually rolled.
+                // 抽取结果，理由相同：从配方重建会交出编写的输出，
+                // 而不是本次合成实际抽到的输出。
                 GPReactionRoll.write(tag, TAG_ROLLED_INPUTS, this.rolledInputs);
                 GPReactionRoll.write(tag, TAG_ROLLED_OUTPUTS, this.rolledOutputs);
-                // Whether those amounts already contain the copies. Without it a resumed craft would
-                // scale a settled roll again and hand over the copies twice over.
+                // 那些用量是否已包含份数。没有它，恢复的合成会把已结算的抽取再缩放一次，
+                // 从而多交出一倍的份数。
                 tag.putBoolean(TAG_ROLLED_BY_EXPECTATION, this.rolledByExpectation);
-                // The ports the run is pinned to. Restoring the recipe without them would let a
-                // resumed craft draw from a different group than the one it took its inputs from.
+                // 本次运行固定的端口。只恢复配方而不恢复它们，会让恢复的合成
+                // 从与取走输入时不同的组取用。
                 if (this.activeChannel != null) {
                     tag.putInt(TAG_ACTIVE_CHANNEL, this.activeChannel);
                 }
@@ -4534,8 +4274,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * 原实现的 update tag carries only the progress, the formed flag and its own buffers, so the
-     * custom name has to be appended here or the client GUI would keep showing the default one.
+     * 基类的更新标签只携带进度、成型标志与自己的缓冲，
+     * 因此自定义名称必须在此追加，否则客户端界面会一直显示默认名称。
      */
     @Override
     public @NotNull CompoundTag getUpdateTag(HolderLookup.@NotNull Provider registries) {
@@ -4544,8 +4284,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         tag.putBoolean(TAG_RUNNING, this.running);
         tag.putInt(TAG_OVERCLOCK_LIMIT, this.overclockLimit);
         tag.putInt(TAG_PARALLEL_LIMIT, this.parallelLimit);
-        // Shipped to the client so the panel and the projector can name the tier without a second
-        // round trip; the shape itself is resolved server-side either way.
+        // 发给客户端，使面板与投影器不必再往返一次就能说出层级；
+        // 无论哪种方式形状本身都在服务器端解析。
         tag.putInt(TAG_STRUCTURE_TIER, this.structureTier);
         return tag;
     }
@@ -4562,7 +4302,7 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
                 ? tag.getInt(TAG_PARALLEL_LIMIT)
                 : ALWAYS_MAX_PARALLEL;
         this.structureTier = tag.contains(TAG_STRUCTURE_TIER)
-                ? Math.max(DEFAULT_STRUCTURE_TIER, Math.min(MAX_STRUCTURE_TIER, tag.getInt(TAG_STRUCTURE_TIER)))
+                ? Math.clamp(tag.getInt(TAG_STRUCTURE_TIER), DEFAULT_STRUCTURE_TIER, MAX_STRUCTURE_TIER)
                 : DEFAULT_STRUCTURE_TIER;
     }
 
@@ -4584,11 +4324,11 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
         }
     }
 
-    // --- Single slot container view -------------------------------------------------------
+    // --- 单槽容器视图 ---------------------------------------------------------------------
     //
-    // 原实现 maps the Container view onto its input and output handlers, which the kettle does not
-    // use. Exposing only the controller slot here is what lets Containers.dropContentsOnDestroy
-    // return it when the block is broken, and it is also the container the menu binds to.
+    // 基类把 Container 视图映射到它的输入与输出处理器上，而反应釜并不使用那些。
+    // 这里只暴露控制器槽，才能让 Containers.dropContentsOnDestroy 在方块被破坏时归还它，
+    // 而它也是菜单绑定的容器。
 
     @Override
     public int getContainerSize() {
@@ -4644,8 +4384,8 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     /**
-     * No face exposes the slot: the kettle stores the controller for its own GUI only, and
-     * leaving it reachable would let any pipe drain the machine's own item.
+     * 没有面暴露该槽：反应釜只为自己的界面保存控制器，
+     * 让它可被访问会让任何管道抽走机器自己的物品。
      */
     @Override
     public int @NotNull [] getSlotsForFace(@NotNull Direction side) {
@@ -4653,12 +4393,12 @@ public class GPMachineBlockEntity extends MultiblockHostBlockEntity
     }
 
     @Override
-    public boolean canPlaceItemThroughFace(int slot, ItemStack stack, @Nullable Direction side) {
+    public boolean canPlaceItemThroughFace(int slot, @NotNull ItemStack stack, @Nullable Direction side) {
         return false;
     }
 
     @Override
-    public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
+    public boolean canTakeItemThroughFace(int slot, @NotNull ItemStack stack, @NotNull Direction side) {
         return false;
     }
 }

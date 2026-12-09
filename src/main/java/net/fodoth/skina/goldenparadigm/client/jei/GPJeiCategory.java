@@ -1,7 +1,9 @@
 package net.fodoth.skina.goldenparadigm.client.jei;
 
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
+import mezz.jei.api.gui.builder.ITooltipBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
+import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeType;
@@ -15,6 +17,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
@@ -48,12 +51,12 @@ public final class GPJeiCategory implements IRecipeCategory<RecipeHolder<GPChemi
     }
 
     @Override
-    public RecipeType<RecipeHolder<GPChemicalReactionRecipe>> getRecipeType() {
+    public @NotNull RecipeType<RecipeHolder<GPChemicalReactionRecipe>> getRecipeType() {
         return this.recipeType;
     }
 
     @Override
-    public Component getTitle() {
+    public @NotNull Component getTitle() {
         return this.title;
     }
 
@@ -73,8 +76,8 @@ public final class GPJeiCategory implements IRecipeCategory<RecipeHolder<GPChemi
     }
 
     @Override
-    public void setRecipe(IRecipeLayoutBuilder builder, RecipeHolder<GPChemicalReactionRecipe> holder,
-                          IFocusGroup focuses) {
+    public void setRecipe(@NotNull IRecipeLayoutBuilder builder, RecipeHolder<GPChemicalReactionRecipe> holder,
+                          @NotNull IFocusGroup focuses) {
         GPChemicalReactionRecipe recipe = holder.value();
         addItems(builder, recipe.inputs(), true);
         addItems(builder, recipe.outputs(), false);
@@ -106,23 +109,27 @@ public final class GPJeiCategory implements IRecipeCategory<RecipeHolder<GPChemi
     }
 
     @Override
-    public List<Component> getTooltipStrings(RecipeHolder<GPChemicalReactionRecipe> holder,
-                                            mezz.jei.api.gui.ingredient.IRecipeSlotsView slotsView,
-                                            double mouseX, double mouseY) {
+    public void getTooltip(ITooltipBuilder tooltip,
+                           RecipeHolder<GPChemicalReactionRecipe> holder,
+                           @NotNull IRecipeSlotsView slotsView,
+                           double mouseX, double mouseY) {
         GPChemicalReactionRecipe recipe = holder.value();
         if (mouseY < 66 || mouseY > 66 + 40) {
-            return List.of();
+            return;
         }
-        return List.of(
+        tooltip.add(
                 Component.translatable("goldenparadigm.chemical_reaction.total_energy",
                         GPEnergyFormat.formatExpandedWithUnit(recipe.totalEnergy(), "FE"))
-                        .withStyle(ChatFormatting.GRAY),
+                        .withStyle(ChatFormatting.GRAY));
+        tooltip.add(
                 Component.translatable("goldenparadigm.chemical_reaction.energy_per_tick",
                         GPEnergyFormat.formatExpandedWithUnit(recipe.getEnergyPerTick(), "FE/t"))
-                        .withStyle(ChatFormatting.GRAY),
+                        .withStyle(ChatFormatting.GRAY));
+        tooltip.add(
                 Component.translatable("goldenparadigm.chemical_reaction.duration",
                         GPDurationFormat.format(recipe.getProcessingTime()))
-                        .withStyle(ChatFormatting.GRAY),
+                        .withStyle(ChatFormatting.GRAY));
+        tooltip.add(
                 Component.translatable("goldenparadigm.chemical_reaction.mode",
                         String.valueOf(recipe.mode())).withStyle(ChatFormatting.GRAY));
     }

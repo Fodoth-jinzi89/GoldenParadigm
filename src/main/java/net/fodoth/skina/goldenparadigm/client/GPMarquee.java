@@ -6,15 +6,12 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
 /**
- * Text that slides sideways when it does not fit its column.
+ * 放不下时横向滑动的文字。
  *
- * <p>Drawn twice, one cycle apart, with a gap between the runs — that is what makes a long line
- * read as one continuous strip sliding past instead of two copies appearing. Text that fits is
- * simply drawn where it was asked to go, so a short name sits still.</p>
+ * <p>画两遍、相隔一个周期，两段之间留出间隙——长文本因此读起来像一条连续滑过的带子，
+ * 而不是出现两份拷贝。放得下的文字直接画在给定位置，短名字就静止不动。</p>
  *
- * <p>The offset comes from the wall clock, so the speed does not depend on the frame rate, and each
- * lap holds still for a moment before travelling, which makes the beginning readable every time it
- * comes round.</p>
+ * <p>偏移取自墙钟，速度与帧率无关；每一圈先停留片刻再移动，每次转回来时开头都可读。</p>
  */
 public final class GPMarquee {
 
@@ -26,11 +23,10 @@ public final class GPMarquee {
     }
 
     /**
-     * Draws {@code text} inside {@code width}, scrolling it when it is wider.
+     * 在 {@code width} 内绘制 {@code text}，过宽时滚动。
      *
-     * @param clipped whether to scissor the run at the column's edges. A window that can spare the
-     *                scissor gets it, since the second copy would otherwise bleed into whatever
-     *                sits beside the column.
+     * @param clipped 是否在列边缘裁剪。舍得用裁剪的窗口就开，否则第二份拷贝会溢出到列旁
+     *                紧邻的内容上。
      */
     public static void draw(GuiGraphics graphics, Font font, Component text,
                             int x, int y, int width, int colour, boolean clipped) {
@@ -50,7 +46,7 @@ public final class GPMarquee {
         }
     }
 
-    /** Where the run has slid to, given one full cycle's width. */
+    /** 文字已滑到的位置，参数是一整个周期的宽度。 */
     static int offset(int cycle) {
         long lapMillis = Math.max(1L, Math.round(cycle / PIXELS_PER_SECOND * 1000.0D));
         long phase = Util.getMillis() % (PAUSE_MILLIS + lapMillis);

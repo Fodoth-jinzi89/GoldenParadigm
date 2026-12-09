@@ -2,21 +2,20 @@ package net.fodoth.skina.goldenparadigm.util;
 
 import net.minecraft.network.chat.Component;
 
+import java.util.Locale;
+
 /**
- * Formats tick counts as a human-readable duration.
+ * 把 tick 数格式化成人可读的时长。
  *
- * <p>The ladder is fixed at 20 ticks per second, 60 seconds per minute, 60 minutes per hour and 24
- * hours per day; nothing above a day is expressed, so a very long reaction reads as a large number
- * of days rather than an invented month or year.</p>
+ * <p>阶梯固定为每秒 20 tick、每分 60 秒、每时 60 分、每天 24 小时；超过一天不再表示，所以很长的
+ * 反应会读成一大串天数，而不是凭空造出月或年。</p>
  *
- * <p>Every unit down to the smallest one of the chosen scale is printed, zero included, so
- * {@code 1 分 0 秒} stays recognisable as a one-minute recipe instead of collapsing to
- * {@code 1 分}. Rounding happens once on the whole value, which is why a recipe can never read
- * {@code 1 分 60 秒}: the carry is applied before the units are split.</p>
+ * <p>从所选刻度直到最小单位都会打印出来，包括零，于是 {@code 1 分 0 秒} 仍能被认出是一分钟的配方，
+ * 而不是塌缩成 {@code 1 分}。取整只在整个值上做一次，所以配方绝不会读成 {@code 1 分 60 秒}：
+ * 进位在拆分单位之前就已应用。</p>
  *
- * <p>Unit names and the shape of each combination are translation keys, never literals, so the text
- * follows the player's own language. Translators can reorder units inside a pattern (and drop the
- * ones they do not need) without touching code.</p>
+ * <p>单位名称与每种组合的形状都是翻译键，从不是字面量，文本因此跟随玩家自己的语言。译者可以在
+ * 模式内重排单位顺序（并舍弃不需要的单位），而不必改动代码。</p>
  */
 public final class GPDurationFormat {
 
@@ -35,11 +34,10 @@ public final class GPDurationFormat {
     }
 
     /**
-     * The duration as a localized component.
+     * 把时长格式化为本地化 component。
      *
-     * <p>Below one second the value stays in ticks: a fraction of a tick means nothing to a player.
-     * From one second up the shape changes with magnitude exactly as the specification describes,
-     * so these branches are deliberate rather than a generic formatter.</p>
+     * <p>不足一秒时仍以 tick 表示：零点几个 tick 对玩家没有意义。从一秒起，形状随量级变化，
+     * 正如规格所描述，所以这些分支是刻意的，而不是一个通用格式化器。</p>
      */
     public static Component format(int ticks) {
         if (ticks < TICKS_PER_SECOND) {
@@ -48,8 +46,8 @@ public final class GPDurationFormat {
 
         double seconds = ticks / (double) TICKS_PER_SECOND;
         if (seconds < SECONDS_PER_MINUTE) {
-            // The one-decimal form is its own key: some languages do not use a decimal point and
-            // some would rather say "about 3 seconds" than "3.4 seconds".
+            // 一位小数形式有自己独立的键：有些语言不用小数点，
+            // 有些则更想说“大约 3 秒”而不是“3.4 秒”。
             return Component.translatable(KEY_SECONDS_DECIMAL, oneDecimal(seconds));
         }
 
@@ -74,13 +72,12 @@ public final class GPDurationFormat {
     }
 
     /**
-     * One decimal place with a hard-coded point.
+     * 一位小数，小数点写死。
      *
-     * <p>The value is interpolated into a translated pattern, so the separator has to be one the
-     * pattern expects; {@code Locale.ROOT} keeps it a plain point rather than following the client's
-     * number format and producing a comma that the pattern does not describe.</p>
+     * <p>该值会被插入翻译模式里，所以分隔符必须是模式所期望的那个；{@code Locale.ROOT} 让它保持
+     * 普通的小数点，而不会跟随客户端的数字格式变成模式并未描述的逗号。</p>
      */
     private static String oneDecimal(double value) {
-        return String.format(java.util.Locale.ROOT, "%.1f", value);
+        return String.format(Locale.ROOT, "%.1f", value);
     }
 }

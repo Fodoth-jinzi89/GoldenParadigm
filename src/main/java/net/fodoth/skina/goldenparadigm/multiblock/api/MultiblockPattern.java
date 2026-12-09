@@ -19,16 +19,15 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Our own multiblock structure format, described the way a player sees the structure:
- * bottom layer first, rows north to south, characters west to east.
+ * 我们自己的多方块结构格式，按玩家看待结构的方式描述：最底层在前，行从北到南，字符从西到东。
  *
  * <pre>
  * {
  *   "layers": [
- *     ["xxx", "xxx", "xxx"],        // layer 1, the bottom one
+ *     ["xxx", "xxx", "xxx"],        // 第 1 层，最底层
  *     ["xxx", "xox", "xax"],
  *     ["xxx", "xxx", "xxx"],
- *     ["xxo", "xxx", "oxx"]         // layer 4, the top one
+ *     ["xxo", "xxx", "oxx"]         // 第 4 层，最顶层
  *   ],
  *   "keys": {
  *     "a": { "block": "goldenparadigm:chemical_plant_controller" },
@@ -47,14 +46,14 @@ public final class MultiblockPattern {
     /** 通配符：匹配任意方块，且不计入机壳数量。 */
     public static final char ANY = 'o';
 
-    /** A master cell in our own coordinates: column west-east, layer bottom-up, row north-south. */
+    /** 我们自己坐标系里的主机格：列自西向东、层自底向上、行自北向南。 */
     public record Master(int column, int layer, int row) {
     }
 
     private final List<List<String>> layers;
     private final Map<Character, String> keys;
     /**
-     * Per-symbol blockstate text, for symbols that name one.
+     * 按符号声明的方块状态文本，仅对声明了它的符号有值。
      *
      * <p>结构文件可以给某个符号附带一个方块状态串；第一阶段不使用它，
      * 只保留解析结果，供后续投影/一键建造读取。</p>
@@ -91,39 +90,37 @@ public final class MultiblockPattern {
         return master;
     }
 
-    /** Symbol at the given cell, in our own coordinates: column, layer (bottom-up), row. */
+    /** 指定格子的符号，按我们自己的坐标：列、层（自底向上）、行。 */
     public char symbolAt(int column, int layer, int row) {
         return layers.get(layer).get(row).charAt(column);
     }
 
-    /** Whether the given symbol is the "match anything, check nothing" wildcard. */
+    /** 给定符号是否是“什么都匹配、什么都不检查”的通配符。 */
     public boolean isWildcard(char symbol) {
         return symbol == wildcard;
     }
 
     /**
-     * Resolves a symbol to the block or tag it stands for, or {@code null} for the wildcard.
+     * 把符号解析成它所代表的方块或标签；通配符返回 {@code null}。
      *
-     * <p>Returned as the raw string from the structure file, so the caller decides whether it is
-     * a block id or a {@code #tag}.</p>
+     * <p>返回的是结构文件里的原始字符串，由调用方判断它是方块 id 还是 {@code #tag}。</p>
      */
     @Nullable
     public String keyAt(char symbol) {
         return keys.get(symbol);
     }
 
-    /** Every distinct non-wildcard symbol in the structure. */
+    /** 结构中所有不同的非通配符符号。 */
     public Set<Character> symbols() {
         return keys.keySet();
     }
 
     /**
-     * The blockstate text declared for a symbol, or {@code null} when it names none.
+     * 符号声明的方块状态串；未声明时返回 {@code null}。
      *
-     * <p>Written in vanilla's {@code minecraft:block[prop=value,...]} form, so the builder can hand
-     * it straight to the state parser. Only the model's own {@code facing}, {@code half} and
-     * connection properties are ever put here; anything the structure does not pin down keeps the
-     * block's default.</p>
+     * <p>写成原版的 {@code minecraft:block[prop=value,...]} 形式，建造器可以直接交给状态解析器。
+     * 这里只会出现模型自己的 {@code facing}、{@code half} 与连接类属性；结构没有钉死的部分保持
+     * 方块的默认值。</p>
      */
     @Nullable
     public String stateAt(char symbol) {
@@ -211,11 +208,10 @@ public final class MultiblockPattern {
     }
 
     /**
-     * The optional {@code state} text on a key, or {@code null} when it declares none.
+     * key 上可选的 {@code state} 文本；未声明时返回 {@code null}。
      *
-     * <p>Left unvalidated here: parsing it needs a {@code HolderLookup}, which a data reload does not
-     * hand us, so the builder resolves and reports it instead. A typo then costs one placement
-     * rather than discarding the whole structure.</p>
+     * <p>这里不做校验：解析它需要 {@code HolderLookup}，而数据重载不会把它交给我们，所以改由建造器
+     * 解析并汇报。这样一处笔误只损失一次放置，而不是整份结构被丢弃。</p>
      */
     @Nullable
     private static String parseKeyState(JsonElement element) {
@@ -360,7 +356,7 @@ public final class MultiblockPattern {
                 && BuiltInRegistries.BLOCK.getKey(state.getBlock()).equals(blockId);
     }
 
-    /** Describes the parsed structure; used for the reload log line. */
+    /** 描述已解析的结构；供重载日志那一行使用。 */
     public String describe() {
         return width() + "x" + depth() + "x" + height()
                 + " (w x d x h), master at column " + (master.column() + 1)

@@ -9,19 +9,16 @@ import java.text.DecimalFormatSymbols;
 import java.util.Locale;
 
 /**
- * Reads and writes the windows' integer boxes.
+ * 读写各窗口里的整数输入框。
  *
- * <p>A player types an amount the way they think of it — {@code 1600}, {@code 1.6k},
- * {@code 16M}, {@code 1600G} — and the box shows the stored value back as a plain integer
- * grouped with the client's thousand separator. One helper for both halves keeps the two
- * halves agreeing on what a suffix means.</p>
+ * <p>玩家按自己心里的量输入——{@code 1600}、{@code 1.6k}、{@code 16M}、{@code 1600G}——输入框则把
+ * 存着的值以普通整数回显，并按客户端千位分隔符分组。两半共用一个工具，它们对后缀含义的理解才不会分家。</p>
  */
 public final class GPNumberInput {
 
     /**
-     * Suffixes, one step per thousand, matching the energy figures so a number reads the same
-     * way everywhere in the mod. Lower case, since that is 原实现的 spelling; matching is
-     * case-insensitive so a capital {@code K} is accepted too.
+     * 后缀，每级一千，与能量数字保持一致，同一个数字在模组各处读起来才会一样。用小写，
+     * 因为那是原实现的写法；匹配不区分大小写，所以大写 {@code K} 也接受。
      */
     private static final String UNITS = "kmgtpezy";
 
@@ -30,7 +27,7 @@ public final class GPNumberInput {
     private GPNumberInput() {
     }
 
-    /** The grouped form of a stored value, e.g. {@code 1,600}. */
+    /** 存值的分组形式，例如 {@code 1,600}。 */
     public static String group(long value) {
         DecimalFormat format = new DecimalFormat("#,##0",
                 DecimalFormatSymbols.getInstance(Locale.getDefault()));
@@ -39,14 +36,12 @@ public final class GPNumberInput {
     }
 
     /**
-     * The number a typed box means, clamped into the {@code int} range.
+     * 输入框里的文字所表示的数值，夹紧到 {@code int} 范围内。
      *
-     * <p>Grouping separators are dropped first, so a value read back out of a box whose text is
-     * already grouped parses again. A trailing suffix multiplies by its thousand step; a
-     * fractional part is truncated, because an amount that cannot be reached exactly should not
-     * round up past what the player typed.</p>
+     * <p>先丢掉分组分隔符，这样从已经分组的框里读回来的文本还能再解析。末尾后缀按其千位步长相乘；
+     * 小数部分截断，因为精确到达不了的量不该向上取整、越过玩家输入的数字。</p>
      *
-     * @return the value, or {@code null} when the text is not a number at all
+     * @return 该值；文本根本不是数字时返回 {@code null}
      */
     @Nullable
     public static Integer parseInt(String raw) {
@@ -64,7 +59,7 @@ public final class GPNumberInput {
         return truncated.intValue();
     }
 
-    /** The exact value a typed box means, or {@code null} when it is not a number. */
+    /** 输入框里的文字所表示的精确值；它不是数字时返回 {@code null}。 */
     @Nullable
     public static BigDecimal parseDecimal(String raw) {
         if (raw == null) {
@@ -82,7 +77,7 @@ public final class GPNumberInput {
             if (unit < 0) {
                 return null;
             }
-            // The ladder starts at thousands, so the first letter is one step, not zero.
+            // 阶梯从千起算，所以第一个字母是一步，而不是零步。
             steps = unit + 1;
             text = text.substring(0, text.length() - 1);
         }
@@ -100,10 +95,10 @@ public final class GPNumberInput {
     }
 
     /**
-     * Drops the separators a grouped figure carries.
+     * 去掉分组数字携带的分隔符。
      *
-     * <p>Both the plain comma and the locale's own separator are removed: the box writes the
-     * locale form, but a player used to the other one should not have their entry rejected.</p>
+     * <p>普通逗号与 locale 自己的分隔符都会被删掉：输入框写的是 locale 形式，但习惯了另一种写法的玩家
+     * 不该因此被拒绝。</p>
      */
     private static String stripGrouping(String text) {
         char separator = DecimalFormatSymbols.getInstance(Locale.getDefault()).getGroupingSeparator();

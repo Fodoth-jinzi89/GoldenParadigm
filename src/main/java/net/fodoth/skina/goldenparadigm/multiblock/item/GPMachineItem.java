@@ -273,6 +273,7 @@ public class GPMachineItem extends BlockItem {
         return line;
     }
 
+    @SuppressWarnings("SameParameterValue")
     private static Component row(String labelKey, ChatFormatting labelStyle,
                                  String valueKey, ChatFormatting valueStyle) {
         return Component.translatable(labelKey).withStyle(labelStyle)

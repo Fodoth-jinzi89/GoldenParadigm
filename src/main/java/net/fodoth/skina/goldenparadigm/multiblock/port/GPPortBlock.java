@@ -40,28 +40,24 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Objects;
 
 /**
- * A port of this mod's own multiblock, replacing 原实现的 port blocks.
+ * 本模组自有多方块的端口，用来取代 GT 原实现的端口方块。
  *
- * <p>原实现的 port is three exactly coincident cubes whose shell texture provides the window, so it
- * cannot be re-skinned: a solid casing at the same depth hides the icon, and every attempt to work
- * around that had to patch two render paths at once. This block is modelled the way the rest of the
- * mod's own components are — a solid shell cube with the icon and tier ring as flat overlays a
- * fraction of a pixel proud of the front face. Nothing of 原实现的 renderer is involved.</p>
+ * <p>GT 原实现的端口是三个完全重合的立方体，窗口由壳体纹理提供，因此无法换皮：同样深度的实心
+ * 机壳会遮住图标，而每一种绕过去的做法都不得不同时修改两条渲染路径。这个方块按本模组其他自带
+ * 部件的方式建模——一个实心壳立方体，图标与等级环作为平面覆盖层，比正面凸出几分之一像素。
+ * GT 原实现的渲染器完全不参与。</p>
  *
- * <p>Only the front face is usable. The port is embedded in a wall, so its other five faces are
- * buried; the capability is therefore exposed on the facing side alone.</p>
+ * <p>只有正面可用。端口嵌在墙里，其余五面是埋着的，因此能力只朝朝向那一侧暴露。</p>
  */
-public class GPPortBlock extends BaseEntityBlock implements net.fodoth.skina.goldenparadigm.ctm.CTConnectedBlock {
+public class GPPortBlock extends BaseEntityBlock implements CTConnectedBlock {
 
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
 
     /**
-     * Which casing this port's plate is drawn with, as an index into
-     * {@link GPMultiblockBlocks#CASINGS}.
+     * 该端口面板用哪种机壳绘制，取值是 {@link GPMultiblockBlocks#CASINGS} 的下标。
      *
-     * <p>In the state because the connected-texture hook that picks a face's sheet is given the state
-     * and nothing else. The bound is the list's size, which is why adding a casing is an edit to that
-     * list rather than to anything here.</p>
+     * <p>放进方块状态，是因为挑选某个面所用图集的连接纹理钩子只拿得到状态。上界就是列表长度，
+     * 所以新增一种机壳改的是那张列表，而不是这里。</p>
      */
     public static final IntegerProperty CASING = IntegerProperty.create("casing",
             0, GPMultiblockBlocks.CASINGS.size() - 1);
@@ -69,11 +65,10 @@ public class GPPortBlock extends BaseEntityBlock implements net.fodoth.skina.gol
     private final PortKind kind;
     private final PortMode mode;
     /**
-     * The tier this block was registered at.
+     * 该方块注册时所属的等级。
      *
-     * <p>A field rather than a block state value: each tier is its own block, so the tier is fixed
-     * per instance and never changes. Keeping it out of the state also means the item and the block
-     * cannot disagree about which tier they are.</p>
+     * <p>用字段而不是方块状态值：每个等级都是独立的方块，所以等级在实例上是固定的，永不改变。
+     * 不放进状态也意味着物品与方块不会对彼此属于哪个等级产生分歧。</p>
      */
     private final PortTier tier;
     private final MapCodec<GPPortBlock> codec;
@@ -83,14 +78,12 @@ public class GPPortBlock extends BaseEntityBlock implements net.fodoth.skina.gol
         this.kind = kind;
         this.mode = mode;
         this.tier = tier;
-        // The codec has to close over this instance's kind, mode and tier: they are fixed per
-        // registered block, not part of the serialized state, so a reflective codec cannot rebuild
-        // them.
+        // codec 必须闭包捕获本实例的 kind、mode 与 tier：它们按注册方块固定，不属于序列化状态，
+        // 所以反射式 codec 无法重建它们。
         this.codec = simpleCodec(propertiesIn -> new GPPortBlock(propertiesIn, kind, mode, tier));
-        // The plate starts as the shell of this port's own tier rather than the generic one: a hatch
-        // names its voltage on its item, so an unformed one should look like the tier it is. A
-        // machine that forms around it overwrites this through applyCasingToPorts, and dismantling
-        // puts it back to the same tier shell.
+        // 面板初始用本端口自身等级的壳体，而不是通用壳体：舱室在物品上写明了电压，
+        // 所以未成形的它应当看起来就是那个等级。在它周围成型的机器会通过 applyCasingToPorts
+        // 覆盖这一点，拆解时再恢复成同一等级的壳体。
         registerDefaultState(stateDefinition.any()
                 .setValue(FACING, Direction.NORTH)
                 .setValue(CASING, GPMultiblockBlocks.tierShellIndex(tier.colours())));
@@ -104,12 +97,12 @@ public class GPPortBlock extends BaseEntityBlock implements net.fodoth.skina.gol
         return this.mode;
     }
 
-    /** The voltage tier this block belongs to. */
+    /** 该方块所属的电压等级。 */
     public PortTier portTier() {
         return this.tier;
     }
 
-    /** The casing block a state's plate is drawn with. */
+    /** 状态的画板所用的机壳方块。 */
     public static Block casingOf(BlockState state) {
         return state.hasProperty(CASING)
                 ? GPMultiblockBlocks.casingAt(state.getValue(CASING))
@@ -134,21 +127,20 @@ public class GPPortBlock extends BaseEntityBlock implements net.fodoth.skina.gol
 
     @Override
     protected @NotNull RenderShape getRenderShape(@NotNull BlockState state) {
-        // The model draws the shell, icon and ring; no block entity renderer is involved.
+        // 模型负责画出壳体、图标与色环；不涉及方块实体渲染器。
         return RenderShape.MODEL;
     }
 
     @Nullable
     @Override
-    public BlockEntity newBlockEntity(net.minecraft.core.@NotNull BlockPos pos, @NotNull BlockState state) {
+    public BlockEntity newBlockEntity(@NotNull BlockPos pos, @NotNull BlockState state) {
         return new GPPortBlockEntity(pos, state);
     }
 
     /**
-     * The port ticks so an active one can reach through its face.
+     * 端口需要 tick，激活的端口才能穿透它的正面。
      *
-     * <p>Only the server side matters: the reach-through moves real contents, and a client copy
-     * doing it as well would double every transfer.</p>
+     * <p>只有服务端有意义：穿透会移动真实内容，客户端副本若也这么做，每次传输都会被翻倍。</p>
      */
     @Nullable
     @Override
@@ -177,15 +169,15 @@ public class GPPortBlock extends BaseEntityBlock implements net.fodoth.skina.gol
 
     @Override
     protected @NotNull BlockState mirror(BlockState state, Mirror mirror) {
-        return state.rotate(mirror.getRotation(state.getValue(FACING)));
+        // 默认实现已经按 facing 的镜像旋转处理；直接复用，避免调用已弃用的 BlockState#rotate。
+        return super.mirror(state, mirror);
     }
 
     /**
-     * Opens the port's own window.
+     * 打开端口自身的窗口。
      *
-     * <p>Only the server opens it: the menu is built there and the client receives the id, so
-     * opening on both sides would produce two containers. The interaction is reported as success
-     * on both sides so the arm swing looks the same.</p>
+     * <p>只在服务端打开：菜单在那里构建，客户端收到的是 id，两侧都打开会产生两个容器。
+     * 交互在两侧都回报成功，这样挥臂动画看起来一致。</p>
      */
     @Override
     protected @NotNull InteractionResult useWithoutItem(@NotNull BlockState state, Level level, @NotNull BlockPos pos,
@@ -193,9 +185,8 @@ public class GPPortBlock extends BaseEntityBlock implements net.fodoth.skina.gol
         if (!level.isClientSide
                 && level.getBlockEntity(pos) instanceof GPPortBlockEntity port
                 && player instanceof ServerPlayer serverPlayer) {
-            // The kind and slot count are written here, from the server's own entity. The client
-            // cannot work them out reliably: it would have to read its copy of the entity, and
-            // that copy is only ever told about item stacks, never about the layout.
+            // 种类与槽位数在这里写入，取自服务端自己的实体。客户端无法可靠地推出来：
+            // 它得读自己那份实体副本，而那份副本只会被告知物品堆叠，从不涉及布局。
             serverPlayer.openMenu(port, buffer -> {
                 buffer.writeBlockPos(pos);
                 buffer.writeEnum(port.kind());
@@ -207,16 +198,15 @@ public class GPPortBlock extends BaseEntityBlock implements net.fodoth.skina.gol
     }
 
     /**
-     * Drops the port's contents, the way the machine drops its controller slot.
+     * 掉落端口的内容，方式与机器掉落控制器槽位相同。
      *
-     * <p>Same helper and same guard as the controller: {@code Containers.dropContentsOnDestroy}
-     * only acts when the block actually changes, so a state update drops nothing. Contents are taken
-     * out through the container view here rather than at the moment of the drop, because they have
-     * to be packed into matter clusters first — dropping them one slot at a time would scatter a
-     * hatch's whole inventory across the ground.</p>
+     * <p>与控制器用的是同一个辅助方法、同一道守卫：{@code Containers.dropContentsOnDestroy}
+     * 只在方块真正改变时才动作，所以状态更新不会掉落任何东西。内容在这里通过容器视图取出，
+     * 而不是在掉落那一刻才取，因为它们必须先被打包成物质团——逐个槽位掉落会把舱室的整个库存
+     * 撒一地。</p>
      *
-     * <p>Fluids are packed the same way, from the tanks. Energy is deliberately not carried: a
-     * broken hatch comes back as the hatch alone, since charge has no item to travel in.</p>
+     * <p>流体的打包方式相同，从储罐取出。能量刻意不携带：被打掉的舱室只会以舱室本身回来，
+     * 因为电量没有可以随行的物品。</p>
      */
     @Override
     public void onRemove(BlockState state, @NotNull Level level, @NotNull BlockPos pos, BlockState newState,
@@ -229,15 +219,13 @@ public class GPPortBlock extends BaseEntityBlock implements net.fodoth.skina.gol
     }
 
     /**
-     * Drops the port as an item, carrying the name the player gave it.
+     * 把端口作为物品掉落，并带上玩家给它起的名字。
      *
-     * <p>The loot table cannot do this: it produces a plain item with no components, so a renamed
-     * port would come back under its default name. Replacing the drop here is the only place that
-     * still has the block entity to read the name from.</p>
+     * <p>战利品表做不到这一点：它产出的是不带任何组件的普通物品，改过名的端口会以默认名字回来。
+     * 在这里替换掉落物，是唯一还握有方块实体、能读到名字的地方。</p>
      *
-     * <p>The name is the only thing carried over. A port's contents, tier and channel are its
-     * working state, and the item is meant to be a blank part — the fields are reset by the entity's
-     * own defaults when it is placed again.</p>
+     * <p>只有名字被带过去。端口的内容、等级与频道属于它的工作状态，而物品应当是一个空白部件——
+     * 重新放置时这些字段会由实体自身的默认值重置。</p>
      */
     @Override
     public void playerDestroy(Level level, @NotNull Player player, @NotNull BlockPos pos, @NotNull BlockState state,
@@ -257,15 +245,15 @@ public class GPPortBlock extends BaseEntityBlock implements net.fodoth.skina.gol
     public void setPlacedBy(@NotNull Level level, @NotNull BlockPos pos, @NotNull BlockState state,
                             @Nullable LivingEntity placer, @NotNull ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        // Carry the name over from the item, so a port picked up under a custom name comes back
-        // with it. The block's own default is used when the item has none.
+        // 从物品把名字带过来，这样以自定义名字拾起的端口放回去还带着它。
+        // 物品没有名字时使用方块自身的默认值。
         Component name = stack.get(DataComponents.CUSTOM_NAME);
         if (name != null && level.getBlockEntity(pos) instanceof GPPortBlockEntity port) {
             port.setCustomName(name);
         }
     }
 
-    /** The tier of a state's block, as 原实现的 enum. Used by the structure scan. */
+    /** 状态对应的方块等级，以 GT 原实现的枚举表示。供结构扫描使用。 */
     public static PortTier tierOf(BlockState state) {
         return state.getBlock() instanceof GPPortBlock port
                 ? port.portTier() : PortTier.values()[0];

@@ -1,14 +1,13 @@
 package net.fodoth.skina.goldenparadigm.multiblock.api;
 
 /**
- * The nine voltage tiers a port can be built at.
+ * 端口可造的九个电压等级。
  *
- * <p>Each tier is its own block and its own item rather than a block state value. That is what lets
- * the inventory name a part "I ULV input bus" instead of a generic "input bus": an item carries no
- * block state, so a tier kept in the state would be invisible once the part is in hand.</p>
+ * <p>每个等级都是自己的方块与自己的物品，而不是一个方块状态值。这样物品栏里就能把零件叫成
+ * “I ULV 输入总线”而不是笼统的“输入总线”：物品不携带方块状态，等级若存在状态里，零件一到手上
+ * 就看不见了。</p>
  *
- * <p>The enum order matches 原实现的 own {@link PortTier}, which is what the structure scan
- * compares against.</p>
+ * <p>枚举顺序与原实现自己的 {@link PortTier} 一致，结构扫描正是据此比较。</p>
  */
 public enum PortTier {
 
@@ -21,9 +20,8 @@ public enum PortTier {
     LUV(ColorTier.LUV),
     ZPM(ColorTier.ZPM),
     UV(ColorTier.UV),
-    // Past 原实现的 own ladder, which ends at IX. These are ours alone: the structure scan clamps
-    // them to IX (see #ami), because a port that the machine accepts as a tier IX hatch is still
-    // a hatch, and refusing to assemble around one would help nobody.
+    // 已超出原实现自己的阶梯，它止于 IX。这些等级只属于我们：结构扫描会把它们夹到 IX
+    // （见 #ami），因为机器按 IX 仓接受的端口终究还是仓，拒绝在它周围成型帮不了任何人。
     UHV(ColorTier.UHV),
     UEV(ColorTier.UEV),
     UIV(ColorTier.UIV),
@@ -32,10 +30,9 @@ public enum PortTier {
     MAX(ColorTier.MAX);
 
     /**
-     * The rung of the shared ladder this tier sits on, which is where its id, code and colour live.
+     * 该等级在共用阶梯上所处的那一级，它的 id、缩写与颜色都放在那里。
      *
-     * <p>Referenced rather than copied so the ports and the high-tier casings cannot disagree about
-     * what {@code LuV} is called or looks like.</p>
+     * <p>用引用而不是拷贝，端口与高等级外壳才不会对 {@code LuV} 叫什么、长什么样产生分歧。</p>
      */
     private final ColorTier colours;
 
@@ -43,177 +40,169 @@ public enum PortTier {
         this.colours = colours;
     }
 
-    /** The shared ladder entry for this rank; what the casing of the same name is drawn in. */
+    /** 该级别对应的共用阶梯条目；同名外壳也用它上色。 */
     public ColorTier colours() {
         return this.colours;
     }
 
-    /** Lower-case fragment used in block and item ids. */
+    /** 方块与物品 id 中使用的小写片段。 */
     public String id() {
         return this.colours.id();
     }
 
-    /** Shorthand the player reads in names, e.g. {@code ULV}. */
+    /** 玩家在名称里读到的缩写，例如 {@code ULV}。 */
     public String code() {
         return this.colours.code();
     }
 
     /**
-     * The tier's colour as {@code 0xRRGGBB}, without an alpha channel.
+     * 该等级的颜色 {@code 0xRRGGBB}，不含 alpha 通道。
      *
-     * <p>MAX is the exception: it walks the spectrum, so what comes back depends on the moment.
-     * That is only useful for text, which is rebuilt each frame — a block's colour is baked into
-     * its mesh, so the MAX ring animates through a texture instead and asks for white here.</p>
+     * <p>MAX 是例外：它会走遍光谱，所以返回什么取决于当前时刻。这只对文本有用，文本每帧重建——
+     * 方块的颜色烘进了模型网格，因此 MAX 的环改用贴图做动画，在这里索取白色。</p>
      */
     public int colour() {
         return this.colours.colour();
     }
 
-    /** One-based level, matching {@link #id()} and the naming scheme. */
+    /** 从 1 开始的等级，与 {@link #id()} 及命名规则一致。 */
     public int level() {
         return ordinal() + 1;
     }
 
-    /** Looks a tier up by its one-based level, clamped into range. */
+    /** 按从 1 开始的等级查表，越界时夹紧到范围内。 */
     public static PortTier byLevel(int level) {
         PortTier[] all = values();
         return all[Math.max(0, Math.min(all.length - 1, level - 1))];
     }
 
-    // ---- capacities, all driven by the level ----
+    // ---- 容量，全部由等级驱动 ----
 
-    /** Item slots an item port of this tier provides: the level squared. */
+    /** 该等级的物品端口提供的槽位数：等级的平方。 */
     public int itemSlots() {
         return level() * level();
     }
 
-    /** Stack ceiling per slot: {@code 64 × level}. */
+    /** 每槽的堆叠上限：{@code 64 × 等级}。 */
     public int slotLimit() {
         return 64 * level();
     }
 
-    /** Fluid tanks a fluid port provides: one per level. */
+    /** 流体端口提供的储罐数：每级一个。 */
     public int fluidTanks() {
         return level();
     }
 
     /**
-     * Capacity of each tank: {@code 8000 mB}, doubling per level.
+     * 每个储罐的容量：{@code 8000 mB}，每级翻倍。
      *
-     * <p>Geometric rather than linear, so the top tier is a real buffer instead of eight times the
-     * bottom one: 8000, 16000, 32000 … 2,048,000 mB.</p>
+     * <p>是几何增长而非线性，这样顶级是真正的缓冲，而不是最低级的八倍：8000、16000、32000……
+     * 到 2,048,000 mB。</p>
      */
     public int tankCapacity() {
         return 8000 << (level() - 1);
     }
 
     /**
-     * Tanks a chemical hopper provides.
+     * 化学品漏斗提供的储罐数。
      *
-     * <p>Same count as a fluid hatch, so the two are interchangeable as structure parts and the
-     * "cells" readout means the same thing in both windows.</p>
+     * <p>与流体仓数量相同，两者因此可以互换作结构零件，两个窗口里的“格数”读数含义也一致。</p>
      */
     public int chemicalTanks() {
         return level();
     }
 
     /**
-     * Capacity of each chemical tank, in Mekanism units.
+     * 每个化学品储罐的容量，以 Mekanism 的单位计。
      *
-     * <p>A tenth of the fluid hatch's tank: chemicals are handled in the same order of magnitude as
-     * fluids by Mekanism machinery, and a hopper is meant to be the tighter buffer of the two.</p>
+     * <p>是流体仓储罐的十分之一：Mekanism 机器处理化学品与流体时量级相同，而漏斗本就该是两者中
+     * 较紧的缓冲。</p>
      */
     public int chemicalTankCapacity() {
         return (8000 << (level() - 1)) / 10;
     }
 
-    /** Essentia tanks an essentia port provides: the item port's cell count, per the same rule. */
+    /** 要素端口提供的要素储罐数：按同一规则取物品端口的格数。 */
     public int essentiaTanks() {
         return itemSlots();
     }
 
     /**
-     * Capacity of each essentia tank, in essentia units.
+     * 每个要素储罐的容量，以要素单位计。
      *
-     * <p>The item figure exactly — 64 × level — because a tank of essentia is meant to hold the
-     * same count as a slot of items, so a recipe asking for "three of this aspect" reads the same
-     * as one asking for three ingots.</p>
+     * <p>严格取物品的那个数字——{@code 64 × 等级}——因为一罐要素本就该装下与一格物品相同的数量，
+     * 于是索取“三点该要素”的配方，读起来与索取三块锭的配方一样。</p>
      */
     public int essentiaTankCapacity() {
         return slotLimit();
     }
 
-    // ---- general assembly: measured in bytes and types ----
+    // ---- 通用总成：以字节与类型计量 ----
 
-    /** The general assembly's base byte count at ULV: one kilobyte. */
+    /** 通用总成在 ULV 的基础字节数：一千字节。 */
     private static final long GENERAL_BASE_BYTES = 1024L;
 
     /**
-     * The nominal byte target of a general assembly of this tier: {@code 1k × 4^(level-1)}.
+     * 该等级通用总成的标称字节目标：{@code 1k × 4^(level-1)}。
      *
-     * <p>Quadrupling per level rather than doubling: the assembly replaces five separate hatches at
-     * once, so a level has to buy back more than one of them.</p>
+     * <p>每级乘四而不是乘二：总成一次替代五个独立仓，所以每一级必须换回不止一个仓的容量。</p>
      *
-     * <p>Not what the part can hold. A cell is {@code int}-wide, so each one is capped at
-     * {@link #GENERAL_CELL_CEILING}; {@link #generalBytes()} is the figure that survives that cap
-     * and is the one the window and the tooltip both quote.</p>
+     * <p>这不是零件实际能装的量。一格是 {@code int} 宽，因此每格被 {@link #GENERAL_CELL_CEILING}
+     * 封顶；{@link #generalBytes()} 是过了这道上限之后仍然成立、且窗口与 tooltip 都引用的数字。</p>
      */
     private long generalBytesTarget() {
         return GENERAL_BASE_BYTES << (2 * (level() - 1));
     }
 
     /**
-     * How many distinct types a general assembly of this tier holds: {@code 4 × level}.
+     * 该等级通用总成能装多少种不同的类型：{@code 4 × 等级}。
      *
-     * <p>Linear on purpose, the way AE sizes a cell's type count rather than its byte count.</p>
+     * <p>刻意做成线性，就像 AE 决定一格的类型数而非字节数那样。</p>
      */
     public int generalTypes() {
         return 4 * level();
     }
 
-    /** How many kinds a general assembly serves, which is what its cells are split between. */
+    /** 通用总成服务多少种 kind，其格子正是在这些 kind 之间切分。 */
     public static final int GENERAL_KINDS = 5;
 
     /**
-     * How many of those kinds are measured in bytes and therefore get cells.
+     * 其中有多少种以字节计量、因而分到格子。
      *
-     * <p>Energy is the odd one out: it is a rate-limited store sized from the energy table rather
-     * than a share of the byte budget, so giving it cells as well would leave part of the budget
-     * unspendable.</p>
+     * <p>能量是例外：它是按能量表定尺寸的限速存储，而不是字节预算的一份，所以再给它格子只会让一部分
+     * 预算花不出去。</p>
      */
     public static final int GENERAL_BYTE_KINDS = 4;
 
     /**
-     * The most one cell may hold.
+     * 单格最多能装多少。
      *
-     * <p>{@code ItemStackHandler} and {@code FluidTank} are both {@code int}-wide, so this is the
-     * ceiling the game imposes rather than one chosen here. Only the top tiers reach it.</p>
+     * <p>{@code ItemStackHandler} 与 {@code FluidTank} 都是 {@code int} 宽，所以这是游戏施加的上限
+     * 而不是这里选的。只有顶级才会触到它。</p>
      */
     public static final int GENERAL_CELL_CEILING = Integer.MAX_VALUE;
 
     /**
-     * Cells the whole assembly has, summed over the byte kinds: {@code 8 × level}.
+     * 整个总成的格子数，按字节种类求和：{@code 8 × 等级}。
      *
-     * <p>Twice the type count, so every type can span more than one cell — which is what lets the
-     * assembly act as a buffer rather than a set of pigeonholes. MAX lands on 120, thirty per byte
-     * kind.</p>
+     * <p>是类型数的两倍，于是每种类型都能跨多格——这才让总成充当缓冲，而不是一排信箱格。MAX 落到
+     * 120，每个字节种类三十格。</p>
      */
     public int generalTotalCells() {
         return 8 * level();
     }
 
     /**
-     * Cells one kind gets, out of {@link #generalTotalCells()}.
+     * 某一 kind 分到的格子数，取自 {@link #generalTotalCells()}。
      *
-     * <p>Split evenly between the four kinds that are counted in bytes, with the remainder handed
-     * out one cell at a time from the first. Even a budget of eight cells therefore still leaves
-     * every kind with at least one — the point of the split, since a kind with no cell is a kind the
-     * assembly cannot serve at all.</p>
+     * <p>在四个以字节计数的 kind 之间均分，余数从第一个开始一格一格发下去。因此即便只有八格预算，
+     * 每个 kind 仍至少有一格——这正是均分的目的，因为一个没有格子的 kind 就是总成完全服务不了的
+     * kind。</p>
      *
-     * <p>Energy is not one of them: it is not measured in bytes but in FE, and its store is sized
-     * from the energy table so that it matches a dedicated hatch. See {@link #generalBytes}.</p>
+     * <p>能量不在其中：它不以字节而以 FE 计量，其存储按能量表定尺寸，以便与专用仓对得上。
+     * 见 {@link #generalBytes}。</p>
      *
-     * @param kindIndex 0 for items, then fluids, chemicals and essentia in that order
+     * @param kindIndex 0 为物品，其后依次是流体、化学品与要素
      */
     public int generalCellsForKind(int kindIndex) {
         int total = generalTotalCells();
@@ -223,11 +212,10 @@ public enum PortTier {
     }
 
     /**
-     * What one cell holds, in bytes.
+     * 单格能装多少字节。
      *
-     * <p>The tier's target divided over every cell, then capped at {@link #GENERAL_CELL_CEILING}.
-     * The cap bites at MAX, where the target works out to 2.29 G per cell: one cell then holds
-     * 2,147,483,647 and the assembly tops out at 257.7 G rather than the 274 G it asks for.</p>
+     * <p>该等级的目标除以总格数，再按 {@link #GENERAL_CELL_CEILING} 封顶。上限在 MAX 生效，那里
+     * 目标折算为每格 2.29 G：一格于是只装 2,147,483,647，总成顶到 257.7 G，而不是它想要的 274 G。</p>
      */
     public int generalCellBytes() {
         long perCell = generalBytesTarget() / generalTotalCells();
@@ -235,19 +223,18 @@ public enum PortTier {
     }
 
     /**
-     * How many bytes a general assembly of this tier can actually hold.
+     * 该等级的通用总成实际能装多少字节。
      *
-     * <p>The cells' real capacity, which is the target unless a per-cell cap cut it down. Every
-     * reader — window, tooltip and store — quotes this figure, so none of them can promise what the
-     * part cannot deliver.</p>
+     * <p>格子的真实容量，除非被每格上限削小，否则就等于目标。所有读取方——窗口、tooltip 与存储——
+     * 都引用这个数字，因此没有一个会承诺零件交付不了的东西。</p>
      */
     public long generalBytes() {
         return (long) generalCellBytes() * generalTotalCells();
     }
 
-    // ---- active-port throughput ----
+    // ---- 主动端口的吞吐 ----
 
-    /** Ticks one transfer step takes: 80 for ULV, 20 for LV, then one. */
+    /** 一次传输步骤需要的 tick 数：ULV 为 80，LV 为 20，之后为 1。 */
     public int reachInterval() {
         return switch (this) {
             case ULV -> 80;
@@ -257,11 +244,10 @@ public enum PortTier {
     }
 
     /**
-     * Items moved per step.
+     * 每步搬运的物品数。
      *
-     * <p>Each tier above ULV is four times the last, starting from a single item — with LV and MV
-     * held at the same step length, so MV carries four times LV's amount. IV is a slower but larger
-     * step than EV: 64 items every five ticks instead of every second.</p>
+     * <p>ULV 之上每一级是前一级的四倍，起点是一件——LV 与 MV 的步长相同，所以 MV 的搬运量是 LV 的
+     * 四倍。IV 比 EV 步长更慢但量更大：每五 tick 64 件，而不是每秒 64 件。</p>
      */
     public int reachItems() {
         return switch (this) {
@@ -281,10 +267,9 @@ public enum PortTier {
     }
 
     /**
-     * Fluid moved per step, in mB.
+     * 每步搬运的流体量，单位 mB。
      *
-     * <p>Not the item figure times a thousand: the upper tiers were given their own numbers, and the
-     * table is what the ports are balanced against.</p>
+     * <p>不是物品数字乘一千：高等级给了它们自己的数字，端口正是按这张表做平衡的。</p>
      */
     public int reachFluid() {
         return switch (this) {

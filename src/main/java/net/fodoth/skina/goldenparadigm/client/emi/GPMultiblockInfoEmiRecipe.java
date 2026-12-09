@@ -76,10 +76,6 @@ public final class GPMultiblockInfoEmiRecipe extends BasicEmiRecipe {
     private static List<FormattedCharSequence> wrap(Component text) {
         Minecraft minecraft = Minecraft.getInstance();
         List<FormattedCharSequence> lines = new ArrayList<>();
-        if (minecraft.font == null) {
-            lines.add(text.getVisualOrderText());
-            return lines;
-        }
         for (String paragraph : text.getString().split("\n", -1)) {
             if (paragraph.isBlank()) {
                 lines.add(FormattedCharSequence.EMPTY);

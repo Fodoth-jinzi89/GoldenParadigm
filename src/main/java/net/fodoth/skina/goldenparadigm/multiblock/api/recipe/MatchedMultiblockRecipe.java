@@ -3,6 +3,7 @@ package net.fodoth.skina.goldenparadigm.multiblock.api.recipe;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.fluids.FluidStack;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -44,8 +45,8 @@ public record MatchedMultiblockRecipe(MultiblockRecipe recipe, List<ItemStack> i
                 recipe.getEnergyPerTick());
     }
 
-    public boolean matches(MultiblockRecipeInput input, Level level) {
-        return level != null ? this.recipe.matches(input, level) : this.recipe.matches(input, null);
+    public boolean matches(MultiblockRecipeInput input, @Nullable Level level) {
+        return this.recipe.matches(input, level);
     }
 
     public boolean matches(MultiblockRecipeInput input) {

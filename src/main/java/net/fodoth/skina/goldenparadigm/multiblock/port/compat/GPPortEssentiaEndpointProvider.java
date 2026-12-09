@@ -15,6 +15,7 @@ import thaumicenergistics.api.storage.AspectStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 
 /**
  * 让 Thaumic Energistics 的样板供应器能把要素直接推进源质端口。
@@ -31,7 +32,7 @@ public final class GPPortEssentiaEndpointProvider implements IEssentiaEndpointPr
     }
 
     /** 在所有注册完成后挂进 TE 的端点表。 */
-    public static void register(net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) {
+    public static void register(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
             EssentiaEndpointProviders.register(INSTANCE);
             GoldenParadigm.LOGGER.info("[GP] registered essentia endpoint provider for source ports");

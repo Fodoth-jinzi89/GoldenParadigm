@@ -16,6 +16,7 @@ import net.fodoth.skina.goldenparadigm.multiblock.machine.GPAdvancedReactorMulti
 import net.fodoth.skina.goldenparadigm.multiblock.machine.GPReactorMultiblock;
 import net.fodoth.skina.goldenparadigm.multiblock.machine.GPVacuumCoolerMultiblock;
 import net.fodoth.skina.goldenparadigm.multiblock.machine.GPVacuumCoolingRecipes;
+import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPChemicalReactionRecipe;
 import net.fodoth.skina.goldenparadigm.multiblock.recipe.GPChemicalReactionRecipes;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.ResourceLocation;
@@ -42,6 +43,7 @@ public final class GPEmiPlugin implements EmiPlugin {
     }
 
     @Override
+    @SuppressWarnings("UnstableApiUsage")
     public void register(EmiRegistry registry) {
         @Nullable HolderLookup.Provider registries = GPReactionEmiRecipe.registries();
 
@@ -81,7 +83,7 @@ public final class GPEmiPlugin implements EmiPlugin {
 
     private static void addPage(
             EmiRegistry registry, EmiRecipeCategory category,
-            RecipeType<net.fodoth.skina.goldenparadigm.multiblock.recipe.GPChemicalReactionRecipe> type,
+            RecipeType<GPChemicalReactionRecipe> type,
             @Nullable HolderLookup.Provider registries, Item... workstations) {
         registry.addCategory(category);
         for (Item workstation : workstations) {

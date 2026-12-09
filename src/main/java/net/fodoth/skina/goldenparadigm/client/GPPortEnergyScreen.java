@@ -14,11 +14,10 @@ import java.util.List;
 import net.fodoth.skina.goldenparadigm.util.GPEnergyFormat;
 
 /**
- * Window for a dedicated energy hatch.
+ * 专用能量舱室的窗口。
  *
- * <p>{@code gt_port_energy} replaces the storage grid with an upright trough, and since there are
- * no cells for an entry to span it carries only the reach-through switch — on the first plate,
- * because nothing sits in front of it.</p>
+ * <p>{@code gt_port_energy} 用一个竖直槽体取代存储网格，而由于没有格子可供条目跨占，它只带穿透
+ * 开关——并且放在第一块面板上，因为它前面没有别的东西。</p>
  */
 public final class GPPortEnergyScreen extends GPPortScreen {
 
@@ -26,16 +25,16 @@ public final class GPPortEnergyScreen extends GPPortScreen {
             ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID,
                     "textures/gui/gt_port_energy.png");
 
-    /** The upright trough, and the sprite it is filled from. */
+    /** 竖直槽体，以及为它填充所用的精灵图。 */
     private static final int TROUGH_X = 82;
     private static final int TROUGH_Y = 32;
     private static final int TROUGH_SPRITE_V = 178;
 
     /**
-     * The four caption lines under the trough, left-aligned with it.
+     * 槽体下方四行说明文字，与槽体左对齐。
      *
-     * <p>Two headings and two values: how much is stored and how fast the port accepts more. They
-     * start at the trough's own left edge so the bar and the block read as one column.</p>
+     * <p>两个标题加两个数值：已存多少，以及端口以多快的速度继续接收。它们从槽体自身的左边缘开始，
+     * 于是进度条和这块文字读起来是一列。</p>
      */
     private static final int ENERGY_TEXT_X = 82;
     private static final int ENERGY_TEXT_TOP = 46;
@@ -45,10 +44,9 @@ public final class GPPortEnergyScreen extends GPPortScreen {
     private static final int ACTIVE_ICON_V = 212;
 
     /**
-     * The reach-through switch, on the first plate.
+     * 穿透开关，位于第一块面板。
      *
-     * <p>An energy hatch has no stacking switch, so this one takes the first plate rather than
-     * leaving a gap.</p>
+     * <p>能量舱室没有堆叠开关，所以这个开关直接占用第一块面板，而不留空位。</p>
      */
     private final GPButton activeButton = new GPButton(
             new GPButton.Sprite(44, 178, 21, 17, 65),
@@ -103,21 +101,20 @@ public final class GPPortEnergyScreen extends GPPortScreen {
     }
 
     /**
-     * The capacity readout beside the name.
+     * 名称旁的容量读数。
      *
-     * <p>An energy hatch prints its figures on the four caption lines under the trough instead, so
-     * the readout beside the name is left empty rather than repeating the same two numbers in two
-     * places.</p>
+     * <p>能量舱室改为把数字印在槽体下方的四行说明里，所以名称旁的读数留空，而不是把同样的两个数字
+     * 在两处重复一遍。</p>
      */
     @Override
     protected void drawCapacity(GuiGraphics graphics) {
     }
 
     /**
-     * The four caption lines under the trough, left-aligned with it.
+     * 槽体下方四行说明文字，与槽体左对齐。
      *
-     * <p>Both figures go through the translations, units included: the port window and the machine
-     * tooltips have to spell "1.06 kFE/t" the same way, and only one place can own that wording.</p>
+     * <p>两个数值都走翻译，单位也不例外：端口窗口与机器提示框必须把“1.06 kFE/t”写成同一副样子，
+     * 而这种措辞只能有一个出处。</p>
      */
     private void drawEnergyCaptions(GuiGraphics graphics) {
         Component storedText = Component.translatable("gui.goldenparadigm.port.energy.stored_value",
@@ -144,9 +141,8 @@ public final class GPPortEnergyScreen extends GPPortScreen {
         graphics.pose().popPose();
         cursor += scaledLine + spacing;
 
-        // The rate reads differently depending on which way the port faces: an input hatch takes
-        // energy in, a dynamo hatch pushes it out, and calling both "max input" would mislabel half
-        // the ports.
+        // 速率读起来取决于端口朝向：输入舱室把能量收进来，发电机舱室把它推出去，
+        // 两者都叫“最大输入”会让一半的端口标错。
         boolean output = this.menu.port() != null
                 && this.menu.port().mode() == PortMode.OUTPUT;
         graphics.drawString(this.font,
@@ -163,7 +159,7 @@ public final class GPPortEnergyScreen extends GPPortScreen {
         graphics.pose().popPose();
     }
 
-    /** The reach-through switch: plate, then the icon for the state it is in. */
+    /** 穿透开关：先画底板，再画当前状态对应的图标。 */
     private void drawActiveButton(GuiGraphics graphics, int mouseX, int mouseY) {
         boolean held = isPressed(this.leftPos + this.activeButton.x(),
                 this.topPos + this.activeButton.y(),

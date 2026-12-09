@@ -50,7 +50,7 @@ public final class GPStructureTierPreview {
             shownAt += steps * CYCLE_MS;
             tier = (int) ((tier - 1 + steps) % tierCount) + 1;
         }
-        return Math.max(1, Math.min(tierCount, tier));
+        return Math.clamp(tierCount, 1, tier);
     }
 
     private static boolean sameItem(@Nullable ItemStack left, ItemStack right) {

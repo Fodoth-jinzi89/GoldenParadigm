@@ -16,21 +16,20 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
+import java.util.function.UnaryOperator;
 
 /**
- * The tanks behind a chemical hopper, with the stacking mode enforced on the way in.
+ * 化学品漏斗背后的储罐，并在入口处强制执行堆叠模式。
  *
- * <p>The mirror of {@code GPPortFluidStorage}: the two modes answer the same question — may a
- * single chemical take the whole hopper? — and the reasoning is written up there. It is a separate
- * class rather than a shared one because the two capabilities share nothing but that shape: a
- * {@code ChemicalStack} holds a {@code long} amount and is addressed by a registry holder, while a
- * {@code FluidStack} holds an {@code int} and is addressed by a {@code Fluid}.</p>
+ * <p>{@code GPPortFluidStorage} 的镜像：两种模式回答的是同一个问题——单一化学品能否占满整个漏斗？
+ * ——推理过程写在那里。它之所以是独立的类而不是共用一个，是因为两种能力除了这个形状之外毫无共同点：
+ * {@code ChemicalStack} 的数量是 {@code long}，并以注册表 holder 寻址，而 {@code FluidStack}
+ * 的数量是 {@code int}，以 {@code Fluid} 寻址。</p>
  *
- * <p>Kept out of the shared package on purpose: naming {@code ChemicalStack} in a class the port
- * entity loads unconditionally would make "原实现 without Mekanism" fail at class load.</p>
+ * <p>刻意不放进共享包：在端口实体无条件加载的类里点名 {@code ChemicalStack}，会让“没有 Mekanism
+ * 的世界”在类加载时就失败。</p>
  */
 public class GPPortChemicalStorage implements IChemicalHandler {
 
@@ -40,12 +39,12 @@ public class GPPortChemicalStorage implements IChemicalHandler {
 
     private final ChemicalStack[] tanks;
     private final long tankCapacity;
-    /** Read live from the port, so a toggle applies to the very next insertion. */
+    /** 实时从端口读取，因此切换开关会立刻作用于下一次插入。 */
     private final BooleanSupplier singleCell;
-    /** How many tanks are in use. Read live, so a switch never has to rebuild this store. */
+    /** 可用的储罐数量。实时读取，因此切换开关永远不必重建这个存储。 */
     private IntSupplier quota = () -> Integer.MAX_VALUE;
-    /** How much of a request may actually be taken. See the fluid store's {@code room}. */
-    private java.util.function.UnaryOperator<Long> room = wanted -> wanted;
+    /** 一次请求实际最多能被取走多少。参见流体存储的 {@code room}。 */
+    private UnaryOperator<Long> room = wanted -> wanted;
     private Runnable changedHook = () -> {
     };
 
@@ -59,21 +58,21 @@ public class GPPortChemicalStorage implements IChemicalHandler {
     }
 
     /**
-     * Restricts how many tanks this store may use.
+     * 限制本存储可以使用的储罐数量。
      *
-     * <p>Asked on every write rather than taken at construction, so a player's switch applies
-     * without the store object being replaced — which is what keeps outside references valid.</p>
+     * <p>每次写入时询问，而不是在构造时确定，这样玩家的开关无需替换存储对象就能生效——
+     * 这正是让外部引用保持有效的原因。</p>
      */
     public void setQuota(IntSupplier quota) {
         this.quota = quota;
     }
 
-    /** Caps how much of one request this store may take, for a port sharing a budget. */
-    public void setRoom(java.util.function.UnaryOperator<Long> room) {
+    /** 限制本存储一次请求最多能取走多少，供共享预算的端口使用。 */
+    public void setRoom(UnaryOperator<Long> room) {
         this.room = room;
     }
 
-    /** Whether a tank index is inside the quota. */
+    /** 某个储罐下标是否在配额之内。 */
     private boolean inQuota(int tank) {
         return tank < this.quota.getAsInt();
     }
@@ -94,7 +93,7 @@ public class GPPortChemicalStorage implements IChemicalHandler {
         return this.tanks.length;
     }
 
-    /** The non-empty tanks, for the window's readout. */
+    /** 非空的储罐，供窗口显示使用。 */
     public List<ChemicalStack> contents() {
         List<ChemicalStack> out = new ArrayList<>();
         for (ChemicalStack tank : this.tanks) {
@@ -106,10 +105,10 @@ public class GPPortChemicalStorage implements IChemicalHandler {
     }
 
     /**
-     * This hopper's contents, as rows the port window can list.
+     * 该漏斗的内容，作为端口窗口可以列出的行。
      *
-     * <p>Built here rather than by the window: a row needs a chemical's registry id, and that
-     * conversion belongs with the class that already speaks Mekanism's types.</p>
+     * <p>在这里构建而不是交给窗口：一行需要化学品的注册表 id，而这一转换属于已经会说 Mekanism
+     * 类型的类。</p>
      */
     public List<GPReactionStack> windowContents() {
         List<GPReactionStack> rows = new ArrayList<>();
@@ -123,17 +122,16 @@ public class GPPortChemicalStorage implements IChemicalHandler {
                 continue;
             }
             rows.add(new GPReactionStack(GPReactionStack.Kind.CHEMICAL, id, tank.getAmount(),
-                    Optional.empty()));
+                    null));
         }
         return rows;
     }
 
     /**
-     * The tank this chemical is allowed to enter, or {@code null} when it must be turned away.
+     * 该化学品被允许进入的储罐，必须拒绝时为 {@code null}。
      *
-     * <p>Same rule as the fluid hatch: a tank already holding this chemical always takes more; in
-     * single-cell mode nothing else will, so a second chemical cannot be squeezed out by the first
-     * filling the whole hopper.</p>
+     * <p>规则与流体舱室相同：已经在装该化学品的罐总能接受更多；在单格模式下别的罐都不会接受，
+     * 因此第二种化学品不会被先占满整个漏斗的第一种挤出去。</p>
      */
     @Nullable
     private Integer admit(ChemicalStack resource) {
@@ -190,8 +188,7 @@ public class GPPortChemicalStorage implements IChemicalHandler {
         if (stack.isEmpty()) {
             return ChemicalStack.EMPTY;
         }
-        // A different chemical in this tank means the insertion is refused outright, rather than
-        // silently replacing what is there.
+        // 该罐里装着不同的化学品时直接拒绝这次插入，而不是悄悄替换掉里面的东西。
         ChemicalStack existing = this.tanks[tank];
         if (!existing.isEmpty() && !ChemicalStack.isSameChemical(existing, stack)) {
             return stack;
@@ -226,10 +223,9 @@ public class GPPortChemicalStorage implements IChemicalHandler {
     }
 
     /**
-     * How much of a chemical this port holds, by game id.
+     * 本端口持有多少某种化学品，按游戏 id 计。
      *
-     * <p>Machines address a chemical the same way a recipe file does, so the id is what they pass;
-     * this turns it back into the stack the tanks hold.</p>
+     * <p>机器寻址化学品的方式与配方文件相同，所以它们传的是 id；这里把它还原成储罐持有的堆叠。</p>
      */
     public long amountOf(ResourceLocation id) {
         ChemicalStack wanted = byId(id);
@@ -246,10 +242,9 @@ public class GPPortChemicalStorage implements IChemicalHandler {
     }
 
     /**
-     * The chemicals currently held, as game ids.
+     * 当前持有的化学品，以游戏 id 表示。
      *
-     * <p>An active hopper walks this list to offer its contents to a neighbour, the same way the
-     * fluid hatch walks its tanks.</p>
+     * <p>激活的漏斗会遍历这张列表，把内容提供给邻居，方式与流体舱室遍历自己的储罐相同。</p>
      */
     public List<ResourceLocation> chemicalIds() {
         List<ResourceLocation> ids = new ArrayList<>();
@@ -267,9 +262,9 @@ public class GPPortChemicalStorage implements IChemicalHandler {
     }
 
     /**
-     * Removes up to {@code amount} of a chemical, by game id.
+     * 取走至多 {@code amount} 的某种化学品，按游戏 id 指定。
      *
-     * @return how much was actually taken
+     * @return 实际取走的量
      */
     public long extractById(ResourceLocation id, long amount) {
         ChemicalStack wanted = byId(id);
@@ -291,9 +286,9 @@ public class GPPortChemicalStorage implements IChemicalHandler {
     }
 
     /**
-     * Adds up to {@code amount} of a chemical, by game id.
+     * 加入至多 {@code amount} 的某种化学品，按游戏 id 指定。
      *
-     * @return how much was actually accepted
+     * @return 实际接受的量
      */
     public long insertById(ResourceLocation id, long amount) {
         ChemicalStack wanted = byId(id);
@@ -305,10 +300,10 @@ public class GPPortChemicalStorage implements IChemicalHandler {
     }
 
     /**
-     * How much of a chemical this port would still accept, capped at {@code wanted}.
+     * 本端口还能再接受多少某种化学品，上限为 {@code wanted}。
      *
-     * <p>Follows the same tank order {@link #insertChemical(ChemicalStack, Action)} follows, so the
-     * forecast cannot promise room the insertion would then refuse.</p>
+     * <p>沿用 {@link #insertChemical(ChemicalStack, Action)} 相同的储罐顺序，因此预测不会许诺
+     * 随后插入会拒绝的空间。</p>
      */
     public long roomFor(ResourceLocation id, long wanted) {
         ChemicalStack wantedStack = byId(id);
@@ -332,20 +327,20 @@ public class GPPortChemicalStorage implements IChemicalHandler {
         return Math.min(room, wanted);
     }
 
-    /** A one-unit stack of the chemical an id names, or {@code EMPTY} when it names none. */
+    /** 某个 id 所指化学品的一单位堆叠；该 id 不对应任何化学品时为 {@code EMPTY}。 */
     private static ChemicalStack byId(ResourceLocation id) {
-        // Chemicals live in Mekanism's own registry rather than a vanilla one, so the id is resolved
-        // there. An empty holder means this world has no such chemical.
+        // 化学品住在 Mekanism 自己的注册表里，而不是原版注册表，所以要到那里解析。
+        // holder 为空表示这个世界没有这种化学品。
         return MekanismAPI.CHEMICAL_REGISTRY.getHolder(id)
                 .map(holder -> new ChemicalStack(holder, 1L))
                 .orElse(ChemicalStack.EMPTY);
     }
 
     /**
-     * The handler's whole-hopper insert, which is where the stacking mode is applied.
+     * handler 的整漏斗插入，堆叠模式正是在这里生效。
      *
-     * <p>Mekanism's default would walk the tanks in order regardless of the mode; this one asks
-     * {@link #admit} first so single-cell behaviour holds for pipes as well as for the machine.</p>
+     * <p>Mekanism 的默认实现会不理会模式，直接按顺序遍历储罐；这个实现先询问 {@link #admit}，
+     * 因此单格行为对管道和机器同样成立。</p>
      */
     @Override
     public ChemicalStack insertChemical(ChemicalStack stack, Action action) {
@@ -353,7 +348,7 @@ public class GPPortChemicalStorage implements IChemicalHandler {
             return ChemicalStack.EMPTY;
         }
         if (!this.singleCell.getAsBoolean()) {
-            // Clipped first, so a kind borrowing another's share cannot pass the part's total.
+            // 先裁剪，这样借用他人份额的种类无法越过部件的总量。
             long allowed = this.room.apply(stack.getAmount());
             if (allowed <= 0) {
                 return stack;
@@ -373,7 +368,7 @@ public class GPPortChemicalStorage implements IChemicalHandler {
         return insertChemical(tank, stack, action);
     }
 
-    // ---- persistence ----
+    // ---- 持久化 ----
 
     public CompoundTag save(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
@@ -402,7 +397,7 @@ public class GPPortChemicalStorage implements IChemicalHandler {
             if (stack.isEmpty()) {
                 continue;
             }
-            // Clamped rather than trusted, the same way the fluid hatch clamps a shrinking tank.
+            // 截断而不信任，方式与流体舱室对缩小的储罐所做的相同。
             long amount = Math.min(entry.getLong(TAG_AMOUNT), this.tankCapacity);
             this.tanks[index] = stack.copyWithAmount(amount);
         }

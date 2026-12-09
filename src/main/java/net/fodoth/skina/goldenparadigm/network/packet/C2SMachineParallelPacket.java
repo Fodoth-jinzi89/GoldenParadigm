@@ -12,10 +12,10 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Sets the machine's parallel ceiling.
+ * 设置机器的并行上限。
  *
- * <p>{@code 0} means "always run at the maximum", which is the field's default. Values below that
- * have no meaning, so the block entity clamps instead of rejecting.</p>
+ * <p>{@code 0} 表示“总是按最大值运行”，也是该字段的默认值。低于它的值没有意义，
+ * 所以方块实体选择夹紧而不是拒绝。</p>
  */
 public record C2SMachineParallelPacket(BlockPos pos, int limit) implements CustomPacketPayload {
 

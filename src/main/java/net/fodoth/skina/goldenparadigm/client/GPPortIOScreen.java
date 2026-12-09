@@ -15,10 +15,10 @@ import java.util.List;
 import net.fodoth.skina.goldenparadigm.util.GPEnergyFormat;
 
 /**
- * Window for an item or fluid port.
+ * 物品或流体端口的窗口。
  *
- * <p>{@code gt_port_io} carries a 3 by 3 storage grid with its rail, and the two switches that
- * apply to it: whether an entry spans several cells, and whether the port reaches through.</p>
+ * <p>{@code gt_port_io} 带有一个 3×3 的存储网格及其滚动条，以及适用于它的两个开关：
+ * 条目是否跨占多个格子，以及端口是否穿透。</p>
  */
 public final class GPPortIOScreen extends GPPortScreen {
 
@@ -35,10 +35,10 @@ public final class GPPortIOScreen extends GPPortScreen {
     private static final int ACTIVE_ICON_V = 212;
 
     /**
-     * The stacking switch, on the first plate of the top-right block.
+     * 堆叠开关，位于右上角那块区域的第一块面板。
      *
-     * <p>Only shown here: an energy port has no cells for an entry to span, so the setting controls
-     * nothing there and its plate is given to the reach-through switch instead.</p>
+     * <p>只在这里出现：能量端口没有可供条目跨占的格子，该设置在那里不控制任何东西，
+     * 它的面板便让给了穿透开关。</p>
      */
     private final GPButton modeButton = new GPButton(
             new GPButton.Sprite(44, 178, 21, 17, 65),
@@ -49,9 +49,9 @@ public final class GPPortIOScreen extends GPPortScreen {
                     : "gui.goldenparadigm.port.stack.multi")));
 
     /**
-     * The reach-through switch, on the second plate.
+     * 穿透开关，位于第二块面板。
      *
-     * <p>Sitting it after the stacking switch keeps the row contiguous.</p>
+     * <p>把它排在堆叠开关之后，可以让这一行保持连续。</p>
      */
     private final GPButton activeButton = new GPButton(
             new GPButton.Sprite(44, 178, 21, 17, 65),
@@ -109,8 +109,8 @@ public final class GPPortIOScreen extends GPPortScreen {
     }
 
     /**
-     * The capacity readout: how much is stored against how much the port can hold, in the compact
-     * ladder so a high-tier figure stays readable, plus how many of the nine cells are taken.
+     * 容量读数：已存量对端口可容纳量，用紧凑的阶梯单位表示，使高等级的数字仍然可读，
+     * 另外还有九个格子中被占用了几个。
      */
     @Override
     protected void drawCapacity(GuiGraphics graphics) {
@@ -128,7 +128,7 @@ public final class GPPortIOScreen extends GPPortScreen {
         graphics.pose().popPose();
     }
 
-    /** The stacking switch: base plate, then the icon for the mode it is in. */
+    /** 堆叠开关：先画底板，再画当前模式对应的图标。 */
     private void drawModeButton(GuiGraphics graphics, int mouseX, int mouseY) {
         boolean held = isPressed(this.leftPos + this.modeButton.x(),
                 this.topPos + this.modeButton.y(),
@@ -138,7 +138,7 @@ public final class GPPortIOScreen extends GPPortScreen {
                 this.leftPos, this.topPos);
     }
 
-    /** The reach-through switch: plate, then the icon for the state it is in. */
+    /** 穿透开关：先画底板，再画当前状态对应的图标。 */
     private void drawActiveButton(GuiGraphics graphics, int mouseX, int mouseY) {
         boolean held = isPressed(this.leftPos + this.activeButton.x(),
                 this.topPos + this.activeButton.y(),

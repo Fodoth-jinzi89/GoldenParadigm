@@ -7,10 +7,10 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Which recipe each machine has pinned, as last sent by the server.
+ * 每台机器锁定的配方，以服务端最后一次发送的内容为准。
  *
- * <p>Pure data, like {@link GPReactionProducts}: the tooltip needs an id and nothing else, so keeping
- * a small cache here avoids reaching into the block entity from client code that may not have one.</p>
+ * <p>和 {@link GPReactionProducts} 一样是纯数据：tooltip 只需要一个 id，这里存一份小缓存，
+ * 客户端代码就不必去够可能根本不存在的方块实体。</p>
  */
 public final class GPRecipeLocks {
 
@@ -27,13 +27,13 @@ public final class GPRecipeLocks {
         LOCKS.remove(pos);
     }
 
-    /** The pinned recipe at {@code pos}, or {@code null} when the machine is not locked. */
+    /** {@code pos} 处锁定的配方；机器未锁定时返回 {@code null}。 */
     @Nullable
     public static ResourceLocation get(long pos) {
         return LOCKS.get(pos);
     }
 
-    /** Drops cached ids for a machine that no longer exists. */
+    /** 丢弃已不存在的机器的缓存 id。 */
     public static void clear(long pos) {
         LOCKS.remove(pos);
     }
