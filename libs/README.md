@@ -6,7 +6,9 @@
 |---|---|---|
 | `compileOnly/` | `compileOnly fileTree(...)` | 仅编译期可见，不会进运行期 classpath |
 | `implementation/` | `implementation fileTree(...)` | 编译期与运行期都可见 |
-| `runtimeOnly/` | `runtimeOnly fileTree(...)` | 仅运行期可见（`runClient` 测试用） |
+| `runtimeOnly/` | `runtimeOnly fileTree(...)` | 仅运行期可见（客户端 run 共用）；`fileTree` 不递归，`emi/`、`jei/` 子目录按 run 单独挂载 |
+| `runtimeOnly/emi/` | `clientEMIRuntimeRuntimeOnly` | 只给 `runClient` / `runClientEMI` |
+| `runtimeOnly/jei/` | `clientJEIRuntimeRuntimeOnly` | 只给 `runClientJEI` |
 | `reference/` | 无 | 仅供人工查阅的反编译参考 jar，不参与编译 |
 
 这些 jar 的版权归各自模组作者所有，因此 **不随本仓库分发**，仓库里该目录只保留本说明文件。
@@ -42,13 +44,11 @@
 | Thaumcraft | `0.3.0-port.281-scex...` | `thaumcraft-...jar` | 要素端口的 `IEssentiaTransport`、配方页要素栈 |
 | ThaumicEnergistics | `2.6.10-scex.1` | `ThaumicEnergistics-1.21.1-neoforge-2.6.10-scex.1.jar` | 要素端点 `IEssentiaEndpointProvider` |
 
-`runtimeOnly/`：只用于 `runClient` 测试的客户端模组，从整合包
+`runtimeOnly/`：客户端 run 共用的模组，从整合包
 `E:\机械动力魔法大冒险\.minecraft\versions\hkx\mods` 取，版本与实例一致：
 
 | 模组 | 版本 | 文件名 |
 |---|---|---|
-| EMI | `1.1.24` | `[S]-emi-1.1.24-neoforge-1.21.1.jar` |
-| TooManyRecipeViewers | `0.9.0` | `[C]-toomanyrecipeviewers-0.9.0-mc.21.1-neoforge-1.21.1.jar` |
 | Sodium | `0.8.13` | `sodium-neoforge-0.8.13-merged.jar`（合并版，见根 README） |
 | Iris | `1.8.14-beta.1` | `[C]-iris-1.8.14-beta.1-neoforge-1.21.1.jar` |
 | ModernUI | `3.13.0.1` | `[C]-modernui-3.13.0.1-neoforge-1.21.1.jar` |
@@ -86,5 +86,25 @@
 > `pondererlib` 通过 jarJar 内嵌 `flywheel` 与 `ponder`，这两个不需要单独放。
 > Sinytra Connector 没有 modId（它是 NeoForge 的加载器服务），只能按文件名识别。
 > Sodium 是由薄壳 + 内嵌 jar 合成的，原因见根目录 README 的「运行时测试」一节。
+
+`runtimeOnly/emi/`：只给 `runClientEMI`（`runClient` 行为相同）。EMI 与 JEI 互斥：
+
+| 模组 | 版本 | 文件名 |
+|---|---|---|
+| EMI | `1.1.24` | `[S]-emi-1.1.24-neoforge-1.21.1.jar` |
+| TooManyRecipeViewers | `0.9.0` | `[C]-toomanyrecipeviewers-0.9.0-mc.21.1-neoforge-1.21.1.jar` |
+
+> TMRV 自带一个 `jei` 桩模组，EMI 侧靠它满足需要 JEI 的附属模组；它同时硬依赖 EMI，
+> 所以不能出现在 `runClientJEI` 里。
+
+`runtimeOnly/jei/`：只给 `runClientJEI`：
+
+| 模组 | 版本 | 文件名 |
+|---|---|---|
+| JEI | `19.76.1.484` | `jei-1.21.1-neoforge-19.76.1.484.jar` |
+| MezzConfig | `0.7.1` | `mezz_config-1.21.1-neoforge-0.7.1-standalone.jar` |
+
+> 这两个不在整合包实例里（实例用 EMI），JEI 是从 `reference/` 挪来的。19.76 起 JEI 把
+> 配置库拆成了独立的 `mezz_config` 模组，两个必须一起放，否则启动即报缺前置。
 
 配置：以上模组的设置从实例的 `config/` 拷到了 `run/config/`（`run/` 不入库）。

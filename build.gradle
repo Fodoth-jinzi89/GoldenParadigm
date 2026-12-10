@@ -15,6 +15,28 @@ java {
     toolchain.languageVersion = JavaLanguageVersion.of(21)
 }
 
+sourceSets {
+    // 两个配方查看器 run 各用一个空 source set：只有它自己的 runtimeClasspath 带对应 jar，
+    // 这样 EMI 与 JEI 不会同时进同一局（两者互斥）。
+    // 注意不能用 <run>AdditionalRuntimeClasspath——那只是 FML 的库 classpath，不会被当成模组扫描。
+    clientEMIRuntime {
+    }
+    clientJEIRuntime {
+    }
+}
+
+configurations {
+    // 空 source set 继承主 source set 的依赖：implementation 里的模组与 runtimeOnly 里的公共客户端模组
+    clientEMIRuntimeImplementation.extendsFrom implementation
+    clientEMIRuntimeRuntimeOnly.extendsFrom runtimeOnly
+    clientJEIRuntimeImplementation.extendsFrom implementation
+    clientJEIRuntimeRuntimeOnly.extendsFrom runtimeOnly
+}
+
+// 模组自身的类与资源仍来自 main 的 output
+sourceSets.clientEMIRuntime.runtimeClasspath += sourceSets.main.output
+sourceSets.clientJEIRuntime.runtimeClasspath += sourceSets.main.output
+
 repositories {
     mavenLocal()
 
@@ -36,14 +58,34 @@ repositories {
 neoForge {
     version = neo_version
 
+    // 自定义 source set 不会自动拿到 Minecraft/NeoForge 依赖，必须显式补上
+    addModdingDependenciesTo sourceSets.clientEMIRuntime
+    addModdingDependenciesTo sourceSets.clientJEIRuntime
+
     parchment {
         mappingsVersion = parchment_mappings_version
         minecraftVersion = parchment_minecraft_version
     }
 
     runs {
+        // 默认客户端 run 保持原来的 EMI 体验
         client {
             client()
+            sourceSet = sourceSets.clientEMIRuntime
+        }
+
+        // EMI 与 JEI 互斥，各用一个 run。附属模组跟着一起换：
+        // EMI 侧靠 TMRV 把 JEI 插件转成 EMI 页面，JEI 侧则需要 MezzConfig。
+        clientEMI {
+            client()
+            sourceSet = sourceSets.clientEMIRuntime
+            ideName = "Client (EMI + TMRV)"
+        }
+
+        clientJEI {
+            client()
+            sourceSet = sourceSets.clientJEIRuntime
+            ideName = "Client (JEI)"
         }
 
         server {
@@ -108,6 +150,11 @@ dependencies {
     runtimeOnly fileTree(dir: 'libs/runtimeOnly', include: ['*.jar'])
 
     implementation fileTree(dir: 'libs/implementation', include: ['*.jar'])
+
+    // 配方查看器互斥，挂在各自 run 的 source set 上。上面的 fileTree 不递归子目录，
+    // 所以 emi/ 与 jei/ 里的 jar 不会落进两个 run 共用的 runtimeOnly。
+    add('clientEMIRuntimeRuntimeOnly', fileTree(dir: 'libs/runtimeOnly/emi', include: ['*.jar']))
+    add('clientJEIRuntimeRuntimeOnly', fileTree(dir: 'libs/runtimeOnly/jei', include: ['*.jar']))
 
     testImplementation 'org.jetbrains.kotlin:kotlin-test'
 }
