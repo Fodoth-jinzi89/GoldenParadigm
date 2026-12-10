@@ -1,6 +1,6 @@
 package net.fodoth.skina.goldenparadigm.api.multiblock.port;
 
-import net.fodoth.skina.goldenparadigm.api.multiblock.tier.GPColorTier;
+import net.fodoth.skina.goldenparadigm.api.util.GPColorTier;
 
 import java.math.BigInteger;
 
@@ -11,7 +11,7 @@ import java.math.BigInteger;
  * “I ULV 输入总线”而不是笼统的“输入总线”：物品不携带方块状态，等级若存在状态里，零件一到手上
  * 就看不见了。</p>
  *
- * <p>枚举顺序与原实现自己的 {@link GPPortTier} 一致，结构扫描正是据此比较。</p>
+ * <p>枚举顺序就是等级顺序，结构扫描正是据此比较。</p>
  */
 public enum GPPortTier {
 
@@ -24,8 +24,7 @@ public enum GPPortTier {
     LUV(GPColorTier.LUV),
     ZPM(GPColorTier.ZPM),
     UV(GPColorTier.UV),
-    // 已超出原实现自己的阶梯，它止于 IX。这些等级只属于我们：结构扫描会把它们夹到 IX
-    // （见 #ami），因为机器按 IX 仓接受的端口终究还是仓，拒绝在它周围成型帮不了任何人。
+    // UHV 及以上沿用同一套阶梯与颜色。
     UHV(GPColorTier.UHV),
     UEV(GPColorTier.UEV),
     UIV(GPColorTier.UIV),

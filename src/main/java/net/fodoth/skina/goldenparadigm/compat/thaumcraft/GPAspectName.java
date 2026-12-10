@@ -8,8 +8,8 @@ import thaumcraft.api.aspects.Aspect;
  * 要素名称，在 Thaumcraft 的类位于编译路径上时解析。
  *
  * <p>放在这里而不是放在显示名称的界面类里：那个界面是通用 UI 类，从它点名 {@code Aspect} 会让整个
- * 文件依赖 IDE 模型里存在 Thaumcraft，而并非每次同步都有。所有触碰该 mod API 的东西都住在这个包里，
- * 外部调用方通过一个普通字符串来取用。</p>
+ * 文件依赖 IDE 模型里存在 Thaumcraft，而并非每次同步都有。要素解析的入口集中在这个包里，外部调用方
+ * 通过一个普通字符串来取用。</p>
  */
 public final class GPAspectName {
 

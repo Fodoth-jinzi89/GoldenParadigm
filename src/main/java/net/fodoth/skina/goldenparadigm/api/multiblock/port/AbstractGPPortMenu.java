@@ -39,8 +39,10 @@ public abstract class AbstractGPPortMenu extends AbstractContainerMenu {
     public static final int DATA_ACTIVE = 4;
     /** 总成在其频道中算作能量输入舱室时为 1。 */
     public static final int DATA_ENERGY_CHANNEL = 5;
+    /** 频道字段因运行中的合成被冻结时为 1。 */
+    public static final int DATA_CHANNEL_LOCKED = 6;
     /** 包内可见：同包的 {@link GPPortSyncedData} 要用它确定槽位数。 */
-    static final int DATA_COUNT = 6;
+    static final int DATA_COUNT = 7;
 
     /** 面板尺寸，取自图集。面板在图集条带开始处结束。 */
     public static final int IMAGE_WIDTH = 210;
@@ -263,6 +265,21 @@ public abstract class AbstractGPPortMenu extends AbstractContainerMenu {
      */
     boolean portJoinsEnergyChannel() {
         return this.port == null || this.port.joinsEnergyChannel();
+    }
+
+    /** 同步过来的频道锁状态。 */
+    public boolean isChannelLocked() {
+        return this.data.get(DATA_CHANNEL_LOCKED) != 0;
+    }
+
+    /**
+     * 同一个问题，但向服务端的实体询问。
+     *
+     * <p>与 {@link #isChannelLocked()} 分开，理由同 {@link #portJoinsEnergyChannel()}：
+     * 同步槽位本身要靠这个方法填充。</p>
+     */
+    boolean portChannelLocked() {
+        return this.port != null && this.port.isChannelLocked();
     }
 
     /** 同步过来的输入速率，单位 FE/t。 */

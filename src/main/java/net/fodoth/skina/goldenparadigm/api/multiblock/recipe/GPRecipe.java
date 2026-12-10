@@ -21,13 +21,12 @@ import java.util.List;
 /**
  * 化学釜执行的一次反应。
  *
- * <p>原实现为自己的机器（压缩机、辊压机……）提供了配方类型，却没有通用反应，所以化学釜自带一套。
- * 让配方能被原实现多方块使用的那几个方法——{@code matches}、{@code assemble}、
- * {@code getResultItem}——在 {@link IGPRecipe} 上已有可用默认实现，这里只提供数据与时间。</p>
+ * <p>化学釜自带一套通用反应配方。{@code matches}、{@code assemble}、{@code getResultItem}
+ * 在 {@link IGPRecipe} 上已有可用默认实现，这里只提供数据与时间。</p>
  *
  * <p>两侧都是 {@link GPRecipeStack} 的普通列表，因此任意数量的物品、流体、Mekanism 化学品
- * 与其他 AE key 都能出现在任一侧。原实现自己的接口只认物品与流体，所以 {@link #getItemInputs()}
- * 之类只暴露对应的子集，机器自己的 tick 路径读完整列表。</p>
+ * 与其他 AE key 都能出现在任一侧。{@link #getItemInputs()} 之类只暴露物品与流体的子集，
+ * 机器自己的 tick 路径读完整列表。</p>
  *
  * <p>能量按 tick 扣除，不是预先扣：{@code processingTime} 是合成持续的 tick 数，
  * {@code energyPerTick} 在每个 tick 从输入仓取。总成本即 {@code processingTime * energyPerTick}。</p>
@@ -66,10 +65,8 @@ public class GPRecipe implements IGPRecipe {
     /**
      * 唯一构造入口：类型与序列化器都由调用方带入。
      *
-     * <p>曾经另有两个便利构造，它们在内部去取 {@code GPRecipeTypes} / {@code GPRecipeSerializers}，
-     * 于是本类必须 import 注册表包——一个纯数据类被迫依赖实现侧。既然全仓没有一处调用它们
-     * （配方只经 {@link GPRecipeSerializer} 解析出来），那两个构造与注册表依赖一并删除；类型与序列化器
-     * 本来就只能由注册它们的人给出，写死答案只会让高级配方声称自己属于基础序列化器。</p>
+     * <p>它们属于配方的持有者，只能由注册它们的人给出：写死答案会让高级配方声称自己属于
+     * 基础序列化器。这样本类也不必依赖实现侧的注册表。</p>
      */
     public GPRecipe(List<GPRecipeStack> inputs,
                     List<GPRecipeStack> outputs,
@@ -112,9 +109,9 @@ public class GPRecipe implements IGPRecipe {
         return (long) this.processingTime * (long) this.energyPerTick;
     }
 
-    // --- 原实现的仅物品/流体视图 -------------------------------------------------------------
+    // --- 仅物品/流体的视图 -------------------------------------------------------------------
     //
-    // 基础接口早于额外种类出现，原实现自己的匹配器与端口代码读的就是它。这里只汇报对应的子集，
+    // 基础配方接口只认物品与流体，匹配器与端口代码读的就是它。这里只汇报对应的子集，
     // 免得下游看到处理不了的栈；机器 tick 路径直接用 inputs()/outputs()。
 
     @Override
@@ -159,7 +156,7 @@ public class GPRecipe implements IGPRecipe {
         return this.energyPerTick;
     }
 
-    /** 展平后的原料，供 JEI/EMI 与原实现自己的记账枚举物品输入。 */
+    /** 展平后的原料，供 JEI/EMI 与机器自己的记账枚举物品输入。 */
     @Override
     public @NotNull NonNullList<Ingredient> getIngredients() {
         NonNullList<Ingredient> ingredients = NonNullList.create();
@@ -178,8 +175,8 @@ public class GPRecipe implements IGPRecipe {
 
     @Override
     public boolean matches(GPRecipeInput input, @Nullable Level level) {
-        // 用自己的匹配而不是原实现的：反应可能只按 id 指认物品（用过的冷却剂单元），
-        // 精确组件比较永远找不到它。数量、未满的端口与流体都由 GPReactionMatcher 处理。
+        // 用本模组自己的匹配：反应可能只按 id 指认物品（用过的冷却剂单元），
+        // 精确组件比较永远找不到它。数量、未满的端口与流体都由 GPRecipeMatcher 处理。
         return GPRecipeMatcher.plan(this.inputs, 1L, input.getItems()) != null
                 && GPRecipeMatcher.matchesFluids(this.inputs, 1L, input.getFluids());
     }

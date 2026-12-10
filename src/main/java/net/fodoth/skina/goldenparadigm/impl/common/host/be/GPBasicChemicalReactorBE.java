@@ -3,7 +3,7 @@ package net.fodoth.skina.goldenparadigm.impl.common.host.be;
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBE;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipe;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
-import net.fodoth.skina.goldenparadigm.api.multiblock.tier.GPColorTier;
+import net.fodoth.skina.goldenparadigm.api.util.GPColorTier;
 import net.fodoth.skina.goldenparadigm.config.GPMultiblockConfig;
 import net.fodoth.skina.goldenparadigm.impl.common.host.inventory.GPMultiblockMenu;
 import net.fodoth.skina.goldenparadigm.impl.common.shell.block.GPCoilBlock;

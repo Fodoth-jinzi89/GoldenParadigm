@@ -18,15 +18,15 @@ import java.util.function.Supplier;
 import static mekanism.common.capabilities.Capabilities.CHEMICAL;
 
 /**
- * 把本模组的端口存储同时暴露给 GT 原实现和外界。
+ * 把本模组的端口存储同时暴露给标准能力键与可选 mod 的能力键。
  *
- * <p>每种端口需要两套注册，二者并不重复。GT 原实现的多方块机制从不看标准 NeoForge 能力：
- * {@code PortType.capability(level, pos)} 走的是 GT 自己的 {@code MultiTypeCapability}
- * 键，因此只注册了标准键的端口，在它所属的机器看来就是空的。标准键也一并注册，这样普通管道、漏斗
- * 和线缆可以像访问任何容器那样访问端口。</p>
+ * <p>每种端口需要两套注册，二者并不重复。物品、流体与能量走标准 NeoForge 键，这样普通管道、漏斗
+ * 和线缆可以像访问任何容器那样访问端口；化学品与源质则只能经 Mekanism 与 Thaumcraft 各自的能力键
+ * 访问，标准键里没有它们的位置。</p>
  *
- * <p>所有端口都只在正面应答。端口嵌在机壳中，其余五面位于墙体内部；在那里提供能力，等于允许插在
- * 机器背面的管道向机器供料。</p>
+ * <p>能力注册不按面过滤：六面都允许被动 I/O，管道、漏斗与线缆可以从任一面访问。
+ * 端口自己的主动 I/O 只走正面（{@link AbstractGPPortBE#front()}），因为端口通常嵌在机壳里，
+ * 朝向那一侧才是它面对的世界。</p>
  *
  * <p>注册要按方块实体类型进行，而类型属于注册表、不在 api 包里：实现方通过
  * {@link #installPortType(Supplier)} 交进来一个来源，这里在注册时才求值。</p>

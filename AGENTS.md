@@ -3,20 +3,24 @@
 ## 项目结构
 
 src/main/java/net/fodoth/skina/goldenparadigm/
-├── multiblock/   # 多方块：结构、端口、仓室、成型判定
-├── ctm/          # 连接纹理（CTM）的解析与贴图集重映射
-├── client/       # 客户端渲染与界面
+├── api/          # 纯契约层：ctm / multiblock / util，不依赖实现包
+├── impl/         # 实现层：common（host/port/shell/projector）与 client（ctm/gui/projector）
+├── compat/       # 可选模组：emi / jei / jade / thaumcraft
+├── event/        # 客户端与通用事件
+├── network/      # 数据包
+├── registry/     # 方块、物品、方块实体、菜单、配方类型/序列化器、创造栏
 ├── config/       # 配置
 ├── mixin/        # Mixin 注入
-└── util/         # 共享工具
+├── util/         # 共享工具
+└── gametest/     # GameTest
 
 资源目录：src/main/resources/
 
 本模组只负责多方块与连接纹理；其它功能留在 GoldenTweaks。
-`docs/` 下除《添加新机壳流程》外，都是描述 **GoldenTweaks 里已跑通、尚未迁到本仓库**的实现：
-`multiblock-host-gui.md`（主机界面）、`multiblock-port-gui.md`（端口）、`multiblock-recipe.md`（配方）、
-`添加新机器流程.md`（整机注册清单）。迁移时注意把 `goldentweaks` 换成 `goldenparadigm`、
-`GT*` 前缀换成 `GP*`。
+`docs/` 下是当前实现的中文开发文档，入口见 `docs/文档索引.md`：
+`原生多方块与基础反应釜.md`（架构总览）、`多方块主机界面.md`（主机界面）、
+`多方块端口.md`（端口）、`多方块配方.md`（配方）、
+`添加新机器流程.md`（整机注册清单）、`添加新机壳流程.md`（连接纹理机壳）。
 
 ## 构建（JDK 21）
 

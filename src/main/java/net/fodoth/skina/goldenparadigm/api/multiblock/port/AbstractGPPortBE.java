@@ -1,7 +1,5 @@
 package net.fodoth.skina.goldenparadigm.api.multiblock.port;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStackKind;
-
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -47,9 +45,8 @@ import java.util.Locale;
 /**
  * 本模组自有某个端口背后的存储。
  *
- * <p>一个方块实体类型服务所有端口；种类来自方块，等级来自方块状态。容量取自 GT 原实现的分等级表，
- * 因此一个端口装的东西与同等级的 GT 原实现端口完全一致——多方块匹配器在统计端口能提供多少时，
- * 正是与那些数字比较。</p>
+ * <p>一个方块实体类型服务所有端口；种类来自方块，等级来自方块状态。容量按等级表给出，
+ * 多方块匹配器在统计端口能提供多少时，正是与这些数字比较。</p>
  *
  * <p>等级变化时会重建 handler。重建而不是保留固定大小的缓冲，意味着端口永远不必在同一 tick 内把内容
  * 迁移到尺寸不同的存储里；内容会被重新插入新的 handler，多出的部分被丢弃，而这只会发生在玩家把一个
@@ -157,7 +154,7 @@ public abstract class AbstractGPPortBE extends BlockEntity
      *
      * <p>刻意以 {@code Object} 声明类型：具体类点名了 {@code ChemicalStack}，那种类型的字段就会在这个
      * 实体加载时被解析——而它在每个世界都会加载，包括没有 Mekanism 的世界。在确认该 mod 存在之后，
-     * 由 {@link GPPortStorages} 把它收窄回来。</p>
+     * 由 {@link GPPortStorages} 转交给已安装的后端把它收窄回来。</p>
      */
     @Nullable
     private Object chemicals;
@@ -257,7 +254,7 @@ public abstract class AbstractGPPortBE extends BlockEntity
         }
     }
 
-    /** 同级别的 GT 原实现等级，结构扫描与之比较。 */
+    /** 当前端口的等级，结构扫描据此比较。 */
     public GPPortTier tier() {
         return portTier();
     }
@@ -413,9 +410,9 @@ public abstract class AbstractGPPortBE extends BlockEntity
                 this.essentia = null;
             }
             case FLUID -> {
-                // 每级一个储罐，每个每级装 8000 mB。用我们自己的而不是 GT 原实现的，
-                // 因为堆叠模式必须决定流体可以进哪个罐——GT 原实现的缓冲会把流体摊到每个有空位的
-                // 罐里，而这正是多格模式想要的、单格模式必须阻止的行为。
+                // 每级一个储罐，每个每级装 8000 mB。使用本模组自己的缓冲，
+                // 因为堆叠模式必须决定流体可以进哪个罐：多格模式允许摊到每个有空位的罐，
+                // 单格模式必须把一种流体限制在一个罐里。
                 int tanks = portTier().fluidTanks();
                 int capacity = portTier().tankCapacity();
                 GPPortFluidStorage replacement = new GPPortFluidStorage(
@@ -674,10 +671,11 @@ public abstract class AbstractGPPortBE extends BlockEntity
     /**
      * 这个端口接受能量的快慢，单位 FE/t。
      *
-     * <p>不是能量端口时为零，这样窗口可以无条件询问并显示为空。</p>
+     * <p>没有能量存储的种类为零，这样窗口可以无条件询问并显示为空。通用总成也带能量存储，
+     * 因此与专用能量端口用同一套等级速率。</p>
      */
     public int inputRate() {
-        if (kind() != GPPortKind.ENERGY) {
+        if (kind() != GPPortKind.ENERGY && kind() != GPPortKind.GENERAL) {
             return 0;
         }
         return mode() == GPPortMode.OUTPUT
@@ -713,7 +711,7 @@ public abstract class AbstractGPPortBE extends BlockEntity
      * 管道网络看到的源质传输器，可能为 {@code null}。
      *
      * <p>以 {@code Object} 而不是它的 Thaumcraft 类型声明：这个访问器只会从能力 lambda 调用，
-     * 而那个 lambda 本身只存在于 {@code GPPortCapabilities} 的 Thaumcraft 分支里。在这里点名那个
+     * 而那个 lambda 本身只存在于实现侧 {@code GPPortCapabilities} 的 Thaumcraft 分支里。在这里点名那个
      * 接口，在没有该 mod 的世界里不花任何代价——这个类只会在端口实体被链接时链接，而它读取的字段
      * 仍是 {@code Object}。</p>
      */
@@ -1379,6 +1377,10 @@ public abstract class AbstractGPPortBE extends BlockEntity
     protected void loadAdditional(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider registries) {
         super.loadAdditional(tag, registries);
 
+        // 先建 handler：首次构建会把 singleCell/active 设成方向默认值。
+        // 若放到读取之后再建，就会覆盖刚读出的存档值。
+        ensureHandler();
+
         // 标签缺失时字段取默认值而不是留空：一个在此状态存在之前放置的端口，或一个没带数据交过来的
         // 端口，仍必须显示面板的默认值。
         this.mode = tag.contains(TAG_MODE) ? tag.getString(TAG_MODE) : DEFAULT_TEXT;
@@ -1396,9 +1398,7 @@ public abstract class AbstractGPPortBE extends BlockEntity
         this.joinsEnergyChannel = !tag.contains(TAG_ENERGY_CHANNEL)
                 || tag.getBoolean(TAG_ENERGY_CHANNEL);
 
-        // 在字段之后构建，而不是之前。总成按堆叠模式决定自己的格子数，所以先构建会把默认值交给它，
-        // 接着才加载按另一种模式写下的载荷：格子与存下的对不上，于是每次重载回来内容都是乱序或空的。
-        ensureHandler();
+        // 内容在字段之后加载，因此总成按存档中的布局读取载荷。
         try {
             this.customName = tag.contains(TAG_CUSTOM_NAME)
                     ? Component.Serializer.fromJson(tag.getString(TAG_CUSTOM_NAME), registries)

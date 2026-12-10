@@ -8,15 +8,12 @@ import java.text.DecimalFormatSymbols;
 import java.util.Locale;
 
 /**
- * 按 {@code avaritia_more_items} 的方式格式化能量数值。
+ * 按十进制阶梯格式化能量数值。
  *
- * <p>单位阶梯是原实现自己的——{@code "", k, M, G, T, P, E, Z, Y}，每级一千——小数部分最多保留
- * 两位并去掉末尾的零。与原实现保持一致很重要，因为它的机器就挨着我们的：同一个数字不该在两个相邻的
- * GUI 里读出不同结果。</p>
+ * <p>单位阶梯是 {@code "", k, M, G, T, P, E, Z, Y}，每级一千；小数部分最多保留两位并去掉末尾的零。
+ * 同一个数字不该在两个相邻的 GUI 里读出不同结果。</p>
  *
- * <p>原实现的 {@code FluxAmountFormat} 基于十进制字符串、这里无法复用：它是绑在 AE2 的
- * {@code BigBytes} 上的兼容类，而且截断而非四舍五入。本实现接收普通 {@code long} 并做舍入，
- * 这让单位区间顶端的最后一位显示依然诚实。</p>
+ * <p>本实现接收普通 {@code long} 并做舍入，而不是截断，这让单位区间顶端的最后一位显示依然诚实。</p>
  */
 @SuppressWarnings("unused")
 public final class GPEnergyFormat {
@@ -29,7 +26,7 @@ public final class GPEnergyFormat {
      */
     private static final String EXPONENT_MARK = "e";
 
-    /** 保留的小数位数，与原实现一致。 */
+    /** 保留的小数位数。 */
     private static final int SCALE = 2;
 
     private GPEnergyFormat() {

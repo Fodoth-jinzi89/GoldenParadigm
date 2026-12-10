@@ -7,6 +7,7 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.port.*;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureOrientation;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePattern;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePatterns;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortTier;
 import net.fodoth.skina.goldenparadigm.registry.GPBlocks;
 import net.fodoth.skina.goldenparadigm.impl.common.shell.block.GPCoilBlock;
 import net.minecraft.core.BlockPos;

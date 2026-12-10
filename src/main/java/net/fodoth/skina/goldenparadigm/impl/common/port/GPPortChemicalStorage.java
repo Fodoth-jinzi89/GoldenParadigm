@@ -30,8 +30,8 @@ import java.util.function.UnaryOperator;
  * {@code ChemicalStack} 的数量是 {@code long}，并以注册表 holder 寻址，而 {@code FluidStack}
  * 的数量是 {@code int}，以 {@code Fluid} 寻址。</p>
  *
- * <p>刻意不放进共享包：在端口实体无条件加载的类里点名 {@code ChemicalStack}，会让“没有 Mekanism
- * 的世界”在类加载时就失败。</p>
+ * <p>放在实现包（{@code impl/common/port}）里：在端口实体无条件加载的类里点名 {@code ChemicalStack}，
+ * 会让“没有 Mekanism 的世界”在类加载时就失败。</p>
  */
 public class GPPortChemicalStorage implements IChemicalHandler {
 

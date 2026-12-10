@@ -5,7 +5,6 @@ import dev.emi.emi.api.EmiApi;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.config.EmiConfig;
 import dev.emi.emi.runtime.EmiFavorites;
-import net.fodoth.skina.goldenparadigm.api.multiblock.gui.AbstractGPPortScreen;
 import net.fodoth.skina.goldenparadigm.api.multiblock.gui.IGPStackIngredientView;
 import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
@@ -13,7 +12,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * 端口窗口的查看器接缝的 EMI 实现。
  *
- * <p>{@link AbstractGPPortScreen} 只声明「查配方、查用途、加收藏」这三个动作与它们各自的按键，
+ * <p>{@link IGPPortScreenBridge} 只声明「查配方、查用途、加收藏」这三个动作与它们各自的按键，
  * 这里把动作转给 {@code EmiApi} 与 {@code EmiFavorites}，按键转给 {@code EmiConfig}——
  * 因此改过键的玩家在这里也与在配方页里一致，而不是只有 R 与 U。</p>
  *

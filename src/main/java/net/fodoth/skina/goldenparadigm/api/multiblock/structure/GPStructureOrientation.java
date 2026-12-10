@@ -5,13 +5,13 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 
 /**
- * 把化学釜的方块状态（{@code facing} + {@code roll}）映射到原实现结构匹配器所期望的坐标系。
+ * 把化学釜的方块状态（{@code facing} + {@code roll}）映射到结构匹配器使用的坐标系。
  *
- * <p>方块状态存的是正面朝向加上绕该面的四分之一转，合起来给出二十四种物理朝向。原实现改用
+ * <p>方块状态存的是正面朝向加上绕该面的四分之一转，合起来给出二十四种物理朝向。结构匹配器改用
  * {@code forwards} 与 {@code up} 两个方向表示，两者等价，都是那二十四种，因此可以互换。</p>
  *
- * <p><b>两者的关系。</b>原实现把结构展开为 {@code master + right*w - up*h + forwards*d}，
- * 其中 {@code right = forwards x up}（镜像时取反）。我们的结构文件按最底层在前书写，行从北到南、
+ * <p><b>两者的关系。</b>结构匹配器把结构展开为 {@code master + right*w - up*h + forwards*d}，
+ * 其中 {@code right = forwards x up}（镜像时取反）。结构文件按最底层在前书写，行从北到南、
  * 列从西到东，所以第一行贴着正面，后面的行伸进机器内部。于是结构的列沿 {@code right}，层沿
  * {@code up}，行沿 {@code -forwards}，因此 {@code forwards} 就是朝向本身。</p>
  *
@@ -82,8 +82,8 @@ public final class GPStructureOrientation {
     /**
      * 朝给定方向的主机所使用的结构 {@code forwards} 轴。
      *
-     * <p>两者是相反的，这从原实现的命名上看不出来：它的 {@code forwards} 由结构<em>指向</em>
-     * 观察者，而我们的方块状态里 {@code facing} 指向机器看的那个方向。把二者当成同一个，整个形状
+     * <p>两者是相反的，这从命名上看不出来：匹配器的 {@code forwards} 由结构<em>指向</em>
+     * 观察者，而方块状态里 {@code facing} 指向机器看的那个方向。把二者当成同一个，整个形状
      * 会跑到主机背后——面朝玩家放置的主机只有转过去才能成型。在这里翻转，建造器、匹配器与投影
      * 才共用一套约定。</p>
      */
@@ -94,8 +94,8 @@ public final class GPStructureOrientation {
     /**
      * 布局中某一格的世界坐标。
      *
-     * <p>原实现以 {@code anchor + right*w - up*h + forwards*d} 寻址，{@code h} 自顶部向下计数，
-     * {@code d} 自正面往里计数。我们的布局自底向上存层、行从北到南，且第一行离正面最远，
+     * <p>匹配器以 {@code anchor + right*w - up*h + forwards*d} 寻址，{@code h} 自顶部向下计数，
+     * {@code d} 自正面往里计数。布局自底向上存层、行从北到南，且第一行离正面最远，
      * 因此两个下标都要翻转。</p>
      *
      * <p>刻意共用：建造器、结构匹配器与投影都要摆格子，三者之间一旦漂移，投影或建好的外壳就会悄悄
@@ -118,13 +118,10 @@ public final class GPStructureOrientation {
     /**
      * 把主机位置换算到结构的锚点。
      *
-     * <p>原实现的匹配器是按 {@code frontTopLeft} 写的，而不是按主机格：
+     * <p>匹配器是按 {@code frontTopLeft} 写的，而不是按主机格：
      * {@code matches} 以 {@code frontTopLeft + right*w - up*h + forwards*d} 遍历每个结构格，
      * 其内部搜索会先把主机位置换算成这个锚点。直接传主机位置会让整个结构移位主机自身的偏移，
      * 于是没有一个格子对得上，永远匹配不成。</p>
-     *
-     * <p>这里精确复刻 {@code MultiblockPattern.translateAndRotate}，包括镜像时右向量的符号翻转，
-     * 因为那个方法是 {@code protected}，从这里调不到。</p>
      *
      * @param masterPos 主机自身的位置
      * @param masterX   主机在结构中的列

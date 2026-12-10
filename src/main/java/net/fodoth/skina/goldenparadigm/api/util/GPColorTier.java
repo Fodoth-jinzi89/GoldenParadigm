@@ -1,10 +1,10 @@
-package net.fodoth.skina.goldenparadigm.api.multiblock.tier;
+package net.fodoth.skina.goldenparadigm.api.util;
 
 /**
  * 电压阶梯与每一级的绘制颜色。
  *
  * <p>只保留颜色所需的东西——id 片段、玩家读到的缩写、以及颜色值——这样任何想给等级打标签的地方都能
- * 用它，而不必拖进原实现。{@code GPPortTier} 在这些同级之上补充端口行为，并把颜色委托到这里；
+ * 用它，而不必依赖完整的端口等级。{@code GPPortTier} 在这些同级之上补充端口行为，并把颜色委托到这里；
  * 外壳物品则直接使用这个枚举。</p>
  *
  * <p>颜色用普通的 {@code 0xRRGGBB} 而不是 {@code ChatFormatting}，后者只有十六种传统颜色——里面

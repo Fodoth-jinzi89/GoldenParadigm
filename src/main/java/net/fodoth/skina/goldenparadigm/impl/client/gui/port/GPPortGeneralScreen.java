@@ -32,12 +32,7 @@ public class GPPortGeneralScreen extends AbstractGPPortImplScreen {
             ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID,
                     "textures/gui/gt_port_io_general.png");
 
-    /**
-     * 分格模式开关，位于右上角那块区域的第一块面板。
-     *
-     * <p>它是堆叠开关在总成上的对应物，但回答的是另一个问题：每个种类能否铺满全部格子，
-     * 还是这些格子在四种之间分掉。同样的面板，不同的说法。</p>
-     */
+    /** 分格、穿透与频道三个开关共用的底板：三块面板画的是同一张图。 */
     private static final GPButtonSprite PLATE = new GPButtonSprite(44, 189, 21, 17, 65);
 
     private static final int MODE_ICON_U_SINGLE = 44;

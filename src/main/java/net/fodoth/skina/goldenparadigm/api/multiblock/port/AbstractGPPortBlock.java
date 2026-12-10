@@ -1,9 +1,8 @@
 package net.fodoth.skina.goldenparadigm.api.multiblock.port;
 
 import net.fodoth.skina.goldenparadigm.api.ctm.ICTConnectedBlock;
-import net.fodoth.skina.goldenparadigm.api.multiblock.tier.GPColorTier;
-
 import com.mojang.serialization.MapCodec;
+import net.fodoth.skina.goldenparadigm.api.util.GPColorTier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
@@ -35,14 +34,13 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Objects;
 
 /**
- * 本模组自有多方块的端口，用来取代 GT 原实现的端口方块。
+ * 本模组自有多方块的端口方块。
  *
- * <p>GT 原实现的端口是三个完全重合的立方体，窗口由壳体纹理提供，因此无法换皮：同样深度的实心
- * 机壳会遮住图标，而每一种绕过去的做法都不得不同时修改两条渲染路径。这个方块按本模组其他自带
- * 部件的方式建模——一个实心壳立方体，图标与等级环作为平面覆盖层，比正面凸出几分之一像素。
- * GT 原实现的渲染器完全不参与。</p>
+ * <p>端口按本模组其他自带部件的方式建模：一个实心壳立方体，图标与等级环作为平面覆盖层，
+ * 比正面凸出几分之一像素。窗口由本模组自己的界面绘制，因此可以随等级换皮。</p>
  *
- * <p>只有正面可用。端口嵌在墙里，其余五面是埋着的，因此能力只朝朝向那一侧暴露。</p>
+ * <p>能力注册不按面过滤：六面都允许被动 I/O，管道、漏斗与线缆可以从任一面访问。
+ * 端口自己的主动 I/O 只走正面，因为其余五面通常埋在墙里。</p>
  */
 public abstract class AbstractGPPortBlock extends BaseEntityBlock implements ICTConnectedBlock {
 
@@ -311,7 +309,7 @@ public abstract class AbstractGPPortBlock extends BaseEntityBlock implements ICT
         }
     }
 
-    /** 状态对应的方块等级，以 GT 原实现的枚举表示。供结构扫描使用。 */
+    /** 状态对应的方块等级，供结构扫描使用。 */
     public static GPPortTier tierOf(BlockState state) {
         return state.getBlock() instanceof AbstractGPPortBlock port
                 ? port.portTier() : GPPortTier.values()[0];

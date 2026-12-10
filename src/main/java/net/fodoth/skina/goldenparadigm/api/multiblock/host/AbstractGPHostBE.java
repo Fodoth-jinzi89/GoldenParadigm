@@ -8,9 +8,10 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructure;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureOrientation;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePattern;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePatterns;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortTier;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.MenuProvider;
-import net.fodoth.skina.goldenparadigm.api.multiblock.tier.GPColorTier;
+import net.fodoth.skina.goldenparadigm.api.util.GPColorTier;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeRoll;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeMatcher;
@@ -263,8 +264,8 @@ public abstract class AbstractGPHostBE extends BlockEntity
      * 本次运行实际消耗的输入，在开始时抽取一次。
      *
      * <p>整个合成期间保留而不重新抽取，使取用的数量与运行决定的一致：抽取覆盖所有份数，
-     * 若在消耗时再抽一次会取到另一组。配方完全没有概率时为 {@code null}，这是常见情况，
-     * 意为"全部消耗"。</p>
+     * 若在消耗时再抽一次会取到另一组。非本模组配方或尚未掷点时为 {@code null}，意为按完整列表处理；
+     * 空列表则表示一个条目都没幸存。</p>
      */
     @Nullable
     private List<GPRecipeStack> rolledInputs;
@@ -2187,14 +2188,14 @@ public abstract class AbstractGPHostBE extends BlockEntity
     }
 
     /**
-     * 一次运行实际取走的输入；什么都没抽掉时为配方编写的完整列表。
+     * 一次运行实际取走的输入；尚未掷点时为配方编写的完整列表。
      */
     private List<GPRecipeStack> consumedInputsOf(GPRecipe reaction) {
         return this.rolledInputs == null ? reaction.inputs() : this.rolledInputs;
     }
 
     /**
-     * 一次运行实际产出的输出；什么都没抽掉时为配方编写的完整列表。
+     * 一次运行实际产出的输出；尚未掷点时为配方编写的完整列表。
      */
     private List<GPRecipeStack> producedOutputsOf(GPRecipe reaction) {
         return this.rolledOutputs == null ? reaction.outputs() : this.rolledOutputs;
@@ -3899,8 +3900,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
      * 机壳方块对应的端口面板索引，即 {@code CASING} 属性的值。
      *
      * <p>方块到索引的对照表在实现层的注册表里，api 没有它，因此默认回答 {@code 0}
-     * ——"不认识这个机壳"时用的通用面板，也正是原实现找不到机壳时的回退值。
-     * 需要让端口显示本机机壳的实现方覆盖这里。</p>
+     * ——"不认识这个机壳"时用的通用面板。需要让端口显示本机机壳的实现方覆盖这里。</p>
      */
     protected int portCasingIndex(Block casing) {
         return 0;

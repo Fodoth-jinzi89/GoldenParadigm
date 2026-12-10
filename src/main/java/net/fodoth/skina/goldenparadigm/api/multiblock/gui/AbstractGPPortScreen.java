@@ -306,8 +306,7 @@ public abstract class AbstractGPPortScreen extends AbstractContainerScreen<Abstr
         if (this.channelField == null) {
             return;
         }
-        AbstractGPPortBE port = this.menu.port();
-        boolean locked = port != null && port.isChannelLocked();
+        boolean locked = this.menu.isChannelLocked();
         this.channelField.box().setEditable(!locked);
         this.channelField.box().setTextColor(locked ? INACTIVE_TEXT_COLOUR : TEXT_COLOUR);
     }

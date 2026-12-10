@@ -44,9 +44,8 @@ public final class GPRecipeRoll {
      * <p>只保留掷点通过的条目。没通过的条目仍是开局所需——匹配刻意对着完整列表做，所以
      * {@code 0} 概率的条目相当于必须存在但永远不会被消耗的催化剂。</p>
      *
-     * @return 幸存的条目；一个都没幸存、因而无物可扣时返回 {@code null}
+     * @return 幸存的条目；一个都没幸存时为空列表
      */
-    @Nullable
     public static List<GPRecipeStack> consumed(List<GPRecipeStack> inputs, RandomSource random) {
         List<GPRecipeStack> kept = new ArrayList<>(inputs.size());
         for (GPRecipeStack entry : inputs) {
@@ -54,7 +53,7 @@ public final class GPRecipeRoll {
                 kept.add(entry);
             }
         }
-        return kept.isEmpty() ? null : kept;
+        return kept;
     }
 
     /**
@@ -83,9 +82,8 @@ public final class GPRecipeRoll {
      * 因此调用方不得再次缩放结果；{@code GPMachineBlockEntity} 把这一点记在
      * {@code rolledByExpectation} 里。</p>
      *
-     * @return 要消耗的条目；全部条目都结算为零时返回 {@code null}
+     * @return 要消耗的条目；全部条目都结算为零时为空列表
      */
-    @Nullable
     public static List<GPRecipeStack> settledInputs(List<GPRecipeStack> inputs, int copies,
                                                     RandomSource random) {
         List<GPRecipeStack> kept = new ArrayList<>(inputs.size());
@@ -95,7 +93,7 @@ public final class GPRecipeRoll {
                 kept.add(withAmount(entry, amount));
             }
         }
-        return kept.isEmpty() ? null : kept;
+        return kept;
     }
 
     /**

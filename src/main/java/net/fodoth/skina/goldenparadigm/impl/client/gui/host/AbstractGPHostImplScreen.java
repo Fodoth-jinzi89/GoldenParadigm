@@ -1,9 +1,10 @@
-package net.fodoth.skina.goldenparadigm.impl.client.gui;
+package net.fodoth.skina.goldenparadigm.impl.client.gui.host;
 
 import net.fodoth.skina.goldenparadigm.api.multiblock.gui.AbstractGPHostScreen;
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostMenu;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
 import net.fodoth.skina.goldenparadigm.compat.thaumcraft.GPAspectName;
+import net.fodoth.skina.goldenparadigm.impl.client.gui.GPEmiStackBinding;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SMachineNamePacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SMachineOverclockPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SMachineParallelPacket;

@@ -4,7 +4,7 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBlock;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.fodoth.skina.goldenparadigm.api.ctm.CTTypes;
-import net.fodoth.skina.goldenparadigm.api.multiblock.tier.GPColorTier;
+import net.fodoth.skina.goldenparadigm.api.util.GPColorTier;
 import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPBasicChemicalReactorBE;
 import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPAdvancedChemicalReactorBlockBE;
 import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPVacuumCoolerBlockBE;

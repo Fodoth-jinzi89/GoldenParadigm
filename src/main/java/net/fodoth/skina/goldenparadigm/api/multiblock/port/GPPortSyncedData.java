@@ -28,6 +28,7 @@ final class GPPortSyncedData implements ContainerData {
                 case AbstractGPPortMenu.DATA_SINGLE_CELL -> this.menu.isSingleCellMode() ? 1 : 0;
                 case AbstractGPPortMenu.DATA_ACTIVE -> this.menu.isActivePort() ? 1 : 0;
                 case AbstractGPPortMenu.DATA_ENERGY_CHANNEL -> this.menu.portJoinsEnergyChannel() ? 1 : 0;
+                case AbstractGPPortMenu.DATA_CHANNEL_LOCKED -> this.menu.portChannelLocked() ? 1 : 0;
                 default -> 0;
             };
         }

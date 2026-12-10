@@ -1,7 +1,7 @@
 package net.fodoth.skina.goldenparadigm.impl.common.host.be;
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBE;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
-import net.fodoth.skina.goldenparadigm.api.multiblock.tier.GPColorTier;
+import net.fodoth.skina.goldenparadigm.api.util.GPColorTier;
 import net.fodoth.skina.goldenparadigm.config.GPMultiblockConfig;
 import net.fodoth.skina.goldenparadigm.impl.common.host.inventory.GPMultiblockMenu;
 import net.fodoth.skina.goldenparadigm.impl.common.shell.block.GPCoilBlock;
@@ -36,7 +36,8 @@ import java.util.List;
 /**
  * 进阶反应釜的方块实体。
  *
- * <p>与基础釜相比只有三处不同：聚丙烯机壳、自己的结构文件、自己的配方集。其余调度、存储与界面全部继承。</p>
+ * <p>与基础釜相比只有四处不同：聚丙烯机壳、自己的结构文件、自己的配方集，以及每级四份的并行上限。
+ * 其余调度、存储与界面全部继承。</p>
  *
  * <p>模板里的钩子——窗口工厂、端口面板、线圈点亮、配置间隔、产物投递与网络广播——
  * 在这里接上本模组的具体实现：{@code api} 只描述"何时需要什么"，具体是哪个窗口类、

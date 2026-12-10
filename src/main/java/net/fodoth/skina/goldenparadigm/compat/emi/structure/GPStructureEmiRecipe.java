@@ -31,8 +31,8 @@ import java.util.Map;
 /**
  * 多方块结构预览页（EMI）。
  *
- * <p>原实现由 LDLib2 的 {@code Scene} 搭成；这里换成原生场景，页面的其余部分——标题、材料网格、
- * 候选栏、等级滑条——保持同样的位置与交互。</p>
+ * <p>结构由本包自己的 {@link GPStructureScene} 用正交相机画进页面，不依赖任何场景库；标题、
+ * 材料网格、候选栏与等级滑条各占固定位置，交互都在本页内完成。</p>
  */
 public final class GPStructureEmiRecipe implements EmiRecipe {
 

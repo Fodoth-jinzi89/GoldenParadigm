@@ -1,4 +1,4 @@
-package net.fodoth.skina.goldenparadigm.impl.client.gui;
+package net.fodoth.skina.goldenparadigm.impl.client.gui.host;
 
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostMenu;
 import net.minecraft.network.chat.Component;

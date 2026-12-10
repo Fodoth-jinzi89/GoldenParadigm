@@ -11,8 +11,8 @@ import java.util.List;
 /**
  * 配方及其本次运行的扁平视图。
  *
- * <p>与 原实现的实现不同：{@link #matches} 直接委托给配方本身，不再冻结一份 {@code ItemStack}
- * 快照。于是“按 id 匹配、忽略组件”这类规则在搜索、锁定与开工三个节点上天然一致，
+ * <p>{@link #matches} 直接委托给配方本身，不冻结 {@code ItemStack} 快照。
+ * 于是“按 id 匹配、忽略组件”这类规则在搜索、锁定与开工三个节点上天然一致，
  * 也不需要 mixin 去改写基类的匹配调用。</p>
  */
 public record GPMatchedRecipe(IGPRecipe recipe, List<ItemStack> itemInputs, List<FluidStack> fluidInputs,

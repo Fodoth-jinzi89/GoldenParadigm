@@ -21,7 +21,7 @@ public class GPPortBlock extends AbstractGPPortBlock {
     static {
         // 能力注册按方块实体类型进行，而类型在注册表里：api 只留了一个来源，在这里接上。
         // 放在静态块里，因为端口方块在方块注册阶段就被创建，早于 RegisterCapabilitiesEvent。
-        GPPortCapabilities.installPortType(() -> GPBlockEntities.PORT.get());
+        GPPortCapabilities.installPortType(GPBlockEntities.PORT::get);
     }
 
     public GPPortBlock(Properties properties, GPPortKind kind, GPPortMode mode, GPPortTier tier) {

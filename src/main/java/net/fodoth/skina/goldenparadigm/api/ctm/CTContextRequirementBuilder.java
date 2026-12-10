@@ -3,11 +3,10 @@ package net.fodoth.skina.goldenparadigm.api.ctm;
 /**
  * {@link CTContextRequirement} 的建造器。
  *
- * <p>原先写作 {@code CTContextRequirementBuilder} 嵌套类，扁平化后独立成文件；用法不变：
- * {@code CTContextRequirement.builder().all().build()}。</p>
+ * <p>用法：{@code CTContextRequirement.builder().all().build()}。</p>
  *
- * <p>字段与 {@link CTContextRequirement} 的构造函数都已是同包可见：拆成两个顶层类之后，
- * 嵌套类之间那份私有成员的访问权没有了，而构造仍然只由本建造器发起。</p>
+ * <p>字段与 {@link CTContextRequirement} 的构造器都是同包可见：两者分处两个顶层类，
+ * 构造仍然只由本建造器发起。</p>
  */
 public class CTContextRequirementBuilder {
 

@@ -56,7 +56,7 @@ public class GoldenParadigm {
                     () -> factory);
         }
 
-        // 各类型只保留一个 DeferredRegister；具体条目由各功能类静态挂上去。
+        // 各类型只保留一个 DeferredRegister；具体条目由各注册类自己声明并挂到它上面。
         GPBlocks.register(modEventBus);
         GPItems.register(modEventBus);
         GPBlockEntities.register(modEventBus);
@@ -65,7 +65,7 @@ public class GoldenParadigm {
         GPRecipeSerializers.register(modEventBus);
         GPRecipeTypes.register(modEventBus);
 
-        // 以下 register 方法只负责触发对应类的静态初始化，条目已挂到上面的统一注册器。
+        // 端口能力注册，以及给配置状态打上「已就绪」标记。
 
         modEventBus.addListener(GPPortCapabilities::register);
         modEventBus.addListener((FMLCommonSetupEvent event) ->

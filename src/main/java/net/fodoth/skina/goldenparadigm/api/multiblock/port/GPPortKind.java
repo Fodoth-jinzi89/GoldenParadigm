@@ -36,7 +36,7 @@ public enum GPPortKind {
      * 通用总成：一份存储同时承载所有 kind。
      *
      * <p>不是上述任何一种的变体。其他每种只装一样东西，机器的匹配器向每个端口索取那一样；
-     * 这个则同时装下全部五种的一小份，就像原实现的全类型存储单元那样。它以字节与类型而非槽位或储罐
+     * 这个则同时装下全部五种的一小份。它以字节与类型而非槽位或储罐
      * 计量，窗口汇报的也是这两个数字，而不是格数。</p>
      *
      * <p>追加在最后：{@code writeEnum}/{@code readEnum} 按序数编码，插在上面会让存档或数据包里
@@ -55,7 +55,7 @@ public enum GPPortKind {
         return this.id;
     }
 
-    /** 该 kind 是否属于本模组扩展，而非原实现也出美术的那种。 */
+    /** 该 kind 是否为本模组新增、需要专用存储的种类。 */
     public boolean isExtended() {
         return this == CHEMICAL || this == ESSENTIA || this == GENERAL;
     }

@@ -28,8 +28,8 @@ public final class GPItemPickupUtil {
     /**
      * 玩家背包能否容纳整组物品：主背包有空槽，或存在可叠加且未满的同种物品。
      * <p>
-     * 客户端（要不要发拾取请求）与服务端（要不要执行）都用于「背包已满时能否右键拾取」的判定，
-     * 所以放在 common 工具里。只统计主背包与快捷栏，不含盔甲与副手。
+     * 放在 common 工具里，客户端与服务端可以共用同一套判据。只统计主背包与快捷栏，
+     * 不含盔甲与副手。
      */
     public static boolean canFit(Player player, ItemStack stack) {
 
@@ -59,12 +59,11 @@ public final class GPItemPickupUtil {
     }
 
     /**
-     * 把一份掉落物作为 {@link ItemEntity} 生成到指定位置，并立即走统一的拾取流程。
+     * 把一份物品作为 {@link ItemEntity} 生成到指定位置，并立即走统一的拾取流程。
      * <p>
-     * 供「自动收集」类附魔复用——光谱的「自动收集」（物品栏插入）原本直接
-     * {@code Inventory.add}，灾变的「时空」词缀原本只把掉落物传送到玩家身边，两者都绕过了
-     * 拾取事件、统计与满包处理。这里先生成掉落物再交给 {@link #pickup}，与右键 / 快捷拾取
-     * 共用同一套口径；背包放不下时由 {@link #pickup} 内的 {@link #pullToPlayer} 让余量飞向玩家。
+     * 主机拆下来的部件走这条路：物品先作为掉落物生成，再交给 {@link #pickup}，从而与普通掉落物
+     * 共用同一套口径——拾取事件、统计与满包处理都不绕过；背包放不下时由 {@link #pickup} 内的
+     * {@link #pullToPlayer} 让余量飞向玩家。
      */
     public static void collect(Player player, ItemStack stack, Level level, Vec3 pos) {
 

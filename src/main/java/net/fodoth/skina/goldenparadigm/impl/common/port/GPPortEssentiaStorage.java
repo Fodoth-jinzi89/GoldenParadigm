@@ -37,7 +37,7 @@ public class GPPortEssentiaStorage implements IAspectContainer, IEssentiaTranspo
     private static final String TAG_ASPECT = "Aspect";
     private static final String TAG_AMOUNT = "Amount";
 
-    /** 本类自己的日志，不依赖模组主类：api 包不引用实现那一侧。 */
+    /** 本类自己的日志，不依赖模组主类。 */
     private static final Logger LOGGER = LogUtils.getLogger();
 
     /**

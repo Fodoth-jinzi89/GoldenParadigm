@@ -26,10 +26,10 @@ import java.util.stream.Stream;
 /**
  * 反应的一端：一个与种类无关的栈，可以是物品、流体、Mekanism 化学品或其他 AE key。
  *
- * <p>配方类位于 {@code avaritia_more_items} 兼容包里，因此必须在仅有原实现时也能加载。在这里
- * 点名 {@code ChemicalStack} 或 {@code AEKey}，会让“有原实现但没有 Mekanism”在类加载时就失败，
- * 所以只存注册表 id 与一份原始 NBT tag；在客户端与机器里把它们变成
- * 真正的栈，那里的可选模组已确定存在。</p>
+ * <p>配方类位于本模组的 API 包里，而可选模组的兼容代码在实现侧，因此这里必须在没有
+ * Mekanism 或 AE2 的世界也能加载。点名 {@code ChemicalStack} 或 {@code AEKey} 会让类加载
+ * 直接失败，所以只存注册表 id 与一份原始 NBT tag；在客户端与机器里再把它们变成真正的栈，
+ * 那里的可选模组已确定存在。</p>
  *
  * <p>每个条目用字段名声明自己的种类，数据包因此可读：</p>
  * <pre>

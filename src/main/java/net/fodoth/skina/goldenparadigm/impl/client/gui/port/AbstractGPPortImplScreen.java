@@ -21,7 +21,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>{@link AbstractGPPortScreen} 不点名网络包，只描述「发哪个字段」与「翻哪个开关」；
  * 这里把 {@link GPPortToggleTarget} 对应到 {@link C2SPortTogglePacket.Target}，两者的取值与顺序
- * 一一对应，因此行为与原实现完全一致。</p>
+ * 一一对应。</p>
  */
 public abstract class AbstractGPPortImplScreen extends AbstractGPPortScreen {
 

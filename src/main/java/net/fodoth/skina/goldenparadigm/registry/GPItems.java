@@ -1,7 +1,7 @@
 package net.fodoth.skina.goldenparadigm.registry;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.api.multiblock.tier.GPColorTier;
+import net.fodoth.skina.goldenparadigm.api.util.GPColorTier;
 import net.fodoth.skina.goldenparadigm.impl.common.host.item.GPBasicChemicalReactorItem;
 import net.fodoth.skina.goldenparadigm.impl.common.host.item.GPAdvancedChemicalReactorItem;
 import net.fodoth.skina.goldenparadigm.impl.common.host.item.GPVacuumCoolerItem;

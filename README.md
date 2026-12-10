@@ -9,7 +9,8 @@ NeoForge 1.21.1 的多方块结构与连接纹理（CTM）实现，从 GoldenTwe
 ```
 gradlew build
 gradlew runGameTestServer
-gradlew runClient
+gradlew runClientEMI
+gradlew runClientJEI
 gradlew runServer
 ```
 
@@ -28,13 +29,27 @@ gradlew runServer
 
 ```
 src/main/java/net/fodoth/skina/goldenparadigm/
-├── multiblock/   多方块结构、端口、仓室
-├── ctm/          连接纹理
-├── client/       客户端渲染与界面
+├── api/          纯契约层：ctm / multiblock / util
+├── impl/         实现层：common（host/port/shell/projector）与 client（ctm/gui/projector）
+├── compat/       可选模组：EMI / JEI / Jade / Thaumcraft
+├── event/        客户端与通用事件
+├── network/      数据包
+├── registry/     方块、物品、方块实体、菜单、配方类型/序列化器、创造栏
 ├── config/       配置
 ├── mixin/        Mixin 注入
-└── util/         共享工具
+├── util/         共享工具
+└── gametest/     GameTest
 ```
+
+## 文档
+
+开发文档的入口是 [`docs/文档索引.md`](docs/文档索引.md)：
+
+- `原生多方块与基础反应釜.md`：架构总览与分层
+- `多方块主机界面.md`：主机界面与菜单
+- `多方块端口.md`：端口方块、行为与界面
+- `多方块配方.md`：化学反应配方
+- `添加新机器流程.md` / `添加新机壳流程.md`：新增整机与机壳的清单
 
 ## 测试
 
@@ -48,10 +63,19 @@ gradlew runGameTestServer
 `data/goldenparadigm/structure/empty.nbt` 模板。现有 `GPReactorGameTests` 会搭出
 3×3×3 基础反应釜、注入铁/水/能量，并断言产出金锭与岩浆。
 
-## 运行时测试（runClient）
+## 运行时测试（客户端 run）
 
-`gradlew runClient` 只加载 `libs/runtimeOnly/` 里的客户端模组（EMI、Sodium、Iris、Jade 等，
-清单见 `libs/README.md`），配置从整合包拷到 `run/config/`。`run/` 不入库。
+客户端 run 只加载 `libs/runtimeOnly/` 里的模组（Sodium、Iris、Jade 等，清单见
+`libs/README.md`），配置从整合包拷到 `run/config/`。`run/` 不入库。
+
+配方查看器互斥，用任务切换：
+
+| 任务 | 配方查看器 |
+|---|---|
+| `gradlew runClientEMI`（`runClient` 行为相同） | EMI + TooManyRecipeViewers |
+| `gradlew runClientJEI` | JEI + MezzConfig |
+
+其它模组两边共用；需要 JEI 的附属模组在 EMI 侧由 TMRV 自带的 `jei` 桩满足。
 
 > **Sodium 用的是合并过的 jar，不要换成整合包里那个。**
 >

@@ -10,9 +10,10 @@ import net.minecraft.world.inventory.MenuType;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * 基础化学反应釜的窗口。
+ * 三台主机共用的窗口：{@code GPMenus} 把基础釜、进阶釜与真空冷冻机的菜单类型都指向这里。
  *
- * <p>布局、按钮与同步全部在 {@link AbstractGPHostMenu}；这里只提供菜单类型与名称回退。</p>
+ * <p>布局、按钮与同步全部在 {@link AbstractGPHostMenu}；这里只提供菜单类型与名称回退，
+ * 单参数构造器给出的默认值是基础釜的那一套。</p>
  */
 public class GPMultiblockMenu extends AbstractGPHostMenu {
 
@@ -22,7 +23,7 @@ public class GPMultiblockMenu extends AbstractGPHostMenu {
                 resolveContainer(inventory, pos), resolveTile(inventory, pos));
     }
 
-    /** 服务器端构造器，由 {@link AbstractGPHostBE#createMenu} 使用。 */
+    /** 服务器端构造器：已经持有方块实体时直接用它，省掉按位置再查一次。 */
     public GPMultiblockMenu(int containerId, Inventory inventory, AbstractGPHostBE tile) {
         this(GPMenus.BASIC_REACTOR.get(), containerId, inventory, tile, tile);
     }

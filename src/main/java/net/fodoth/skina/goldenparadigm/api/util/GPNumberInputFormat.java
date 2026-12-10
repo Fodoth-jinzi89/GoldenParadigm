@@ -17,8 +17,8 @@ import java.util.Locale;
 public final class GPNumberInputFormat {
 
     /**
-     * 后缀，每级一千，与能量数字保持一致，同一个数字在模组各处读起来才会一样。用小写，
-     * 因为那是原实现的写法；匹配不区分大小写，所以大写 {@code K} 也接受。
+     * 后缀，每级一千，与能量数字保持一致，同一个数字在模组各处读起来才会一样。用小写；
+     * 匹配不区分大小写，所以大写 {@code K} 也接受。
      */
     private static final String UNITS = "kmgtpezy";
 

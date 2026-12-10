@@ -5,7 +5,7 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.port.AbstractGPPortBlock;
 import snownee.jade.api.Accessor;
 import snownee.jade.api.BlockAccessor;
 
-/** 两个 Mekanism mixin 共用的判断：Jade 看着的方块是不是通用总成。 */
+/** {@code mixin.jade} 下三个 mixin 共用的判断：Jade 看着的方块是不是通用总成。 */
 public final class GPPortPanels {
 
     private GPPortPanels() {
