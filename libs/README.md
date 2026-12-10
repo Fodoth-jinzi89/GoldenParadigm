@@ -30,8 +30,14 @@
 |---|---|---|---|
 | AE2 | `19.2.18` | `[核心]appliedenergistics2-19.2.18.jar` | 配方栈里 AE 键的解析/展示 |
 | EMI | `1.1.24+1.21.1` | `emi-1.1.24+1.21.1+neoforge.jar` | 配方页、端口/产物栏的悬浮图标与配方跳转 |
-| JEI | `19.27.0.340` | `jei-1.21.1-neoforge-19.27.0.340.jar` | 无 EMI 时的配方页回退 |
+| JEI | `19.76.1.484` | 直接取 `runtimeOnly/jei/jei-1.21.1-neoforge-19.76.1.484.jar` | 无 EMI 时的配方页 |
 | Jade | `15.10.6` | `Jade-1.21.1-NeoForge-15.10.6.jar` | 主机/端口悬浮面板 |
+
+JEI 不进 `compileOnly/`：它的编译版本必须和 `runClientJEI` 实际加载的版本相同（见下表），
+因此 `build.gradle` 用 `compileOnly fileTree('libs/runtimeOnly/jei')` 直接引用那一份。
+该行必须排在 `libs/compileOnly/` 前面——TMRV 的 jar 里也带了一套旧 JEI API 存根。
+
+`reference/`：`jei-1.21.1-neoforge-19.27.0.340.jar`，只用于对照旧版 API，不参与构建。
 
 这些可选模组的具名类型全部放在嵌套桥类里，外层先 `ModList.isLoaded`，
 没有对应模组时相关类不会被解析。

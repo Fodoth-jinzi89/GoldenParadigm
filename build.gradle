@@ -145,6 +145,13 @@ dependencies {
     // Every third-party mod is compiled against the local jars in libs/, which are kept in
     // sync with the modpack instance. Nothing here pulls a mod from a remote maven: see
     // libs/README.md for the directory contract and how to add a new dependency.
+    // JEI 必须排在 compileOnly/ 前面：TMRV 的 jar 里也带着一套旧 JEI API 存根，
+    // 放在后面会抢先解析掉 IScrollGridWidget 之类的新方法。
+    // 编译版本还要与 runClientJEI 实际加载的版本一致：19.76 把
+    // IRecipeExtrasBuilder#addText(FormattedText, int, int) 的参数含义从 (x, y) 改成了
+    // (maxWidth, maxHeight)，按旧版编译会在运行期悄悄错位。
+    compileOnly fileTree(dir: 'libs/runtimeOnly/jei', include: ['jei-*.jar'])
+
     compileOnly fileTree(dir: 'libs/compileOnly', include: ['*.jar'])
 
     runtimeOnly fileTree(dir: 'libs/runtimeOnly', include: ['*.jar'])

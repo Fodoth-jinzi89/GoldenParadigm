@@ -1,38 +1,48 @@
 package net.fodoth.skina.goldenparadigm.compat.jei;
-import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStackKind;
 
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
-import mezz.jei.api.gui.builder.ITooltipBuilder;
+import mezz.jei.api.gui.builder.IRecipeSlotBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
-import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
+import mezz.jei.api.gui.ingredient.IRecipeSlotDrawable;
+import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
+import mezz.jei.api.gui.widgets.ScrollbarVisibility;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
+import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipe;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
 import net.fodoth.skina.goldenparadigm.api.util.GPDurationFormat;
 import net.fodoth.skina.goldenparadigm.api.util.GPEnergyFormat;
-import net.minecraft.ChatFormatting;
+import net.fodoth.skina.goldenparadigm.compat.emi.GPReactionLayout;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
-/** 化学反应系列机器在 JEI 里的一页；三台机器共用同一套布局。 */
+/**
+ * 化学反应系列机器在 JEI 里的一页。
+ *
+ * <p>与 EMI 页是同一份布局（{@link GPReactionLayout}）：输入、输出各一块 3×3 的分页网格，
+ * 中间箭头按配方时长填充，下方四行能量/时长/模式。网格翻页、滚轮与滚动条交给 JEI 自己的
+ * {@code IScrollGridWidget}，因此 R/U、悬停与拖拽的行为和 JEI 其它配方页一致。</p>
+ *
+ * <p>JEI 没有「概率产物」这个概念，EMI 自己画的概率说明改为槽位 tooltip，文案与格式沿用 EMI。</p>
+ */
 public final class GPJeiCategory implements IRecipeCategory<RecipeHolder<GPRecipe>> {
 
-    private static final int WIDTH = 168;
-    private static final int HEIGHT = 92;
-    private static final int CELL = 18;
-    private static final int COLUMNS = 3;
-    private static final int ROWS = 3;
-    private static final int IN_X = 4;
-    private static final int OUT_X = 104;
-    private static final int GRID_Y = 8;
+    /** 箭头最短可见时长，10 tick 即 500 ms，与 EMI 页一致。 */
+    private static final int MIN_ARROW_TICKS = 10;
+
+    private static final int TEXT_HEIGHT = 10;
+    private static final int TEXT_COLOUR = 0xFF404040;
 
     private final RecipeType<RecipeHolder<GPRecipe>> recipeType;
     private final IDrawable icon;
@@ -68,70 +78,100 @@ public final class GPJeiCategory implements IRecipeCategory<RecipeHolder<GPRecip
 
     @Override
     public int getWidth() {
-        return WIDTH;
+        return GPReactionLayout.WIDTH;
     }
 
     @Override
     public int getHeight() {
-        return HEIGHT;
+        return GPReactionLayout.HEIGHT;
     }
 
     @Override
     public void setRecipe(@NotNull IRecipeLayoutBuilder builder, RecipeHolder<GPRecipe> holder,
                           @NotNull IFocusGroup focuses) {
         GPRecipe recipe = holder.value();
-        addItems(builder, recipe.inputs(), true);
-        addItems(builder, recipe.outputs(), false);
+        @Nullable HolderLookup.Provider registries = registries();
+        addSlots(builder, recipe.inputs(), true, registries);
+        addSlots(builder, recipe.outputs(), false, registries);
     }
 
-    /** JEI 的分类只摆物品；流体/化学品/要素在 EMI 页里有，这里不重复。 */
-    private static void addItems(IRecipeLayoutBuilder builder, List<GPRecipeStack> stacks,
-                                 boolean input) {
-        int index = 0;
+    /**
+     * 为每个条目建一格；坐标由分页网格在渲染时设置，这里不预设。
+     *
+     * <p>条目无法表示时也保留空格，否则后面的条目会向前挤，和数据包顺序对不上。</p>
+     */
+    private static void addSlots(IRecipeLayoutBuilder builder, List<GPRecipeStack> stacks,
+                                 boolean input,
+                                 @Nullable HolderLookup.Provider registries) {
         for (GPRecipeStack stack : stacks) {
-            if (stack.kind() != GPRecipeStackKind.ITEM || index >= COLUMNS * ROWS) {
-                continue;
-            }
-            ItemStack item = stack.toItemStack();
-            if (item.isEmpty()) {
-                continue;
-            }
-            int column = index % COLUMNS;
-            int row = index / COLUMNS;
-            int x = (input ? IN_X : OUT_X) + column * CELL;
-            int y = GRID_Y + row * CELL;
-            if (input) {
-                builder.addInputSlot(x, y).addItemStack(item);
-            } else {
-                builder.addOutputSlot(x, y).addItemStack(item);
-            }
-            index++;
+            IRecipeSlotBuilder slot = input
+                    ? builder.addInputSlot()
+                    : builder.addOutputSlot();
+            GPJeiStacks.addTo(slot, stack, registries);
+            GPJeiStacks.addChanceTooltip(slot, stack, input);
         }
     }
 
     @Override
-    public void getTooltip(ITooltipBuilder tooltip,
-                           RecipeHolder<GPRecipe> holder,
-                           @NotNull IRecipeSlotsView slotsView,
-                           double mouseX, double mouseY) {
+    public void createRecipeExtras(@NotNull IRecipeExtrasBuilder builder,
+                                   RecipeHolder<GPRecipe> holder,
+                                   @NotNull IFocusGroup focuses) {
+        addGrid(builder, RecipeIngredientRole.INPUT, GPReactionLayout.INPUT_X);
+        addGrid(builder, RecipeIngredientRole.OUTPUT, GPReactionLayout.OUTPUT_X);
+
         GPRecipe recipe = holder.value();
-        if (mouseY < 66 || mouseY > 66 + 40) {
-            return;
-        }
-        tooltip.add(
-                Component.translatable("goldenparadigm.chemical_reaction.total_energy",
-                        GPEnergyFormat.formatExpandedWithUnit(recipe.totalEnergy(), "FE"))
-                        .withStyle(ChatFormatting.GRAY));
-        tooltip.add(
-                Component.translatable("goldenparadigm.chemical_reaction.energy_per_tick",
-                        GPEnergyFormat.formatExpandedWithUnit(recipe.getEnergyPerTick(), "FE/t"))
-                        .withStyle(ChatFormatting.GRAY));
-        tooltip.add(
-                Component.translatable("goldenparadigm.chemical_reaction.duration",
-                        GPDurationFormat.format(recipe.getProcessingTime()))
-                        .withStyle(ChatFormatting.GRAY));
-        tooltip.add(
-                Component.translatable("goldenparadigm.chemical_reaction.mode",
-                        String.valueOf(recipe.mode())).withStyle(ChatFormatting.GRAY));
+        builder.addAnimatedRecipeArrow(arrowTicks(recipe))
+                .setPosition(GPReactionLayout.ARROW_X, GPReactionLayout.ARROW_Y);
+
+        addFigures(builder, recipe);
+    }
+
+    private static void addGrid(IRecipeExtrasBuilder builder, RecipeIngredientRole role, int x) {
+        List<IRecipeSlotDrawable> slots = builder.getRecipeSlots().getSlots(role);
+        builder.addScrollGridWidget(slots, GPReactionLayout.COLUMNS, GPReactionLayout.ROWS)
+                .setScrollbarVisibility(ScrollbarVisibility.ENABLED)
+                .setPosition(x, GPReactionLayout.GRID_Y);
+    }
+
+    /** 一次合成的箭头周期；过短的配方也保留可见的动画。 */
+    private static int arrowTicks(GPRecipe recipe) {
+        return Math.max(MIN_ARROW_TICKS, recipe.getProcessingTime());
+    }
+
+    private static void addFigures(IRecipeExtrasBuilder builder, GPRecipe recipe) {
+        int y = GPReactionLayout.TEXT_Y;
+        int step = GPReactionLayout.LINE_HEIGHT;
+
+        addText(builder, Component.translatable(
+                "goldenparadigm.chemical_reaction.total_energy",
+                GPEnergyFormat.formatExpandedWithUnit(recipe.totalEnergy(), "FE")), y);
+
+        addText(builder, Component.translatable(
+                "goldenparadigm.chemical_reaction.energy_per_tick",
+                GPEnergyFormat.formatExpandedWithUnit(recipe.getEnergyPerTick(), "FE/t")),
+                y + step);
+
+        addText(builder, Component.translatable(
+                "goldenparadigm.chemical_reaction.duration",
+                GPDurationFormat.format(recipe.getProcessingTime())), y + step * 2);
+
+        // 模式按数据包里的整数原样显示，0 也照写：玩家要在端口里输入的就是这个数。
+        addText(builder, Component.translatable(
+                "goldenparadigm.chemical_reaction.mode",
+                String.valueOf(recipe.mode())), y + step * 3);
+    }
+
+    private static void addText(IRecipeExtrasBuilder builder, Component text, int y) {
+        builder.addText(List.of(text),
+                        GPReactionLayout.WIDTH - GPReactionLayout.TEXT_X, TEXT_HEIGHT)
+                .setPosition(GPReactionLayout.TEXT_X, y)
+                .setColor(TEXT_COLOUR)
+                .setShadow(false);
+    }
+
+    @Nullable
+    private static HolderLookup.Provider registries() {
+        var level = Minecraft.getInstance().level;
+        return level == null ? null : level.registryAccess();
     }
 }

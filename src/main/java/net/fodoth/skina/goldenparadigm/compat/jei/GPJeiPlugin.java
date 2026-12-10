@@ -5,16 +5,21 @@ import net.fodoth.skina.goldenparadigm.registry.GPItems;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.registration.IModIngredientRegistration;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipe;
+import net.fodoth.skina.goldenparadigm.compat.jei.structure.GPStructureJeiCategory;
+import net.fodoth.skina.goldenparadigm.compat.jei.structure.GPStructureJeiLookup;
+import net.fodoth.skina.goldenparadigm.compat.jei.structure.GPStructureJeiRecipe;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * 把反应釜系列机器的配方页注册到 JEI。
@@ -31,6 +36,23 @@ public final class GPJeiPlugin implements IModPlugin {
 
     private static final ResourceLocation UID =
             ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID + "_jei", "chemical_reaction");
+
+    @Nullable
+    private GPStructureJeiRecipe structureRecipe;
+
+    /**
+     * 结构页只有一个实例：页内的等级、换块记录与视角都挂在它上面。
+     *
+     * <p>创建放在注册回调里而不是字段初始化：等级数要读结构文件，构造得太早会只看到空表。</p>
+     */
+    private GPStructureJeiRecipe structureRecipe() {
+        if (this.structureRecipe == null) {
+            this.structureRecipe = new GPStructureJeiRecipe(
+                    ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID,
+                            "structure/chemical_reactor"));
+        }
+        return this.structureRecipe;
+    }
 
     @SuppressWarnings("unchecked")
     private static RecipeType<RecipeHolder<GPRecipe>> type(
@@ -59,6 +81,15 @@ public final class GPJeiPlugin implements IModPlugin {
         }
     }
 
+    /** 要素与 AE key 没有现成的 JEI 类型，由这里补上；EMI 在场时不注册。 */
+    @Override
+    public void registerIngredients(@NotNull IModIngredientRegistration registration) {
+        if (!shouldLoad()) {
+            return;
+        }
+        GPJeiStacks.register(registration);
+    }
+
     @Override
     public void registerCategories(@NotNull IRecipeCategoryRegistration registration) {
         if (!shouldLoad()) {
@@ -75,6 +106,7 @@ public final class GPJeiPlugin implements IModPlugin {
                 new GPJeiCategory(helper, GPRecipeTypes.VACUUM_COOLING.get(),
                         GPItems.VACUUM_COOLER_ITEM.get(),
                         "jei.goldenparadigm.vacuum_cooling"));
+        registration.addRecipeCategories(new GPStructureJeiCategory(helper));
     }
 
     @Override
@@ -92,6 +124,22 @@ public final class GPJeiPlugin implements IModPlugin {
                 level.getRecipeManager().getAllRecipesFor(GPRecipeTypes.ADVANCED_REACTION.get()));
         registration.addRecipes(type(GPRecipeTypes.VACUUM_COOLING.get()),
                 level.getRecipeManager().getAllRecipesFor(GPRecipeTypes.VACUUM_COOLING.get()));
+        registration.addRecipes(GPStructureJeiCategory.TYPE,
+                java.util.List.of(structureRecipe()));
+    }
+
+    /** 结构页的自绘物品要靠公开的 runtime 入口做 R/U 跳转。 */
+    @Override
+    public void onRuntimeAvailable(@NotNull mezz.jei.api.runtime.IJeiRuntime runtime) {
+        if (!shouldLoad()) {
+            return;
+        }
+        GPStructureJeiLookup.install(runtime);
+    }
+
+    @Override
+    public void onRuntimeUnavailable() {
+        GPStructureJeiLookup.install(null);
     }
 
     @Override
@@ -111,5 +159,9 @@ public final class GPJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(
                 new ItemStack(GPItems.VACUUM_COOLER_ITEM.get()),
                 type(GPRecipeTypes.VACUUM_COOLING.get()));
+        // 对着主机按 U 打开结构页。
+        registration.addRecipeCatalyst(
+                new ItemStack(GPItems.BASIC_REACTOR_ITEM.get()),
+                GPStructureJeiCategory.TYPE);
     }
 }

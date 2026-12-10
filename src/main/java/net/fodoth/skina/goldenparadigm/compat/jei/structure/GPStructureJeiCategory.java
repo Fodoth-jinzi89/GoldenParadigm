@@ -1,0 +1,102 @@
+package net.fodoth.skina.goldenparadigm.compat.jei.structure;
+
+import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
+import mezz.jei.api.gui.drawable.IDrawable;
+import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
+import mezz.jei.api.helpers.IGuiHelper;
+import mezz.jei.api.recipe.IFocusGroup;
+import mezz.jei.api.recipe.RecipeIngredientRole;
+import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.recipe.category.IRecipeCategory;
+import net.fodoth.skina.goldenparadigm.GoldenParadigm;
+import net.fodoth.skina.goldenparadigm.registry.GPItems;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import org.jetbrains.annotations.NotNull;
+
+/**
+ * JEI 的多方块结构页。
+ *
+ * <p>整页自绘：场景、候选栏、材料表、等级滑条与重置按钮都由 {@link GPStructureJeiWidgets}
+ * 处理，输入由页级 {@code IJeiGuiEventListener} 分发。几何与 EMI 结构页相同。</p>
+ */
+public final class GPStructureJeiCategory implements IRecipeCategory<GPStructureJeiRecipe> {
+
+    public static final RecipeType<GPStructureJeiRecipe> TYPE =
+            RecipeType.create(GoldenParadigm.MODID, "structure",
+                    GPStructureJeiRecipe.class);
+
+    private final IDrawable icon;
+
+    public GPStructureJeiCategory(IGuiHelper helper) {
+        this.icon = helper.createDrawableItemStack(
+                new ItemStack(GPItems.BASIC_REACTOR_ITEM.get()));
+    }
+
+    @Override
+    public @NotNull RecipeType<GPStructureJeiRecipe> getRecipeType() {
+        return TYPE;
+    }
+
+    @Override
+    public @NotNull Component getTitle() {
+        return Component.translatable("jei.goldenparadigm.structure");
+    }
+
+    @Override
+    public IDrawable getIcon() {
+        return this.icon;
+    }
+
+    @Override
+    public int getWidth() {
+        return GPStructureJeiRecipe.WIDTH;
+    }
+
+    @Override
+    public int getHeight() {
+        return GPStructureJeiRecipe.HEIGHT;
+    }
+
+    @Override
+    public void setRecipe(@NotNull IRecipeLayoutBuilder builder,
+                          GPStructureJeiRecipe recipe,
+                          @NotNull IFocusGroup focuses) {
+        // 结构页没有可搜索的原料；登记一张隐藏的纸作为产物，让这一页在配方列表里有个“结果”。
+        ItemStack paper = new ItemStack(Items.PAPER);
+        paper.set(DataComponents.CUSTOM_NAME, recipe.title());
+        builder.addInvisibleIngredients(RecipeIngredientRole.OUTPUT).addItemStack(paper);
+    }
+
+    @Override
+    public void createRecipeExtras(@NotNull IRecipeExtrasBuilder builder,
+                                   GPStructureJeiRecipe recipe,
+                                   @NotNull IFocusGroup focuses) {
+        recipe.openPage();
+
+        var scene = new GPStructureJeiWidgets.Scene(recipe);
+        var candidates = new GPStructureJeiWidgets.Candidates(recipe);
+        var materials = new GPStructureJeiWidgets.Materials(recipe);
+        var reset = new GPStructureJeiWidgets.Reset(recipe);
+        var slider = recipe.tierCount() > 1
+                ? new GPStructureJeiWidgets.Slider(recipe) : null;
+
+        builder.addWidget(scene);
+        builder.addWidget(candidates);
+        builder.addWidget(materials);
+        if (slider != null) {
+            builder.addWidget(slider);
+        }
+        builder.addWidget(reset);
+        builder.addGuiEventListener(
+                new GPStructureJeiWidgets.Input(scene, candidates, materials, slider, reset));
+    }
+
+    @Override
+    public @NotNull ResourceLocation getRegistryName(GPStructureJeiRecipe recipe) {
+        return recipe.id();
+    }
+}
