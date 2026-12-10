@@ -1,5 +1,5 @@
 package net.fodoth.skina.goldenparadigm.registry;
-import net.fodoth.skina.goldenparadigm.api.ctm.CTConnectedBlock;
+import net.fodoth.skina.goldenparadigm.api.ctm.ICTConnectedBlock;
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBlock;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
@@ -39,7 +39,7 @@ public final class GPBlocks {
      * 全部机壳，顺序就是创造栏里的顺序：先是通用仓，然后是十五级电压机壳，最后是三种旧材质。
      *
      * <p>顺序只决定创造栏的排列。注册一种机壳依然是「实现
-     * {@link CTConnectedBlock}」就够了：模型包装与贴图解析看的是
+     * {@link ICTConnectedBlock}」就够了：模型包装与贴图解析看的是
      * 方块注册表，不是这张表。</p>
      *
      * <p>id 沿用旧模组是有意的，因为机壳绘制的贴图由 id 推导——

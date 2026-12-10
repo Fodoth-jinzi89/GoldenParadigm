@@ -7,7 +7,7 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.port.AbstractGPPortBE;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortGeneralStorage;
 import net.fodoth.skina.goldenparadigm.compat.thaumcraft.GPAspectName;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
-import net.fodoth.skina.goldenparadigm.util.GPEnergyFormat;
+import net.fodoth.skina.goldenparadigm.api.util.GPEnergyFormat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;

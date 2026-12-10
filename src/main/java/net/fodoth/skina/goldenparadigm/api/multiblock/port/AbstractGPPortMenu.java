@@ -39,7 +39,8 @@ public abstract class AbstractGPPortMenu extends AbstractContainerMenu {
     public static final int DATA_ACTIVE = 4;
     /** 总成在其频道中算作能量输入舱室时为 1。 */
     public static final int DATA_ENERGY_CHANNEL = 5;
-    private static final int DATA_COUNT = 6;
+    /** 包内可见：同包的 {@link GPPortSyncedData} 要用它确定槽位数。 */
+    static final int DATA_COUNT = 6;
 
     /** 面板尺寸，取自图集。面板在图集条带开始处结束。 */
     public static final int IMAGE_WIDTH = 210;
@@ -96,7 +97,8 @@ public abstract class AbstractGPPortMenu extends AbstractContainerMenu {
     private static final int OWN_SLOTS = 2;
 
     private final AbstractGPPortBE port;
-    private final boolean clientSide;
+    /** 包内可见：同包的 {@link GPPortSyncedData} 只在服务端作答。 */
+    final boolean clientSide;
     private final GPPortKind kind;
     private final ContainerData data;
 
@@ -107,7 +109,7 @@ public abstract class AbstractGPPortMenu extends AbstractContainerMenu {
         this.clientSide = inventory.player.level().isClientSide;
         this.kind = this.port != null ? this.port.kind() : kind;
 
-        this.data = new SyncedData();
+        this.data = new GPPortSyncedData(this);
         addDataSlots(this.data);
 
         // 工具与过滤槽位排在前面，这样无论玩家的槽位数是多少，它们的下标都固定不变。
@@ -143,43 +145,6 @@ public abstract class AbstractGPPortMenu extends AbstractContainerMenu {
     /** 客户端的替身，每个槽位一个，这样两者不会互相覆盖。 */
     private static final ItemStackHandler CLIENT_TOOL = new ItemStackHandler(1);
     private static final ItemStackHandler CLIENT_FILTER = new ItemStackHandler(1);
-
-    /**
-     * 菜单的跟踪数值。
-     *
-     * <p>只有服务端从实体作答。客户端那份实体副本不能用于此——它只会被告知物品堆叠和字段文本，
-     * 从不涉及流体或能量数量——所以服务端的数字由 {@link #set} 写入缓存，再由 {@link #get} 读回。</p>
-     */
-    private final class SyncedData implements ContainerData {
-
-        private final int[] cache = new int[DATA_COUNT];
-
-        @Override
-        public int get(int index) {
-            if (!AbstractGPPortMenu.this.clientSide) {
-                return switch (index) {
-                    case DATA_AMOUNT -> AbstractGPPortMenu.this.filled();
-                    case DATA_CAPACITY -> AbstractGPPortMenu.this.capacity();
-                    case DATA_RATE -> AbstractGPPortMenu.this.inputRate();
-                case DATA_SINGLE_CELL -> AbstractGPPortMenu.this.isSingleCellMode() ? 1 : 0;
-                case DATA_ACTIVE -> AbstractGPPortMenu.this.isActivePort() ? 1 : 0;
-                case DATA_ENERGY_CHANNEL -> AbstractGPPortMenu.this.portJoinsEnergyChannel() ? 1 : 0;
-                    default -> 0;
-                };
-            }
-            return this.cache[index];
-        }
-
-        @Override
-        public void set(int index, int value) {
-            this.cache[index] = value;
-        }
-
-        @Override
-        public int getCount() {
-            return DATA_COUNT;
-        }
-    }
 
     /** 在服务端解析方块实体；客户端返回 {@code null}。 */
     private static AbstractGPPortBE resolve(Inventory inventory, BlockPos pos) {
@@ -293,10 +258,10 @@ public abstract class AbstractGPPortMenu extends AbstractContainerMenu {
      * 同一个问题，但向服务端的实体询问。
      *
      * <p>与 {@link #joinsEnergyChannel()} 分开，因为后者读的是同步槽位，而那个槽位的填充正是靠询问
-     * 这个方法。在 {@link SyncedData#get} 里使用它会回调到它正在计算的那个槽位，并一直递归到栈耗尽——
+     * 这个方法。在 {@link GPPortSyncedData#get} 里使用它会回调到它正在计算的那个槽位，并一直递归到栈耗尽——
      * 这就是按下按钮会崩溃、而不只是显示错状态的原因。</p>
      */
-    private boolean portJoinsEnergyChannel() {
+    boolean portJoinsEnergyChannel() {
         return this.port == null || this.port.joinsEnergyChannel();
     }
 

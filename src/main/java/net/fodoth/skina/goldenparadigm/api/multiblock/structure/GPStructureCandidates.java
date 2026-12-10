@@ -1,6 +1,5 @@
 package net.fodoth.skina.goldenparadigm.api.multiblock.structure;
 
-import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -17,11 +16,17 @@ import java.util.List;
  *
  * <p>预览页的候选列表和多方块校验都从这里取，避免各写一份“什么算机壳、什么算端口”的推断。
  * 规则只有两条：{@code #tag} 取标签内容并把通用机壳排在最前，显式 id 就是那一个方块。</p>
+ *
+ * <p>命名空间写成这里的常量，而不是去读主模组类的 {@code MODID}：这样 api 包不依赖主模组类，
+ * 单独拿出来也能编译。它是模组的固定 id，改动只可能跟随模组 id 一起发生。</p>
  */
 public final class GPStructureCandidates {
 
+    /** 本模组命名空间；用于认出“通用机壳”这一格。 */
+    private static final String NAMESPACE = "goldenparadigm";
+
     private static final ResourceLocation SHELL =
-            ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID, "shell_pe");
+            ResourceLocation.fromNamespaceAndPath(NAMESPACE, "shell_pe");
 
     private GPStructureCandidates() {
     }

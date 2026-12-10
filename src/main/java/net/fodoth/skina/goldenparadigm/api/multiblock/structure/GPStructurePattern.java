@@ -40,15 +40,15 @@ import java.util.Set;
  *
  * <p>层自底向上、每层由北向南、每行由西向东，与玩家在结构文件里读到的顺序一致；
  * 匹配时只按主机自己的朝向展开一次，不做二十四朝向搜索。</p>
+ *
+ * <p>类本身不再标 {@code final}：它是下游会拿着到处传的结构模型，机器可以基于它派生
+ * “程序化生成的结构”之类。构造函数仍是 {@code private}（所有实例都来自 {@link #parse}），
+ * 要放开继承时把它改为 {@code protected} 即可，行为不变。</p>
  */
-public final class GPStructurePattern {
+public class GPStructurePattern {
 
     /** 通配符：匹配任意方块，且不计入机壳数量。 */
     public static final char ANY = 'o';
-
-    /** 我们自己坐标系里的主机格：列自西向东、层自底向上、行自北向南。 */
-    public record Master(int column, int layer, int row) {
-    }
 
     private final List<List<String>> layers;
     private final Map<Character, String> keys;
@@ -60,13 +60,13 @@ public final class GPStructurePattern {
      */
     private final Map<Character, String> states;
     private final char wildcard;
-    private final Master master;
+    private final GPStructureMaster master;
 
     private GPStructurePattern(List<List<String>> layers,
                              Map<Character, String> keys,
                              Map<Character, String> states,
                              char wildcard,
-                             Master master) {
+                             GPStructureMaster master) {
         this.layers = layers;
         this.keys = keys;
         this.states = states;
@@ -86,7 +86,7 @@ public final class GPStructurePattern {
         return layers.size();
     }
 
-    public Master master() {
+    public GPStructureMaster master() {
         return master;
     }
 
@@ -162,8 +162,8 @@ public final class GPStructurePattern {
         return value.charAt(0);
     }
 
-    private static Master locate(List<List<String>> layers, char symbol) {
-        Master found = null;
+    private static GPStructureMaster locate(List<List<String>> layers, char symbol) {
+        GPStructureMaster found = null;
         for (int layer = 0; layer < layers.size(); layer++) {
             List<String> rows = layers.get(layer);
             for (int row = 0; row < rows.size(); row++) {
@@ -176,7 +176,7 @@ public final class GPStructurePattern {
                             "the master block appears more than once; layer " + (layer + 1)
                                     + " row " + (row + 1) + " duplicates the earlier cell");
                 }
-                found = new Master(column, layer, row);
+                found = new GPStructureMaster(column, layer, row);
             }
         }
         if (found == null) {

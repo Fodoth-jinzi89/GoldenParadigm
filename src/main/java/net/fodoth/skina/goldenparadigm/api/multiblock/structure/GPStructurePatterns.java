@@ -2,7 +2,7 @@ package net.fodoth.skina.goldenparadigm.api.multiblock.structure;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
-import net.fodoth.skina.goldenparadigm.GoldenParadigm;
+import com.mojang.logging.LogUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -10,6 +10,7 @@ import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
 
 import java.io.BufferedReader;
 import java.util.LinkedHashMap;
@@ -21,23 +22,19 @@ import java.util.Map;
  * <p>服务端从 {@code data/<ns>/multiblock/structures} 读取，客户端从
  * {@code assets/<ns>/multiblock/structures} 读取；两边使用同一份解析器与同一张表。
  * 客户端那份只用于投影（第二阶段），服务端那份用于成型判定。</p>
+ *
+ * <p>日志取自 {@code LogUtils}，而不再经主模组类的 {@code LOGGER}：否则这个 api 类必须 import
+ * 主模组类，结构包也就跟着实现侧一起被拖进来了。日志前缀 {@code [GP-MB]} 保留，
+ * 无论在哪个 logger 名下，grep 起来仍是同一条线。</p>
  */
 public final class GPStructurePatterns {
 
     public static final String DIRECTORY = "multiblock/structures";
     private static final String SUFFIX = ".json";
 
-    /**
-     * 表与版本号的不可变快照。
-     *
-     * <p>两者必须一起换：分开写的话，读者可能拿到新表配旧版本号（或反过来），
-     * 主机就会漏掉一次重载。打包进一个 record 后，只剩一次 volatile 写。</p>
-     */
-    private record Snapshot(Map<ResourceLocation, GPStructurePattern> layouts, int version) {
-        static final Snapshot EMPTY = new Snapshot(Map.of(), 0);
-    }
+    private static final Logger LOGGER = LogUtils.getLogger();
 
-    private static volatile Snapshot snapshot = Snapshot.EMPTY;
+    private static volatile GPStructureSnapshot snapshot = GPStructureSnapshot.EMPTY;
 
     private GPStructurePatterns() {
     }
@@ -77,9 +74,9 @@ public final class GPStructurePatterns {
                 JsonElement root = JsonParser.parseReader(reader);
                 GPStructurePattern pattern = GPStructurePattern.parse(root);
                 loaded.put(id, pattern);
-                GoldenParadigm.LOGGER.info("[GP-MB] structure {}: {}", id, pattern.describe());
+                LOGGER.info("[GP-MB] structure {}: {}", id, pattern.describe());
             } catch (Exception error) {
-                GoldenParadigm.LOGGER.error("[GP-MB] failed to load structure {}", id, error);
+                LOGGER.error("[GP-MB] failed to load structure {}", id, error);
             }
         }
         return loaded;
@@ -92,7 +89,7 @@ public final class GPStructurePatterns {
      * 只做一次 volatile 读，所以不会阻塞它们。</p>
      */
     public static synchronized void install(@NotNull Map<ResourceLocation, GPStructurePattern> loaded) {
-        snapshot = new Snapshot(Map.copyOf(loaded), snapshot.version() + 1);
+        snapshot = new GPStructureSnapshot(Map.copyOf(loaded), snapshot.version() + 1);
     }
 
     @Nullable
@@ -104,26 +101,9 @@ public final class GPStructurePatterns {
         }
         String name = path.substring(prefix.length(), path.length() - SUFFIX.length());
         if (name.isEmpty() || name.contains("/")) {
-            GoldenParadigm.LOGGER.warn("[GP-MB] ignoring nested structure file {}", file);
+            LOGGER.warn("[GP-MB] ignoring nested structure file {}", file);
             return null;
         }
         return ResourceLocation.fromNamespaceAndPath(file.getNamespace(), name);
-    }
-
-    /** 服务端与客户端共用的 reload listener。 */
-    public static final class ReloadListener
-            extends SimplePreparableReloadListener<Map<ResourceLocation, GPStructurePattern>> {
-
-        @Override
-        protected @NotNull Map<ResourceLocation, GPStructurePattern> prepare(
-                @NotNull ResourceManager resourceManager, @NotNull ProfilerFiller profiler) {
-            return parseAll(resourceManager);
-        }
-
-        @Override
-        protected void apply(@NotNull Map<ResourceLocation, GPStructurePattern> loaded,
-                             @NotNull ResourceManager resourceManager, @NotNull ProfilerFiller profiler) {
-            install(loaded);
-        }
     }
 }

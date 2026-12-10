@@ -48,7 +48,7 @@ public final class GPRecipeMatcher {
         int[] used = new int[pool.size()];
 
         for (GPRecipeStack entry : inputs) {
-            if (entry.kind() != GPRecipeStack.Kind.ITEM || entry.anyComponents()) {
+            if (entry.kind() != GPRecipeStackKind.ITEM || entry.anyComponents()) {
                 continue;
             }
             if (!take(entry, multiplier, pool, used)) {
@@ -56,7 +56,7 @@ public final class GPRecipeMatcher {
             }
         }
         for (GPRecipeStack entry : inputs) {
-            if (entry.kind() != GPRecipeStack.Kind.ITEM || !entry.anyComponents()) {
+            if (entry.kind() != GPRecipeStackKind.ITEM || !entry.anyComponents()) {
                 continue;
             }
             if (!take(entry, multiplier, pool, used)) {
@@ -185,7 +185,7 @@ public final class GPRecipeMatcher {
     public static boolean matchesFluids(List<GPRecipeStack> inputs, long multiplier,
                                         List<FluidStack> pool) {
         for (GPRecipeStack entry : inputs) {
-            if (entry.kind() != GPRecipeStack.Kind.FLUID) {
+            if (entry.kind() != GPRecipeStackKind.FLUID) {
                 continue;
             }
             Fluid fluid = entry.fluid();
@@ -218,7 +218,7 @@ public final class GPRecipeMatcher {
     public static List<ItemStack> itemOutputs(List<GPRecipeStack> outputs) {
         List<ItemStack> stacks = new ArrayList<>();
         for (GPRecipeStack entry : outputs) {
-            if (entry.kind() != GPRecipeStack.Kind.ITEM) {
+            if (entry.kind() != GPRecipeStackKind.ITEM) {
                 continue;
             }
             ItemStack stack = entry.toItemStack();

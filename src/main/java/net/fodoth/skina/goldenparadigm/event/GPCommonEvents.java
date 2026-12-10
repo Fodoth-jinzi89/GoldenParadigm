@@ -1,4 +1,5 @@
 package net.fodoth.skina.goldenparadigm.event;
+import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureBuildResult;
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBE;
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBlock;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureOrientation;
@@ -133,7 +134,7 @@ public final class GPCommonEvents {
         Direction up = GPStructureOrientation.up(
                 state.getValue(AbstractGPHostBlock.FACING), state.getValue(AbstractGPHostBlock.ROLL));
 
-        GPStructureBuilder.Result result = GPStructureBuilder.build(
+        GPStructureBuildResult result = GPStructureBuilder.build(
                 level, pos, layout, forwards, up, state.getValue(AbstractGPHostBlock.MIRRORED), player);
         if (result.placed() > 0) {
             player.displayClientMessage(Component.translatable(

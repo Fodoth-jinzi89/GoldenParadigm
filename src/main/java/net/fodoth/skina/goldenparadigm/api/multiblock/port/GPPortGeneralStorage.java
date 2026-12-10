@@ -41,7 +41,7 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
  * <p>一个字节等于任意内容的一个单位——一个物品、一 mB 流体、一个 Mekanism 单位、一点源质——
  * 能量除外：能量按一千比一折算成字节，好让它的数字与其他种类并排，而不是把它们压成小数。</p>
  */
-public final class GPPortGeneralStorage {
+public class GPPortGeneralStorage {
 
     private final int typeBudget;
     /** 单个格子的容量，以字节计：该等级的预算分摊到各格。 */
@@ -112,7 +112,7 @@ public final class GPPortGeneralStorage {
                     }
                     // 最后才裁剪，此时布局已经决定该格子可以装这个种类：字节预算是部件自身的上限，
                     // 而整格模式允许一个种类一直用到它。
-                    long room = roomFor(Kind.ITEM, stack.getCount());
+                    long room = roomFor(GPPortGeneralStorageKind.ITEM, stack.getCount());
                     if (room <= 0) {
                         return stack;
                     }
@@ -150,7 +150,7 @@ public final class GPPortGeneralStorage {
         this.fluids = new GPPortFluidStorage(cells, this.cellBytes, this::spreadEverywhere);
         this.fluids.setChangedHook(changedHook);
         this.fluids.setQuota(() -> quota(1));
-        this.fluids.setRoom(wanted -> (int) this.roomFor(Kind.FLUID, wanted));
+        this.fluids.setRoom(wanted -> (int) this.roomFor(GPPortGeneralStorageKind.FLUID, wanted));
 
         // 能量不按字节预算确定大小：它必须给出与本等级专用能量端口相同的容量和速率，
         // 否则机器统计双舱室时会从总成读到一个与旁边舱室不同的数字。模式决定用表中的哪一半，
@@ -166,12 +166,12 @@ public final class GPPortGeneralStorage {
         this.chemicals = GPPortStorages.createChemical(cells, this.cellBytes,
                 this::spreadEverywhere, changedHook);
         GPPortStorages.setChemicalQuota(this.chemicals, () -> quota(2));
-        GPPortStorages.setChemicalRoom(this.chemicals, wanted -> this.roomFor(Kind.CHEMICAL, wanted));
+        GPPortStorages.setChemicalRoom(this.chemicals, wanted -> this.roomFor(GPPortGeneralStorageKind.CHEMICAL, wanted));
 
         this.essentia = GPPortStorages.createEssentia(cells, this.cellBytes,
                 this::spreadEverywhere, active, output, changedHook);
         GPPortStorages.setEssentiaQuota(this.essentia, () -> quota(3));
-        GPPortStorages.setEssentiaRoom(this.essentia, wanted -> (int) this.roomFor(Kind.ESSENTIA, wanted));
+        GPPortStorages.setEssentiaRoom(this.essentia, wanted -> (int) this.roomFor(GPPortGeneralStorageKind.ESSENTIA, wanted));
     }
 
     /**
@@ -199,11 +199,6 @@ public final class GPPortGeneralStorage {
         return splitMode() ? this.tier.generalCellsForKind(kindIndex) : this.totalCells;
     }
 
-    /** 以字节计数的四个种类，命名出来是为了能按种类询问预算。 */
-    private enum Kind {
-        ITEM, FLUID, CHEMICAL, ESSENTIA
-    }
-
     /**
      * 该种类还能取走多少 {@code wanted}，以字节计。
      *
@@ -211,7 +206,7 @@ public final class GPPortGeneralStorage {
      * 整格模式允许一个种类借用他人的份额——但最多也只是部件剩下的量，因此没有哪个种类能把总量
      * 推过预算。这就是开关的意义所在：不是让部件变大，只是换一种方式填满它。</p>
      */
-    private long roomFor(Kind kind, long wanted) {
+    private long roomFor(GPPortGeneralStorageKind kind, long wanted) {
         if (wanted <= 0) {
             return 0L;
         }
@@ -223,7 +218,7 @@ public final class GPPortGeneralStorage {
     }
 
     /** 某个种类已占用的字节数。 */
-    private long used(Kind kind) {
+    private long used(GPPortGeneralStorageKind kind) {
         return switch (kind) {
             case ITEM -> itemBytes();
             case FLUID -> this.fluids.totalAmount();

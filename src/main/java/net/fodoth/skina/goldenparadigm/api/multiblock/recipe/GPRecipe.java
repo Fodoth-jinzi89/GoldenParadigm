@@ -1,6 +1,4 @@
 package net.fodoth.skina.goldenparadigm.api.multiblock.recipe;
-import net.fodoth.skina.goldenparadigm.registry.GPRecipeTypes;
-import net.fodoth.skina.goldenparadigm.registry.GPRecipeSerializers;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
@@ -65,24 +63,14 @@ public class GPRecipe implements IGPRecipe {
     /** 通配模式：带此模式的配方在任何端口模式下都可运行。 */
     public static final int ANY_MODE = 0;
 
-    @SuppressWarnings("unused")
-    public GPRecipe(List<GPRecipeStack> inputs,
-                    List<GPRecipeStack> outputs,
-                    int processingTime,
-                    int energyPerTick) {
-        this(inputs, outputs, processingTime, energyPerTick, ANY_MODE,
-                GPRecipeTypes.CHEMICAL_REACTION.get(), GPRecipeSerializers.CHEMICAL_REACTION.get());
-    }
-
-    public GPRecipe(List<GPRecipeStack> inputs,
-                    List<GPRecipeStack> outputs,
-                    int processingTime,
-                    int energyPerTick,
-                    int mode) {
-        this(inputs, outputs, processingTime, energyPerTick, mode,
-                GPRecipeTypes.CHEMICAL_REACTION.get(), GPRecipeSerializers.CHEMICAL_REACTION.get());
-    }
-
+    /**
+     * 唯一构造入口：类型与序列化器都由调用方带入。
+     *
+     * <p>曾经另有两个便利构造，它们在内部去取 {@code GPRecipeTypes} / {@code GPRecipeSerializers}，
+     * 于是本类必须 import 注册表包——一个纯数据类被迫依赖实现侧。既然全仓没有一处调用它们
+     * （配方只经 {@link GPRecipeSerializer} 解析出来），那两个构造与注册表依赖一并删除；类型与序列化器
+     * 本来就只能由注册它们的人给出，写死答案只会让高级配方声称自己属于基础序列化器。</p>
+     */
     public GPRecipe(List<GPRecipeStack> inputs,
                     List<GPRecipeStack> outputs,
                     int processingTime,
@@ -132,7 +120,7 @@ public class GPRecipe implements IGPRecipe {
     @Override
     public List<ItemStack> getItemInputs() {
         return this.inputs.stream()
-                .filter(stack -> stack.kind() == GPRecipeStack.Kind.ITEM)
+                .filter(stack -> stack.kind() == GPRecipeStackKind.ITEM)
                 .map(GPRecipeStack::toItemStack)
                 .toList();
     }
@@ -140,7 +128,7 @@ public class GPRecipe implements IGPRecipe {
     @Override
     public List<FluidStack> getFluidInputs() {
         return this.inputs.stream()
-                .filter(stack -> stack.kind() == GPRecipeStack.Kind.FLUID)
+                .filter(stack -> stack.kind() == GPRecipeStackKind.FLUID)
                 .map(GPRecipeStack::toFluidStack)
                 .toList();
     }
@@ -148,7 +136,7 @@ public class GPRecipe implements IGPRecipe {
     @Override
     public List<ItemStack> getItemOutputs() {
         return this.outputs.stream()
-                .filter(stack -> stack.kind() == GPRecipeStack.Kind.ITEM)
+                .filter(stack -> stack.kind() == GPRecipeStackKind.ITEM)
                 .map(GPRecipeStack::toItemStack)
                 .toList();
     }
@@ -156,7 +144,7 @@ public class GPRecipe implements IGPRecipe {
     @Override
     public List<FluidStack> getFluidOutputs() {
         return this.outputs.stream()
-                .filter(stack -> stack.kind() == GPRecipeStack.Kind.FLUID)
+                .filter(stack -> stack.kind() == GPRecipeStackKind.FLUID)
                 .map(GPRecipeStack::toFluidStack)
                 .toList();
     }
@@ -176,7 +164,7 @@ public class GPRecipe implements IGPRecipe {
     public @NotNull NonNullList<Ingredient> getIngredients() {
         NonNullList<Ingredient> ingredients = NonNullList.create();
         for (GPRecipeStack stack : this.inputs) {
-            if (stack.kind() != GPRecipeStack.Kind.ITEM) {
+            if (stack.kind() != GPRecipeStackKind.ITEM) {
                 continue;
             }
             ItemStack item = stack.toItemStack();
@@ -204,7 +192,7 @@ public class GPRecipe implements IGPRecipe {
     @Override
     public @NotNull ItemStack assemble(GPRecipeInput input, HolderLookup.Provider registries) {
         return this.outputs.stream()
-                .filter(stack -> stack.kind() == GPRecipeStack.Kind.ITEM)
+                .filter(stack -> stack.kind() == GPRecipeStackKind.ITEM)
                 .map(GPRecipeStack::toItemStack)
                 .findFirst()
                 .orElse(ItemStack.EMPTY);
@@ -223,73 +211,5 @@ public class GPRecipe implements IGPRecipe {
     @Override
     public @NotNull RecipeType<?> getType() {
         return this.type;
-    }
-
-    /**
-     * 数据包结构：{@code inputs}、{@code outputs}、{@code processing_time}、{@code energy_per_tick}、{@code mode}。
-     *
-     * <p>每个配方类型一个实例：解析时拿不到上下文，类型只能来自实例。两个注册表各用自己的类型构造。
-     */
-    public static final class Serializer implements RecipeSerializer<GPRecipe> {
-
-        private final RecipeType<?> type;
-
-        private final MapCodec<GPRecipe> codec;
-
-        private final StreamCodec<RegistryFriendlyByteBuf, GPRecipe> streamCodec;
-
-        public Serializer(RecipeType<?> type) {
-            this.type = type;
-
-            this.codec = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                    GPRecipeStack.CODEC.listOf()
-                            .fieldOf("inputs").forGetter(GPRecipe::inputs),
-                    GPRecipeStack.CODEC.listOf()
-                            .optionalFieldOf("outputs", List.of())
-                            .forGetter(GPRecipe::outputs),
-                    Codec.INT.optionalFieldOf("processing_time", 40)
-                            .forGetter(GPRecipe::getProcessingTime),
-                    Codec.INT.optionalFieldOf("energy_per_tick", 0)
-                            .forGetter(GPRecipe::getEnergyPerTick),
-                    Codec.INT.optionalFieldOf("mode", GPRecipe.ANY_MODE)
-                            .forGetter(GPRecipe::mode)
-            ).apply(instance, (inputs, outputs, time, energy, mode) ->
-                    new GPRecipe(inputs, outputs, time, energy, mode, type, this)));
-
-            // 线路上不携带类型：配方只会发往已经注册了同一类型的客户端，编码它的实例知道是哪个。
-            this.streamCodec = new StreamCodec<>() {
-                @Override
-                public @NotNull GPRecipe decode(@NotNull RegistryFriendlyByteBuf buffer) {
-                    List<GPRecipeStack> inputs = buffer.readList(GPRecipeStack.STREAM_CODEC);
-                    List<GPRecipeStack> outputs = buffer.readList(GPRecipeStack.STREAM_CODEC);
-                    return new GPRecipe(inputs, outputs,
-                            buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(),
-                            type, Serializer.this);
-                }
-
-                @Override
-                public void encode(@NotNull RegistryFriendlyByteBuf buffer, @NotNull GPRecipe recipe) {
-                    buffer.writeCollection(recipe.inputs(), GPRecipeStack.STREAM_CODEC);
-                    buffer.writeCollection(recipe.outputs(), GPRecipeStack.STREAM_CODEC);
-                    buffer.writeVarInt(recipe.getProcessingTime());
-                    buffer.writeVarInt(recipe.getEnergyPerTick());
-                    buffer.writeVarInt(recipe.mode());
-                }
-            };
-        }
-
-        @Override
-        public @NotNull MapCodec<GPRecipe> codec() {
-            return this.codec;
-        }
-
-        @Override
-        public @NotNull StreamCodec<RegistryFriendlyByteBuf, GPRecipe> streamCodec() {
-            return this.streamCodec;
-        }
-
-        public RecipeType<?> getType() {
-            return type;
-        }
     }
 }

@@ -1,4 +1,5 @@
 package net.fodoth.skina.goldenparadigm.compat.emi.structure;
+import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureMaster;
 
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureCandidates;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePattern;
@@ -94,7 +95,7 @@ public final class GPStructureModel {
         if (cells.isEmpty()) {
             return null;
         }
-        GPStructurePattern.Master master = pattern.master();
+        GPStructureMaster master = pattern.master();
         return new GPStructureModel(cells,
                 new BlockPos(master.column(), master.layer(), master.row()),
                 pattern.width(), pattern.height(), pattern.depth());

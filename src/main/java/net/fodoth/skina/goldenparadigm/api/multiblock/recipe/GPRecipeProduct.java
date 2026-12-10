@@ -12,24 +12,12 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class GPRecipeProduct {
 
-    /** 反应的一项输出，附单次合成的产量。 */
-    public record Line(GPRecipeStack stack, long amountPerCraft, int processingTime) {
-
-        /** 每秒产量，由单次产量与合成耗时换算。 */
-        public double perSecond() {
-            if (this.processingTime <= 0) {
-                return 0.0D;
-            }
-            return this.amountPerCraft * 20.0D / this.processingTime;
-        }
-    }
-
-    private static final Map<Long, List<Line>> PRODUCTS = new ConcurrentHashMap<>();
+    private static final Map<Long, List<GPRecipeProductLine>> PRODUCTS = new ConcurrentHashMap<>();
 
     private GPRecipeProduct() {
     }
 
-    public static void put(long pos, List<Line> lines) {
+    public static void put(long pos, List<GPRecipeProductLine> lines) {
         if (lines.isEmpty()) {
             PRODUCTS.remove(pos);
         } else {
@@ -37,7 +25,7 @@ public final class GPRecipeProduct {
         }
     }
 
-    public static List<Line> get(long pos) {
+    public static List<GPRecipeProductLine> get(long pos) {
         return PRODUCTS.getOrDefault(pos, List.of());
     }
 }

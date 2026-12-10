@@ -1,8 +1,7 @@
 package net.fodoth.skina.goldenparadigm.api.multiblock.host;
 
 import com.mojang.serialization.MapCodec;
-import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.api.ctm.CTConnectedBlock;
+import net.fodoth.skina.goldenparadigm.api.ctm.ICTConnectedBlock;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureOrientation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -49,7 +48,7 @@ import java.util.function.Supplier;
  * 给出结构 id、方块实体工厂与机壳。{@code FACING} 覆盖六个方向，{@code ROLL} 表示正面
  * 绕自身法线的四分之一转。</p>
  */
-public class AbstractGPHostBlock extends BaseEntityBlock implements CTConnectedBlock {
+public class AbstractGPHostBlock extends BaseEntityBlock implements ICTConnectedBlock {
 
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
     public static final BooleanProperty MIRRORED = BooleanProperty.create("mirrored");
@@ -60,6 +59,14 @@ public class AbstractGPHostBlock extends BaseEntityBlock implements CTConnectedB
 
     private static final TagKey<Item> WRENCH =
             TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "tools/wrench"));
+
+    /**
+     * 本模组 id 的本地副本。
+     *
+     * <p>刻意不引用 {@code GoldenParadigm.MODID}：那是实现层的入口类，api 包一旦 import 它，
+     * api 就再也无法脱离实现层编译或复用。值必须与 {@code neoforge.mods.toml} 里的 modid 一致。</p>
+     */
+    private static final String MODID = "goldenparadigm";
 
     /** 本机装配的结构，相对于 {@code data/<命名空间>/multiblock}。 */
     private final String structurePath;
@@ -94,7 +101,7 @@ public class AbstractGPHostBlock extends BaseEntityBlock implements CTConnectedB
     /** 主机投影与建造所用的结构文件；路径不是合法资源位置时为 {@code null}。 */
     @Nullable
     public ResourceLocation structureId() {
-        return ResourceLocation.tryBuild(GoldenParadigm.MODID, this.structurePath);
+        return ResourceLocation.tryBuild(MODID, this.structurePath);
     }
 
     @Override

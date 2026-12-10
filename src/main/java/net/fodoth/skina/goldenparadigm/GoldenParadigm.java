@@ -1,4 +1,5 @@
 package net.fodoth.skina.goldenparadigm;
+import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureReloadListener;
 
 import com.mojang.logging.LogUtils;
 import net.fodoth.skina.goldenparadigm.config.GPConfigScreen;
@@ -12,8 +13,12 @@ import net.fodoth.skina.goldenparadigm.registry.GPMenus;
 import net.fodoth.skina.goldenparadigm.registry.GPRecipeSerializers;
 import net.fodoth.skina.goldenparadigm.registry.GPRecipeTypes;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePatterns;
-import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortCapabilities;
-import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortEssentiaEndpointProvider;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortAmounts;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortStorages;
+import net.fodoth.skina.goldenparadigm.impl.common.port.GPAe2AmountFormatter;
+import net.fodoth.skina.goldenparadigm.impl.common.port.GPPortCapabilities;
+import net.fodoth.skina.goldenparadigm.impl.common.port.GPPortEssentiaEndpointProvider;
+import net.fodoth.skina.goldenparadigm.impl.common.port.GPPortStorageBackendImpl;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
@@ -36,6 +41,11 @@ public class GoldenParadigm {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public GoldenParadigm(IEventBus modEventBus, ModContainer container) {
+        // 可选 mod 的端口存储与数量格式化由实现侧提供，api 只留中立接口。
+        // 在这里、任何端口方块实体被创建之前装好；两者都只是替换一个引用，重复安装无副作用。
+        GPPortStorages.installBackend(new GPPortStorageBackendImpl());
+        GPPortAmounts.installFormatter(new GPAe2AmountFormatter());
+
         container.registerConfig(ModConfig.Type.COMMON, GPMultiblockConfig.SPEC);
         if (FMLEnvironment.dist.isClient()
                 && ModList.get().isLoaded("cloth_config")) {
@@ -62,7 +72,7 @@ public class GoldenParadigm {
                 GPConfigState.setReady());
 
         NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) ->
-                event.addListener(new GPStructurePatterns.ReloadListener()));
+                event.addListener(new GPStructureReloadListener()));
         if (FMLEnvironment.dist.isClient()) {
             modEventBus.addListener(GoldenParadigm::registerClientReloadListeners);
         }
@@ -79,6 +89,6 @@ public class GoldenParadigm {
 
     private static void registerClientReloadListeners(
             RegisterClientReloadListenersEvent event) {
-        event.registerReloadListener(new GPStructurePatterns.ReloadListener());
+        event.registerReloadListener(new GPStructureReloadListener());
     }
 }

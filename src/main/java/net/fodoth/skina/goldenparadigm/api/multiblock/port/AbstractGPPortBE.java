@@ -1,4 +1,5 @@
 package net.fodoth.skina.goldenparadigm.api.multiblock.port;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStackKind;
 
 
 import net.minecraft.core.BlockPos;
@@ -1167,21 +1168,21 @@ public abstract class AbstractGPPortBE extends BlockEntity
      * 收敛为它本身——存下的值随后被窗口回显，所以打错的字段会显示出修正结果，而不是一边悄悄按通配符
      * 工作、一边仍读起来像别的东西。</p>
      */
-    public void setText(Field field, String value) {
+    public void setText(GPPortField field, String value) {
         // 运行期间对频道的修改会被拒绝而不是应用：合成本是按端口当时的状态匹配的，
         // 此刻重新编组会把它的产物改投别处。
-        if (field == Field.CHANNEL && this.channelLocked) {
+        if (field == GPPortField.CHANNEL && this.channelLocked) {
             return;
         }
         String text = value.length() > TEXT_LIMIT ? value.substring(0, TEXT_LIMIT) : value;
-        if (field == Field.NAME) {
+        if (field == GPPortField.NAME) {
             // 名称不是自由计数器：它是端口的身份，所以空输入框是把默认措辞放回去，
             // 而不是让端口没有名字。
             this.customName = text.isBlank() ? null : Component.literal(text);
             onContentChanged();
             return;
         }
-        if (field == Field.CHANNEL) {
+        if (field == GPPortField.CHANNEL) {
             text = GPPortChannels.normalise(text);
         }
         switch (field) {
@@ -1235,14 +1236,6 @@ public abstract class AbstractGPPortBE extends BlockEntity
         return GPPortChannels.joins(this.channel, channel);
     }
 
-    /** 这三个自由输入框之一。 */
-    public enum Field {
-        NAME,
-        MODE,
-        CHANNEL,
-        PRIORITY
-    }
-
     /**
      * 这个端口当前持有的内容，以窗口可以列出的反应堆叠表示。
      *
@@ -1278,7 +1271,7 @@ public abstract class AbstractGPPortBE extends BlockEntity
                     if (stack.isEmpty()) {
                         continue;
                     }
-                    rows.add(new GPRecipeStack(GPRecipeStack.Kind.FLUID,
+                    rows.add(new GPRecipeStack(GPRecipeStackKind.FLUID,
                             BuiltInRegistries.FLUID.getKey(stack.getFluid()),
                             stack.getAmount(), null));
                 }
@@ -1302,7 +1295,7 @@ public abstract class AbstractGPPortBE extends BlockEntity
                         if (stack.isEmpty()) {
                             continue;
                         }
-                        rows.add(new GPRecipeStack(GPRecipeStack.Kind.FLUID,
+                        rows.add(new GPRecipeStack(GPRecipeStackKind.FLUID,
                                 BuiltInRegistries.FLUID.getKey(stack.getFluid()),
                                 stack.getAmount(), null));
                     }

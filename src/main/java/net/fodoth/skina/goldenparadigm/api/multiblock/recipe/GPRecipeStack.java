@@ -45,21 +45,8 @@ import java.util.stream.Stream;
  * 相当于催化剂。在输出端它决定该条目是否产出。掷点每次运行一次并覆盖其所有份数，这正是让一个批次
  * 不至于变成 100 次独立赌博的原因。</p>
  */
-public record GPRecipeStack(Kind kind, ResourceLocation id, long amount,
+public record GPRecipeStack(GPRecipeStackKind kind, ResourceLocation id, long amount,
                             @Nullable CompoundTag tag, double chance) {
-
-    public enum Kind {
-        ITEM,
-        FLUID,
-        CHEMICAL,
-        /**
-         * 神秘要素。
-         *
-         * <p>追加在末尾而非插入：序数由线路编解码器写出，重排会让旧版本客户端误读每一个条目。</p>
-         */
-        ESSENTIA,
-        AE
-    }
 
     private static final String FIELD_ITEM = "item";
     private static final String FIELD_FLUID = "fluid";
@@ -112,16 +99,16 @@ public record GPRecipeStack(Kind kind, ResourceLocation id, long amount,
         @Override
         public <T> DataResult<GPRecipeStack> decode(DynamicOps<T> ops, MapLike<T> input) {
             if (input.get(FIELD_ITEM) != null) {
-                return decodeSimple(ops, input.get(FIELD_ITEM), input, Kind.ITEM);
+                return decodeSimple(ops, input.get(FIELD_ITEM), input, GPRecipeStackKind.ITEM);
             }
             if (input.get(FIELD_FLUID) != null) {
-                return decodeSimple(ops, input.get(FIELD_FLUID), input, Kind.FLUID);
+                return decodeSimple(ops, input.get(FIELD_FLUID), input, GPRecipeStackKind.FLUID);
             }
             if (input.get(FIELD_CHEMICAL) != null) {
-                return decodeSimple(ops, input.get(FIELD_CHEMICAL), input, Kind.CHEMICAL);
+                return decodeSimple(ops, input.get(FIELD_CHEMICAL), input, GPRecipeStackKind.CHEMICAL);
             }
             if (input.get(FIELD_ESSENTIA) != null) {
-                return decodeSimple(ops, input.get(FIELD_ESSENTIA), input, Kind.ESSENTIA);
+                return decodeSimple(ops, input.get(FIELD_ESSENTIA), input, GPRecipeStackKind.ESSENTIA);
             }
             if (input.get(FIELD_AE) != null) {
                 return decodeAe(ops, input.get(FIELD_AE));
@@ -131,9 +118,9 @@ public record GPRecipeStack(Kind kind, ResourceLocation id, long amount,
         }
 
         private <T> DataResult<GPRecipeStack> decodeSimple(
-                DynamicOps<T> ops, T idElement, MapLike<T> input, Kind kind) {
+                DynamicOps<T> ops, T idElement, MapLike<T> input, GPRecipeStackKind kind) {
             // 物品以整件计数，故读 "count"；大批量种类读 "amount"。
-            boolean counted = kind == Kind.ITEM;
+            boolean counted = kind == GPRecipeStackKind.ITEM;
             long fallback = counted ? 1L : 1000L;
             T sizeElement = input.get(counted ? FIELD_COUNT : FIELD_AMOUNT);
 
@@ -147,11 +134,11 @@ public record GPRecipeStack(Kind kind, ResourceLocation id, long amount,
             if (value == null) {
                 return DataResult.error(() -> "reaction stack names an invalid id");
             }
-            if (kind == Kind.ITEM && BuiltInRegistries.ITEM
+            if (kind == GPRecipeStackKind.ITEM && BuiltInRegistries.ITEM
                     .getOptional(value).isEmpty()) {
                 return DataResult.error(() -> "reaction names unknown item " + value);
             }
-            if (kind == Kind.FLUID && BuiltInRegistries.FLUID
+            if (kind == GPRecipeStackKind.FLUID && BuiltInRegistries.FLUID
                     .getOptional(value).isEmpty()) {
                 return DataResult.error(() -> "reaction names unknown fluid " + value);
             }
@@ -200,7 +187,7 @@ public record GPRecipeStack(Kind kind, ResourceLocation id, long amount,
                 long size = tag1.contains(FIELD_AMOUNT) ? tag1.getLong(FIELD_AMOUNT) : 1L;
                 double chance = tag1.contains(FIELD_CHANCE) ? tag1.getDouble(FIELD_CHANCE) : 1.0D;
                 return DataResult.success(new GPRecipeStack(
-                        Kind.AE, AE_PLACEHOLDER_ID, Math.max(1L, size), tag1.getCompound(FIELD_KEY),
+                        GPRecipeStackKind.AE, AE_PLACEHOLDER_ID, Math.max(1L, size), tag1.getCompound(FIELD_KEY),
                         chance));
             });
         }
@@ -267,7 +254,7 @@ public record GPRecipeStack(Kind kind, ResourceLocation id, long amount,
             new StreamCodec<>() {
                 @Override
                 public @NotNull GPRecipeStack decode(FriendlyByteBuf buffer) {
-                    Kind kind = buffer.readEnum(Kind.class);
+                    GPRecipeStackKind kind = buffer.readEnum(GPRecipeStackKind.class);
                     ResourceLocation id = buffer.readResourceLocation();
                     long amount = buffer.readVarLong();
                     CompoundTag tag = buffer.readNbt();
@@ -302,14 +289,14 @@ public record GPRecipeStack(Kind kind, ResourceLocation id, long amount,
     }
 
     /** 必定参与的条目，也就是概率字段出现之前所有调用方使用的形状。 */
-    public GPRecipeStack(Kind kind, ResourceLocation id, long amount,
+    public GPRecipeStack(GPRecipeStackKind kind, ResourceLocation id, long amount,
                          @Nullable CompoundTag tag) {
         this(kind, id, amount, tag, 1.0D);
     }
 
     /** 该栈点名的物品；属于其他种类或 id 未知时返回 {@code null}。 */
     public Item item() {
-        if (this.kind != Kind.ITEM) {
+        if (this.kind != GPRecipeStackKind.ITEM) {
             return null;
         }
         return BuiltInRegistries.ITEM.getOptional(this.id).orElse(null);
@@ -321,7 +308,7 @@ public record GPRecipeStack(Kind kind, ResourceLocation id, long amount,
      * <p>非物品种类永远为假：它们没有可忽略的组件。</p>
      */
     public boolean anyComponents() {
-        return this.kind == Kind.ITEM
+        return this.kind == GPRecipeStackKind.ITEM
                 && this.tag != null
                 && this.tag.getBoolean(TAG_ANY_COMPONENTS);
     }
@@ -347,12 +334,12 @@ public record GPRecipeStack(Kind kind, ResourceLocation id, long amount,
      * <p>以不带命名空间的 path 存在 id 字段里：要素不是注册表条目，裸标签是神秘模组给它的唯一名字。</p>
      */
     public String essentiaTag() {
-        return this.kind == Kind.ESSENTIA ? this.id.getPath() : null;
+        return this.kind == GPRecipeStackKind.ESSENTIA ? this.id.getPath() : null;
     }
 
     /** 由神秘要素标签构造一个要素条目。 */
     public static GPRecipeStack essentia(String tag, int amount) {
-        return new GPRecipeStack(Kind.ESSENTIA,
+        return new GPRecipeStack(GPRecipeStackKind.ESSENTIA,
                 ResourceLocation.fromNamespaceAndPath("thaumcraft", tag),
                 amount, null);
     }
@@ -366,7 +353,7 @@ public record GPRecipeStack(Kind kind, ResourceLocation id, long amount,
     public static GPRecipeStack item(ItemStack stack) {
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
         CompoundTag components = componentsOf(stack);
-        return new GPRecipeStack(Kind.ITEM, id, stack.getCount(), components);
+        return new GPRecipeStack(GPRecipeStackKind.ITEM, id, stack.getCount(), components);
     }
 
     /**
@@ -393,7 +380,7 @@ public record GPRecipeStack(Kind kind, ResourceLocation id, long amount,
 
     /** 该栈点名的流体；属于其他种类或 id 未知时返回 {@code null}。 */
     public Fluid fluid() {
-        if (this.kind != Kind.FLUID) {
+        if (this.kind != GPRecipeStackKind.FLUID) {
             return null;
         }
         return BuiltInRegistries.FLUID.getOptional(this.id).orElse(null);

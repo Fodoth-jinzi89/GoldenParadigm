@@ -1,4 +1,5 @@
 package net.fodoth.skina.goldenparadigm.compat.jade;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStackKind;
 
 import mekanism.api.MekanismAPI;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
@@ -8,8 +9,8 @@ import net.fodoth.skina.goldenparadigm.impl.common.host.inventory.GPMultiblockMe
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.GPHostStatus;
 import net.fodoth.skina.goldenparadigm.compat.thaumcraft.GPAspectName;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
-import net.fodoth.skina.goldenparadigm.util.GPDurationFormat;
-import net.fodoth.skina.goldenparadigm.util.GPEnergyFormat;
+import net.fodoth.skina.goldenparadigm.api.util.GPDurationFormat;
+import net.fodoth.skina.goldenparadigm.api.util.GPEnergyFormat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -336,8 +337,8 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
             return Component.literal("").append(name).append(" " + size + " mB");
         }
         if (GPReactorJadeProvider.KIND_NAMED.equals(kind)) {
-            GPRecipeStack.Kind real = realKindOf(entry);
-            if (real == GPRecipeStack.Kind.CHEMICAL) {
+            GPRecipeStackKind real = realKindOf(entry);
+            if (real == GPRecipeStackKind.CHEMICAL) {
                 return Component.literal("").append(name).append(" " + size + " mB");
             }
             return Component.literal("").append(name).append(" " + size);
@@ -358,8 +359,8 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
             var item = BuiltInRegistries.ITEM.getOptional(id).orElse(null);
             return item == null ? null : new ItemStack(item).getHoverName();
         }
-        GPRecipeStack.Kind real = realKindOf(entry);
-        if (real == GPRecipeStack.Kind.CHEMICAL) {
+        GPRecipeStackKind real = realKindOf(entry);
+        if (real == GPRecipeStackKind.CHEMICAL) {
             try {
                 var holder = MekanismAPI.CHEMICAL_REGISTRY.getHolder(id).orElse(null);
                 if (holder != null) {
@@ -384,7 +385,7 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
         if (!ModList.get().isLoaded("emi")) {
             return null;
         }
-        GPRecipeStack.Kind kind = realKindOf(entry);
+        GPRecipeStackKind kind = realKindOf(entry);
         GPRecipeStack stack = new GPRecipeStack(kind, id, 1L, null);
         var level = Minecraft.getInstance().level;
         var ingredient = GPEmiStacks
@@ -392,13 +393,13 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
         return ingredient == null ? null : new GPEmiJadeElement(ingredient, 1.0F);
     }
 
-    private static GPRecipeStack.Kind realKindOf(CompoundTag entry) {
+    private static GPRecipeStackKind realKindOf(CompoundTag entry) {
         String name = entry.getString(GPReactorJadeProvider.PRODUCT_REAL_KIND);
-        for (GPRecipeStack.Kind kind : GPRecipeStack.Kind.values()) {
+        for (GPRecipeStackKind kind : GPRecipeStackKind.values()) {
             if (kind.name().equals(name)) {
                 return kind;
             }
         }
-        return GPRecipeStack.Kind.CHEMICAL;
+        return GPRecipeStackKind.CHEMICAL;
     }
 }

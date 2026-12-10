@@ -1,4 +1,5 @@
 package net.fodoth.skina.goldenparadigm.network.packet;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortField;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.AbstractGPPortBE;
@@ -19,7 +20,7 @@ import org.jetbrains.annotations.NotNull;
  *
  * <p>服务端会重新校验一切。文本框自己的长度限制是给玩家的便利，不是保证——改过的客户端能发任意字符串。</p>
  */
-public record C2SPortTextPacket(BlockPos pos, AbstractGPPortBE.Field field, String value)
+public record C2SPortTextPacket(BlockPos pos, GPPortField field, String value)
         implements CustomPacketPayload {
 
     public static final Type<C2SPortTextPacket> TYPE =
@@ -34,8 +35,8 @@ public record C2SPortTextPacket(BlockPos pos, AbstractGPPortBE.Field field, Stri
                 @Override
                 public C2SPortTextPacket decode(FriendlyByteBuf buffer) {
                     BlockPos pos = buffer.readBlockPos();
-                    AbstractGPPortBE.Field field =
-                            buffer.readEnum(AbstractGPPortBE.Field.class);
+                    GPPortField field =
+                            buffer.readEnum(GPPortField.class);
                     String value = buffer.readUtf(AbstractGPPortBE.TEXT_LIMIT);
                     return new C2SPortTextPacket(pos, field, value);
                 }

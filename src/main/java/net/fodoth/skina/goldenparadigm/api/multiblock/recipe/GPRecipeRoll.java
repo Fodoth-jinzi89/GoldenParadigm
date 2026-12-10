@@ -194,9 +194,9 @@ public final class GPRecipeRoll {
         List<GPRecipeStack> stacks = new ArrayList<>(list.size());
         for (int index = 0; index < list.size(); index++) {
             CompoundTag tag = list.getCompound(index);
-            GPRecipeStack.Kind kind;
+            GPRecipeStackKind kind;
             try {
-                kind = GPRecipeStack.Kind.valueOf(tag.getString("kind"));
+                kind = GPRecipeStackKind.valueOf(tag.getString("kind"));
             } catch (IllegalArgumentException unknown) {
                 continue;
             }

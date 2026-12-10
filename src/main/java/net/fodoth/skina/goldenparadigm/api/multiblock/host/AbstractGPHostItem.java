@@ -84,27 +84,9 @@ public abstract class AbstractGPHostItem extends BlockItem {
     /** 缩进，让结构块读起来是从属于上一行的。 */
     private static final String INDENT = "    ";
 
-    /**
-     * 结构清单里的一行。
-     *
-     * @param minimum 最少数量；0 表示可以没有
-     * @param nameKey 这一行的名称键
-     */
-    public record Part(int minimum, String nameKey) {
-    }
-
-    /**
-     * 一个等级的作品清单。
-     *
-     * <p>用 record 把一组数字绑在一起：两个等级的机器不必在七个钩子上逐个回答“你问的是哪个等级”。</p>
-     */
-    public record Shape(int tier, int sizeX, int sizeY, int sizeZ, int controller,
-                        int coils, int shells, int extra, List<Part> parts) {
-    }
-
     /** 某个等级的清单；默认由各钩子拼出，单等级机器无需覆写。 */
-    protected Shape shapeOf(int tier) {
-        return new Shape(tier, sizeX(), sizeY(), sizeZ(), controllerLayer(),
+    protected GPHostItemShape shapeOf(int tier) {
+        return new GPHostItemShape(tier, sizeX(), sizeY(), sizeZ(), controllerLayer(),
                 coilCount(), MIN_SHELLS, 0, parts());
     }
 
@@ -124,14 +106,14 @@ public abstract class AbstractGPHostItem extends BlockItem {
     private static final String DEFAULT_CASING = "block.goldenparadigm.shell_pe";
 
     /** 结构清单里按阅读顺序列出的部件。 */
-    protected List<Part> parts() {
+    protected List<GPHostItemPart> parts() {
         return List.of(
                 // 方块自己的名字恰好就是结构行要说的内容，不必再写一份“PE 机壳”。
-                new Part(MIN_SHELLS, this.casingKey),
+                new GPHostItemPart(MIN_SHELLS, this.casingKey),
                 // 按角色列一行，而不是每种方块一行：同一面墙接受该方向的任意端口。
-                new Part(0, "tooltip.goldenparadigm.chemical_reactor.part.input_any"),
-                new Part(0, "tooltip.goldenparadigm.chemical_reactor.part.output_any"),
-                new Part(0, "tooltip.goldenparadigm.chemical_reactor.part.energy_input"));
+                new GPHostItemPart(0, "tooltip.goldenparadigm.chemical_reactor.part.input_any"),
+                new GPHostItemPart(0, "tooltip.goldenparadigm.chemical_reactor.part.output_any"),
+                new GPHostItemPart(0, "tooltip.goldenparadigm.chemical_reactor.part.energy_input"));
     }
 
     protected String kindKey() {
@@ -180,7 +162,7 @@ public abstract class AbstractGPHostItem extends BlockItem {
     }
 
     private void addStructure(ItemStack stack, List<Component> tooltip) {
-        Shape shape = shapeOf(previewTier(stack, tierCount()));
+        GPHostItemShape shape = shapeOf(previewTier(stack, tierCount()));
         tooltip.add(sizeLine(shape));
         tooltip.add(Component.translatable(STRUCT_HEADER).withStyle(ChatFormatting.WHITE));
         // 等级紧挨着控制器行，两行读作一块：一行说是什么，一行说放哪里。
@@ -193,7 +175,7 @@ public abstract class AbstractGPHostItem extends BlockItem {
             tooltip.add(extraLine(shape));
         }
 
-        for (Part part : shape.parts()) {
+        for (GPHostItemPart part : shape.parts()) {
             tooltip.add(partLine(part, this.casingKey));
         }
         tooltip.add(Component.translatable(BOOST).withStyle(ChatFormatting.BLUE));
@@ -205,14 +187,14 @@ public abstract class AbstractGPHostItem extends BlockItem {
     }
 
     /** {@code 204 附加方块}，配色与线圈行一致。 */
-    private Component extraLine(Shape shape) {
+    private Component extraLine(GPHostItemShape shape) {
         return Component.literal(INDENT + shape.extra()).withStyle(ChatFormatting.GOLD)
                 .append(Component.literal(" "))
                 .append(Component.translatable(EXTRA_NAME).withStyle(ChatFormatting.WHITE));
     }
 
     /** {@code 等级 1}，浅蓝色。 */
-    private Component tierLine(Shape shape) {
+    private Component tierLine(GPHostItemShape shape) {
         return Component.literal(INDENT)
                 .append(Component.translatable(TIER_LABEL).withStyle(ChatFormatting.WHITE))
                 .append(Component.literal(" "))
@@ -221,7 +203,7 @@ public abstract class AbstractGPHostItem extends BlockItem {
     }
 
     /** {@code 1 铜线圈：顶层中央}。 */
-    private Component coilLine(Shape shape) {
+    private Component coilLine(GPHostItemShape shape) {
         return Component.literal(INDENT + shape.coils()).withStyle(ChatFormatting.GOLD)
                 .append(Component.literal(" "))
                 .append(Component.translatable(COIL_NAME).withStyle(ChatFormatting.WHITE))
@@ -229,7 +211,7 @@ public abstract class AbstractGPHostItem extends BlockItem {
     }
 
     /** {@code 大小：3×3×3（L×W×H）}。 */
-    private Component sizeLine(Shape shape) {
+    private Component sizeLine(GPHostItemShape shape) {
         ChatFormatting value = ChatFormatting.GOLD;
         ChatFormatting dim = ChatFormatting.DARK_GRAY;
 
@@ -249,7 +231,7 @@ public abstract class AbstractGPHostItem extends BlockItem {
         return line;
     }
 
-    private Component controllerLine(Shape shape) {
+    private Component controllerLine(GPHostItemShape shape) {
         return Component.literal(INDENT)
                 .append(Component.translatable(CONTROLLER_LABEL).withStyle(ChatFormatting.WHITE))
                 .append(Component.translatable(CONTROLLER_VALUE,
@@ -257,7 +239,7 @@ public abstract class AbstractGPHostItem extends BlockItem {
                         .withStyle(ChatFormatting.DARK_GRAY));
     }
 
-    private static Component partLine(Part part, String casingKey) {
+    private static Component partLine(GPHostItemPart part, String casingKey) {
         Component line = Component.literal(INDENT + part.minimum() + "+").withStyle(ChatFormatting.GOLD)
                 .append(Component.literal(" "))
                 .append(Component.translatable(part.nameKey()).withStyle(ChatFormatting.WHITE));

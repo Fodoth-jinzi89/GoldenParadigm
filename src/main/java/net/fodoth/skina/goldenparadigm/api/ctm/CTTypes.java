@@ -1,18 +1,15 @@
 package net.fodoth.skina.goldenparadigm.api.ctm;
 
-import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.Locale;
 
 /**
- * 可用的布局，格子打包方式与 Create 的连接纹理一致。
+ * 可用的布局，格子打包方式是 Create 的连接纹理优化版。
  *
- * <p>打包方式刻意保持一模一样：整合包里已有的 {@code _ctm} 美术就是按那张表画的，这样一张机壳
- * 图纸从 Create 的渲染器换到这边来，看起来应该毫无差别。改这里的任何一个公式，都会让用到该布局的
- * 所有图纸悄悄变样，所以每条公式都是逐字移植，而不是顺手整理过的新写法。</p>
+ * <p>一张机壳图纸从 Create 的渲染器换到这边来，看起来应该毫无差别（除了有一种特定的我们没做支持）。</p>
  */
-public enum CTTypes implements CTType {
+public enum CTTypes implements ICTType {
 
     HORIZONTAL(2, CTContextRequirement.builder().horizontal().build()) {
         @Override
@@ -202,12 +199,15 @@ public enum CTTypes implements CTType {
         }
     };
 
+    /** 布局 id 的命名空间；写成常量，使 api 包不依赖模组入口类。 */
+    private static final String NAMESPACE = "goldenparadigm";
+
     private final ResourceLocation id;
     private final int sheetSize;
     private final CTContextRequirement requirement;
 
     CTTypes(int sheetSize, CTContextRequirement requirement) {
-        this.id = ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID,
+        this.id = ResourceLocation.fromNamespaceAndPath(NAMESPACE,
                 name().toLowerCase(Locale.ROOT));
         this.sheetSize = sheetSize;
         this.requirement = requirement;

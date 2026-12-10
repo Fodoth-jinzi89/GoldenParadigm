@@ -1,4 +1,5 @@
 package net.fodoth.skina.goldenparadigm.compat.jei;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStackKind;
 
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
@@ -10,8 +11,8 @@ import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipe;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
-import net.fodoth.skina.goldenparadigm.util.GPDurationFormat;
-import net.fodoth.skina.goldenparadigm.util.GPEnergyFormat;
+import net.fodoth.skina.goldenparadigm.api.util.GPDurationFormat;
+import net.fodoth.skina.goldenparadigm.api.util.GPEnergyFormat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
@@ -88,7 +89,7 @@ public final class GPJeiCategory implements IRecipeCategory<RecipeHolder<GPRecip
                                  boolean input) {
         int index = 0;
         for (GPRecipeStack stack : stacks) {
-            if (stack.kind() != GPRecipeStack.Kind.ITEM || index >= COLUMNS * ROWS) {
+            if (stack.kind() != GPRecipeStackKind.ITEM || index >= COLUMNS * ROWS) {
                 continue;
             }
             ItemStack item = stack.toItemStack();

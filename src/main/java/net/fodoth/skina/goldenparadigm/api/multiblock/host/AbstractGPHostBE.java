@@ -1,4 +1,6 @@
 package net.fodoth.skina.goldenparadigm.api.multiblock.host;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStackKind;
+import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureMaster;
 
 
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.*;
@@ -8,9 +10,7 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePatte
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePatterns;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.MenuProvider;
-import net.fodoth.skina.goldenparadigm.registry.GPBlocks;
-import net.fodoth.skina.goldenparadigm.impl.common.shell.block.GPCoilBlock;
-import net.fodoth.skina.goldenparadigm.impl.common.host.inventory.GPMultiblockMenu;
+import net.fodoth.skina.goldenparadigm.api.multiblock.tier.GPColorTier;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeRoll;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeMatcher;
@@ -18,11 +18,6 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipe;
 
 import java.math.BigInteger;
 
-import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.config.GPMultiblockConfig;
-import net.fodoth.skina.goldenparadigm.util.GPItemPickupUtil;
-import net.fodoth.skina.goldenparadigm.network.packet.S2CReactionProductsPacket;
-import net.fodoth.skina.goldenparadigm.network.packet.S2CRecipeLockPacket;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -54,7 +49,6 @@ import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
-import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -116,30 +110,52 @@ public abstract class AbstractGPHostBE extends BlockEntity
 
     public abstract String getMachineId();
 
-    protected int getStructureCheckInterval() {
-        return GPMultiblockConfig.structureScanIntervalTicks();
-    }
-
-
     /**
      * 结构文件的基础名；层级 > 1 时追加 {@code _t<层级>}。
      */
     protected abstract String structureName();
 
     /**
-     * 结构自检间隔从配置读取，默认 200 tick。
+     * 结构自检间隔的保守默认值（tick）。
      */
-    public static int structureCheckIntervalTicks() {
-        return GPMultiblockConfig
-                .structureScanIntervalTicks();
+    protected static final int DEFAULT_STRUCTURE_SCAN_INTERVAL_TICKS = 200;
+
+    /**
+     * 空闲机器寻找配方的间隔默认值（tick）。
+     */
+    protected static final int DEFAULT_RECIPE_SEARCH_INTERVAL_TICKS = 20;
+
+    /**
+     * 批次模式把短配方拉长到的最小时长默认值（tick）。
+     */
+    protected static final int DEFAULT_BATCH_MIN_TICKS = 128;
+
+    /**
+     * 结构自检间隔（tick），默认 {@value #DEFAULT_STRUCTURE_SCAN_INTERVAL_TICKS}。
+     *
+     * <p>做成钩子是因为间隔应当可配置，而配置属于实现层：api 只给一个保守的默认值，
+     * 需要跟随玩家设置的机器覆盖这里去读自己的配置。</p>
+     */
+    protected int structureScanIntervalTicks() {
+        return DEFAULT_STRUCTURE_SCAN_INTERVAL_TICKS;
     }
 
     /**
-     * 空闲机器寻找配方的间隔，配置默认 20 tick。
+     * 空闲机器寻找配方的间隔（tick），默认 {@value #DEFAULT_RECIPE_SEARCH_INTERVAL_TICKS}。
+     *
+     * <p>同 {@link #structureScanIntervalTicks()}：api 不认识配置，实现方覆盖它去读配置。</p>
      */
-    private static int recipeSearchIntervalTicks() {
-        return GPMultiblockConfig
-                .recipeSearchIntervalTicks();
+    protected int recipeSearchIntervalTicks() {
+        return DEFAULT_RECIPE_SEARCH_INTERVAL_TICKS;
+    }
+
+    /**
+     * 批次模式下一次运行至少要凑到多少 tick，默认 {@value #DEFAULT_BATCH_MIN_TICKS}。
+     *
+     * <p>同 {@link #structureScanIntervalTicks()}：由实现方决定是否跟随配置。</p>
+     */
+    protected int batchMinTicks() {
+        return DEFAULT_BATCH_MIN_TICKS;
     }
 
     /**
@@ -952,10 +968,6 @@ public abstract class AbstractGPHostBE extends BlockEntity
         return 0;
     }
 
-    private record EnergyCensus(int topTier, int topCount) {
-        static final EnergyCensus NONE = new EnergyCensus(0, 0);
-    }
-
     /**
      * 最高能源输入端口等级，以及有多少端口处于该等级。
      *
@@ -966,9 +978,9 @@ public abstract class AbstractGPHostBE extends BlockEntity
      * <p>总成只有在其自身开关打开时才计入——与 {@link #getEnergyInputHandlers()} 同一条规则，
      * 两者必须一致：普查决定机器可以要求运行什么，把它算进去会让一次无法供电的合成被启动。</p>
      */
-    private EnergyCensus energyPortCensus() {
+    private GPEnergyCensus energyPortCensus() {
         if (this.structure == null || this.level == null) {
-            return EnergyCensus.NONE;
+            return GPEnergyCensus.NONE;
         }
         int top = 0;
         int count = 0;
@@ -1000,7 +1012,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
                 count++;
             }
         }
-        return new EnergyCensus(top, count);
+        return new GPEnergyCensus(top, count);
     }
 
     /**
@@ -1028,7 +1040,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
      * 单个仓则以一半的速率跑同样的配方。</p>
      */
     public BigInteger maxRecipeCost() {
-        EnergyCensus census = energyPortCensus();
+        GPEnergyCensus census = energyPortCensus();
         if (census.topTier() == 0) {
             return BigInteger.ZERO;
         }
@@ -1048,7 +1060,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
      * 加总不能凭空造出 MAX 之上的等级。</p>
      */
     public int effectiveEnergyTier() {
-        EnergyCensus census = energyPortCensus();
+        GPEnergyCensus census = energyPortCensus();
         if (census.topTier() == 0) {
             return 0;
         }
@@ -1216,8 +1228,16 @@ public abstract class AbstractGPHostBE extends BlockEntity
         super(type, pos, state);
     }
 
+    /**
+     * 本模组 id 的本地副本。
+     *
+     * <p>刻意不引用 {@code GoldenParadigm.MODID}：那是实现层的入口类，api 包一旦 import 它，
+     * api 就再也无法脱离实现层编译或复用。值必须与 {@code neoforge.mods.toml} 里的 modid 一致。</p>
+     */
+    private static final String MODID = "goldenparadigm";
+
     protected ResourceLocation getPatternId() {
-        return ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID, structureId(this.structureTier));
+        return ResourceLocation.fromNamespaceAndPath(MODID, structureId(this.structureTier));
     }
 
     /**
@@ -1252,7 +1272,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
      */
     public boolean hasTier(int tier) {
         return GPStructurePatterns.layout(
-                ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID, structureId(tier))) != null;
+                ResourceLocation.fromNamespaceAndPath(MODID, structureId(tier))) != null;
     }
 
     /**
@@ -1318,8 +1338,21 @@ public abstract class AbstractGPHostBE extends BlockEntity
         if (player instanceof ServerPlayer serverPlayer) {
             sendProductsTo(serverPlayer);
         }
-        return GPMultiblockMenu.create(menuType(), containerId, inventory, this);
+        return createHostMenu(containerId, inventory);
     }
+
+    /**
+     * 创建本机窗口的工厂钩子。
+     *
+     * <p>窗口类是各机器自己的实现：用基础反应釜的窗口去开高级反应釜，客户端会请求一个
+     * 以其他 id 注册的菜单类型。因此 api 只声明"要一个用 {@link #menuType()} 打开的菜单"，
+     * 具体交给实现方。</p>
+     *
+     * <p>做成抽象而不是给出默认实现，是为了让漏实现的机器在编译期就暴露出来，
+     * 而不是在运行时打开窗口时才失败。</p>
+     */
+    protected abstract AbstractContainerMenu createHostMenu(
+            int containerId, @NotNull Inventory inventory);
 
     /**
      * 本机打开的窗口类型。
@@ -1646,8 +1679,8 @@ public abstract class AbstractGPHostBE extends BlockEntity
         // 因此数字直接读自记录的份数，而不在这里再乘一次。
         int multiplier = copiesOf(matched);
         for (GPRecipeStack product : reaction.outputs()) {
-            if (product.kind() != GPRecipeStack.Kind.ESSENTIA
-                    && product.kind() != GPRecipeStack.Kind.CHEMICAL) {
+            if (product.kind() != GPRecipeStackKind.ESSENTIA
+                    && product.kind() != GPRecipeStackKind.CHEMICAL) {
                 continue;
             }
             long remaining = product.amount() * multiplier;
@@ -1655,11 +1688,11 @@ public abstract class AbstractGPHostBE extends BlockEntity
                 if (remaining <= 0) {
                     break;
                 }
-                if (product.kind() == GPRecipeStack.Kind.ESSENTIA
+                if (product.kind() == GPRecipeStackKind.ESSENTIA
                         && stored.kind().holdsEssentia()) {
                     remaining -= GPPortStorages.essentiaRoom(
                             stored.essentiaStorage(), product.id(), remaining);
-                } else if (product.kind() == GPRecipeStack.Kind.CHEMICAL
+                } else if (product.kind() == GPRecipeStackKind.CHEMICAL
                         && stored.kind().holdsChemical()) {
                     remaining -= GPPortStorages.chemicalRoom(
                             stored.chemicalStorage(), product.id(), remaining);
@@ -1890,17 +1923,17 @@ public abstract class AbstractGPHostBE extends BlockEntity
             return false;
         }
         for (GPRecipeStack input : reaction.inputs()) {
-            if (input.kind() != GPRecipeStack.Kind.ESSENTIA
-                    && input.kind() != GPRecipeStack.Kind.CHEMICAL) {
+            if (input.kind() != GPRecipeStackKind.ESSENTIA
+                    && input.kind() != GPRecipeStackKind.CHEMICAL) {
                 continue;
             }
             long needed = input.amount() * multiplier;
             long held = 0L;
             for (AbstractGPPortBE stored : typedPorts(true)) {
-                if (input.kind() == GPRecipeStack.Kind.ESSENTIA
+                if (input.kind() == GPRecipeStackKind.ESSENTIA
                         && stored.kind().holdsEssentia()) {
                     held += GPPortStorages.essentiaAmount(stored.essentiaStorage(), input.id());
-                } else if (input.kind() == GPRecipeStack.Kind.CHEMICAL
+                } else if (input.kind() == GPRecipeStackKind.CHEMICAL
                         && stored.kind().holdsChemical()) {
                     held += GPPortStorages.chemicalAmount(stored.chemicalStorage(), input.id());
                 }
@@ -2204,7 +2237,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
         int copies = copiesOf(recipe);
         List<FluidStack> fluids = new ArrayList<>();
         for (GPRecipeStack entry : consumedInputsOf(reaction)) {
-            if (entry.kind() != GPRecipeStack.Kind.FLUID) {
+            if (entry.kind() != GPRecipeStackKind.FLUID) {
                 continue;
             }
             FluidStack stack = entry.toFluidStack();
@@ -2291,8 +2324,8 @@ public abstract class AbstractGPHostBE extends BlockEntity
         }
         int multiplier = copiesOf(recipe);
         for (GPRecipeStack input : consumedInputsOf(reaction)) {
-            if (input.kind() != GPRecipeStack.Kind.ESSENTIA
-                    && input.kind() != GPRecipeStack.Kind.CHEMICAL) {
+            if (input.kind() != GPRecipeStackKind.ESSENTIA
+                    && input.kind() != GPRecipeStackKind.CHEMICAL) {
                 continue;
             }
             long remaining = input.amount() * multiplier;
@@ -2300,11 +2333,11 @@ public abstract class AbstractGPHostBE extends BlockEntity
                 if (remaining <= 0) {
                     break;
                 }
-                if (input.kind() == GPRecipeStack.Kind.ESSENTIA
+                if (input.kind() == GPRecipeStackKind.ESSENTIA
                         && stored.kind().holdsEssentia()) {
                     remaining -= GPPortStorages.takeEssentia(
                             stored.essentiaStorage(), input.id(), remaining);
-                } else if (input.kind() == GPRecipeStack.Kind.CHEMICAL
+                } else if (input.kind() == GPRecipeStackKind.CHEMICAL
                         && stored.kind().holdsChemical()) {
                     remaining -= GPPortStorages.takeChemical(
                             stored.chemicalStorage(), input.id(), remaining);
@@ -2386,8 +2419,8 @@ public abstract class AbstractGPHostBE extends BlockEntity
             return;
         }
         for (GPRecipeStack product : products) {
-            if (product.kind() != GPRecipeStack.Kind.ESSENTIA
-                    && product.kind() != GPRecipeStack.Kind.CHEMICAL) {
+            if (product.kind() != GPRecipeStackKind.ESSENTIA
+                    && product.kind() != GPRecipeStackKind.CHEMICAL) {
                 continue;
             }
             long remaining = product.amount();
@@ -2395,11 +2428,11 @@ public abstract class AbstractGPHostBE extends BlockEntity
                 if (remaining <= 0) {
                     break;
                 }
-                if (product.kind() == GPRecipeStack.Kind.ESSENTIA
+                if (product.kind() == GPRecipeStackKind.ESSENTIA
                         && stored.kind().holdsEssentia()) {
                     remaining -= GPPortStorages.addEssentia(
                             stored.essentiaStorage(), product.id(), remaining);
-                } else if (product.kind() == GPRecipeStack.Kind.CHEMICAL
+                } else if (product.kind() == GPRecipeStackKind.CHEMICAL
                         && stored.kind().holdsChemical()) {
                     remaining -= GPPortStorages.addChemical(
                             stored.chemicalStorage(), product.id(), remaining);
@@ -2509,7 +2542,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
      * 两个及以上则值其两倍，与 {@link #maxRecipeCost()} 的双仓加成一致，使二者保持一致。</p>
      */
     public BigInteger maxParallelPower() {
-        EnergyCensus census = energyPortCensus();
+        GPEnergyCensus census = energyPortCensus();
         if (census.topTier() == 0) {
             return BigInteger.ZERO;
         }
@@ -2535,8 +2568,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
         }
 
         int baseTime = Math.max(1, recipe.processingTime());
-        int floorTicks = GPMultiblockConfig
-                .batchMinTicks();
+        int floorTicks = batchMinTicks();
         if (baseTime >= floorTicks) {
             return recipe;
         }
@@ -2636,7 +2668,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
         }
         List<GPRecipeStack> items = new ArrayList<>();
         for (GPRecipeStack entry : consumedInputsOf(reaction)) {
-            if (entry.kind() == GPRecipeStack.Kind.ITEM) {
+            if (entry.kind() == GPRecipeStackKind.ITEM) {
                 items.add(entry);
             }
         }
@@ -2658,7 +2690,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
         List<GPRecipeStack> inputs = new ArrayList<>();
         for (ItemStack stack : matched.itemInputs()) {
             if (!stack.isEmpty()) {
-                inputs.add(new GPRecipeStack(GPRecipeStack.Kind.ITEM,
+                inputs.add(new GPRecipeStack(GPRecipeStackKind.ITEM,
                         BuiltInRegistries.ITEM.getKey(stack.getItem()),
                         stack.getCount(), null));
             }
@@ -2676,7 +2708,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
         List<GPRecipeStack> inputs = new ArrayList<>();
         for (FluidStack stack : matched.fluidInputs()) {
             if (!stack.isEmpty()) {
-                inputs.add(new GPRecipeStack(GPRecipeStack.Kind.FLUID,
+                inputs.add(new GPRecipeStack(GPRecipeStackKind.FLUID,
                         BuiltInRegistries.FLUID.getKey(stack.getFluid()),
                         stack.getAmount(), null));
             }
@@ -2772,8 +2804,8 @@ public abstract class AbstractGPHostBE extends BlockEntity
         // 并行在此检查运行之前就缩放了配方，因此预留量是批次候选乘以已在运行的量。
         int multiplier = totalCopies(batchCandidate);
         for (GPRecipeStack product : reaction.outputs()) {
-            if (product.kind() != GPRecipeStack.Kind.ESSENTIA
-                    && product.kind() != GPRecipeStack.Kind.CHEMICAL) {
+            if (product.kind() != GPRecipeStackKind.ESSENTIA
+                    && product.kind() != GPRecipeStackKind.CHEMICAL) {
                 continue;
             }
             long remaining = product.amount() * multiplier;
@@ -2781,11 +2813,11 @@ public abstract class AbstractGPHostBE extends BlockEntity
                 if (remaining <= 0) {
                     break;
                 }
-                if (product.kind() == GPRecipeStack.Kind.ESSENTIA
+                if (product.kind() == GPRecipeStackKind.ESSENTIA
                         && stored.kind().holdsEssentia()) {
                     remaining -= GPPortStorages.essentiaRoom(
                             stored.essentiaStorage(), product.id(), remaining);
-                } else if (product.kind() == GPRecipeStack.Kind.CHEMICAL
+                } else if (product.kind() == GPRecipeStackKind.CHEMICAL
                         && stored.kind().holdsChemical()) {
                     remaining -= GPPortStorages.chemicalRoom(
                             stored.chemicalStorage(), product.id(), remaining);
@@ -2997,14 +3029,14 @@ public abstract class AbstractGPHostBE extends BlockEntity
         List<GPRecipeStack> flattened = new ArrayList<>();
         for (ItemStack stack : matched.itemOutputs()) {
             if (!stack.isEmpty()) {
-                flattened.add(new GPRecipeStack(GPRecipeStack.Kind.ITEM,
+                flattened.add(new GPRecipeStack(GPRecipeStackKind.ITEM,
                         BuiltInRegistries.ITEM.getKey(stack.getItem()),
                         stack.getCount(), null));
             }
         }
         for (FluidStack stack : matched.fluidOutputs()) {
             if (!stack.isEmpty()) {
-                flattened.add(new GPRecipeStack(GPRecipeStack.Kind.FLUID,
+                flattened.add(new GPRecipeStack(GPRecipeStackKind.FLUID,
                         BuiltInRegistries.FLUID.getKey(stack.getFluid()),
                         stack.getAmount(), null));
             }
@@ -3021,7 +3053,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
     private List<ItemStack> deliveredItemOutputs(GPMatchedRecipe finished) {
         List<ItemStack> items = new ArrayList<>();
         for (GPRecipeStack product : productsOf(finished)) {
-            if (product.kind() != GPRecipeStack.Kind.ITEM) {
+            if (product.kind() != GPRecipeStackKind.ITEM) {
                 continue;
             }
             ItemStack stack = product.toItemStack();
@@ -3038,7 +3070,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
     private List<FluidStack> deliveredFluidOutputs(GPMatchedRecipe finished) {
         List<FluidStack> fluids = new ArrayList<>();
         for (GPRecipeStack product : productsOf(finished)) {
-            if (product.kind() != GPRecipeStack.Kind.FLUID) {
+            if (product.kind() != GPRecipeStackKind.FLUID) {
                 continue;
             }
             FluidStack stack = product.toFluidStack();
@@ -3084,7 +3116,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
         }
         long authored = 0L;
         for (GPRecipeStack stack : reaction.outputs()) {
-            if (stack.kind() == GPRecipeStack.Kind.ITEM) {
+            if (stack.kind() == GPRecipeStackKind.ITEM) {
                 authored += stack.amount();
             }
         }
@@ -3111,13 +3143,28 @@ public abstract class AbstractGPHostBE extends BlockEntity
         if (!(this.level instanceof ServerLevel server)) {
             return;
         }
-        S2CReactionProductsPacket packet = new S2CReactionProductsPacket(
-                this.worldPosition, this.activeProducts, this.activeProcessingTime);
-        PacketDistributor.sendToPlayersNear(server, null,
-                this.worldPosition.getX() + 0.5D,
-                this.worldPosition.getY() + 0.5D,
-                this.worldPosition.getZ() + 0.5D,
-                64.0D, packet);
+        broadcastProductsNearby(server, this.activeProducts, this.activeProcessingTime);
+    }
+
+    /**
+     * 产物广播的作用半径（方块）。
+     *
+     * <p>足够覆盖一台大型机器的全部工作面：玩家站在结构的任何一角都应当收到更新。</p>
+     */
+    protected static final double PRODUCT_BROADCAST_RADIUS = 64.0D;
+
+    /**
+     * 把产物列表广播给附近客户端的钩子。
+     *
+     * <p>api 只决定"什么时候广播"——合成开始与结束；用什么传输、发什么包属于实现层，
+     * 因此这里默认为什么都不做，由实现方接上自己的网络通道。</p>
+     *
+     * @param level         机器所在的服务端世界
+     * @param products      本次运行的产物，空列表表示没有在跑
+     * @param processingTime 一次合成的时长（tick），用于把每份用量换算成速率
+     */
+    protected void broadcastProductsNearby(
+            ServerLevel level, List<GPRecipeStack> products, int processingTime) {
     }
 
     /**
@@ -3127,12 +3174,26 @@ public abstract class AbstractGPHostBE extends BlockEntity
      * 否则会看到空列表，直到合成结束。</p>
      */
     public void sendProductsTo(ServerPlayer player) {
-        PacketDistributor.sendToPlayer(player, new S2CReactionProductsPacket(
-                this.worldPosition, this.activeProducts, this.activeProcessingTime));
         // 锁定 id 与产物一同发送，使打开界面的玩家立即看到固定的配方，
         // 而不必等下一次锁定变化。
-        PacketDistributor.sendToPlayer(player,
-                new S2CRecipeLockPacket(this.worldPosition, this.lockedRecipeId));
+        sendMachineStateToPlayer(player, this.activeProducts, this.activeProcessingTime,
+                this.lockedRecipeId);
+    }
+
+    /**
+     * 把界面所需的机器状态发给一名玩家的钩子。
+     *
+     * <p>与广播分开成一个钩子：这里描述的是"某个人刚打开窗口"的情形，
+     * 实现方可以顺手把别的一次性状态一并带上，而不必再走一次广播。</p>
+     *
+     * @param player         接收快照的玩家
+     * @param products       本次运行的产物，空列表表示没有在跑
+     * @param processingTime 一次合成的时长（tick）
+     * @param lockedRecipe   锁定的配方 id，没有锁定时为 {@code null}
+     */
+    protected void sendMachineStateToPlayer(
+            ServerPlayer player, List<GPRecipeStack> products, int processingTime,
+            @Nullable ResourceLocation lockedRecipe) {
     }
 
     /**
@@ -3144,13 +3205,19 @@ public abstract class AbstractGPHostBE extends BlockEntity
         if (!(this.level instanceof ServerLevel server)) {
             return;
         }
-        S2CRecipeLockPacket packet =
-                new S2CRecipeLockPacket(this.worldPosition, this.lockedRecipeId);
-        PacketDistributor.sendToPlayersNear(server, null,
-                this.worldPosition.getX() + 0.5D,
-                this.worldPosition.getY() + 0.5D,
-                this.worldPosition.getZ() + 0.5D,
-                64.0D, packet);
+        broadcastRecipeLockNearby(server, this.lockedRecipeId);
+    }
+
+    /**
+     * 把锁定配方广播给附近客户端的钩子。
+     *
+     * <p>与 {@link #broadcastProductsNearby} 同样只由实现方决定传输方式。</p>
+     *
+     * @param level        机器所在的服务端世界
+     * @param lockedRecipe 锁定的配方 id，没有锁定时为 {@code null}
+     */
+    protected void broadcastRecipeLockNearby(
+            ServerLevel level, @Nullable ResourceLocation lockedRecipe) {
     }
 
     /**
@@ -3203,19 +3270,19 @@ public abstract class AbstractGPHostBE extends BlockEntity
     public int getStateFlags() {
         int flags = 0;
         if (this.lockRecipe) {
-            flags |= GPMultiblockMenu.FLAG_LOCK_RECIPE;
+            flags |= AbstractGPHostMenu.FLAG_LOCK_RECIPE;
         }
         if (this.voidOutput) {
-            flags |= GPMultiblockMenu.FLAG_VOID_OUTPUT;
+            flags |= AbstractGPHostMenu.FLAG_VOID_OUTPUT;
         }
         if (this.batchMode) {
-            flags |= GPMultiblockMenu.FLAG_BATCH_MODE;
+            flags |= AbstractGPHostMenu.FLAG_BATCH_MODE;
         }
         if (this.isolateInput) {
-            flags |= GPMultiblockMenu.FLAG_ISOLATE_INPUT;
+            flags |= AbstractGPHostMenu.FLAG_ISOLATE_INPUT;
         }
         if (this.running) {
-            flags |= GPMultiblockMenu.FLAG_RUNNING;
+            flags |= AbstractGPHostMenu.FLAG_RUNNING;
         }
         return flags;
     }
@@ -3252,14 +3319,14 @@ public abstract class AbstractGPHostBE extends BlockEntity
 
     /**
      * 处理界面按钮之一。在服务器端由
-     * {@link GPMultiblockMenu#clickMenuButton} 调用。
+     * {@link AbstractGPHostMenu#clickMenuButton} 调用。
      */
     public boolean handleMenuButton(Player player, int button) {
         switch (button) {
-            case GPMultiblockMenu.BUTTON_TOGGLE_LOCK -> toggleRecipeLock();
-            case GPMultiblockMenu.BUTTON_TOGGLE_VOID -> this.voidOutput = !this.voidOutput;
-            case GPMultiblockMenu.BUTTON_TOGGLE_BATCH -> this.batchMode = !this.batchMode;
-            case GPMultiblockMenu.BUTTON_TOGGLE_ISOLATE -> {
+            case AbstractGPHostMenu.BUTTON_TOGGLE_LOCK -> toggleRecipeLock();
+            case AbstractGPHostMenu.BUTTON_TOGGLE_VOID -> this.voidOutput = !this.voidOutput;
+            case AbstractGPHostMenu.BUTTON_TOGGLE_BATCH -> this.batchMode = !this.batchMode;
+            case AbstractGPHostMenu.BUTTON_TOGGLE_ISOLATE -> {
                 this.isolateInput = !this.isolateInput;
                 // 分组刚刚改变，上次搜索定下的组已陈旧。丢弃它可强制下一 tick 重新搜索，
                 // 而不是让机器继续从新设置不会包含的端口取用。
@@ -3267,13 +3334,13 @@ public abstract class AbstractGPHostBE extends BlockEntity
                 this.lastInputSignature = Integer.MIN_VALUE;
                 this.lastRecipeSearchVersion = -1;
             }
-            case GPMultiblockMenu.BUTTON_TOGGLE_RUNNING -> {
+            case AbstractGPHostMenu.BUTTON_TOGGLE_RUNNING -> {
                 if (!toggleRunning()) {
                     return false;
                 }
             }
-            case GPMultiblockMenu.BUTTON_REFRESH -> refreshStructure();
-            case GPMultiblockMenu.BUTTON_DISMANTLE -> {
+            case AbstractGPHostMenu.BUTTON_REFRESH -> refreshStructure();
+            case AbstractGPHostMenu.BUTTON_DISMANTLE -> {
                 // 拆除会移除本方块，因此之后没有东西可标脏或同步；
                 // 方块移除本身就是通知客户端的东西。
                 return dismantleStructure(player);
@@ -3359,7 +3426,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
             }
             // 恢复为端口自身等级的外壳，而不是通用面板：未成型的仓应读作它所属的电压，
             // 与刚放置时相同。
-            int resting = GPBlocks.tierShellIndex(port.portTier().colours());
+            int resting = tierShellIndex(port.portTier().colours());
             if (portState.getValue(AbstractGPPortBlock.CASING) != resting) {
                 this.level.setBlock(pos, portState.setValue(AbstractGPPortBlock.CASING, resting),
                         Block.UPDATE_ALL);
@@ -3381,8 +3448,8 @@ public abstract class AbstractGPHostBE extends BlockEntity
      * 拆除整个形状（含主机），并把每个方块交给玩家。
      *
      * <p>方块直接转为物品而不走 {@code destroyBlock}，后者会在地上生成散落的掉落物：
-     * 玩家要求部件进入自己的背包，而 {@link GPItemPickupUtil} 正是本模组其余部分用来把栈送进去的
-     * 工具，装不下的留在原地。</p>
+     * 玩家要求部件进入自己的背包，因此每件部件都交给 {@link #collectForPlayer}
+     * ——默认实现只是把它掉在机器处，实现方则可以让它直接进背包，装不下的留在原地。</p>
      *
      * <p>当 {@code avaritia_more_items} 在场时——本类也只在那时存在——收集到的栈会先打包成更好的物质球。</p>
      */
@@ -3516,7 +3583,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
         Direction up = GPStructureOrientation.up(facing, roll);
 
         // 与 GPMultiblockBuilder 相同的锚点与单元映射，因此这些单元正是玩家被要求填充的那些。
-        GPStructurePattern.Master master = layout.master();
+        GPStructureMaster master = layout.master();
         BlockPos anchor = GPStructureOrientation.frontTopLeft(
                 this.worldPosition, forwards, up, mirrored,
                 master.column(),
@@ -3717,7 +3784,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
         Vec3 origin = Vec3.atCenterOf(this.worldPosition);
         if (player != null) {
             for (ItemStack stack : stacks) {
-                GPItemPickupUtil.collect(player, stack, this.level, origin);
+                collectForPlayer(player, stack, origin);
             }
             return;
         }
@@ -3726,6 +3793,24 @@ public abstract class AbstractGPHostBE extends BlockEntity
         for (ItemStack stack : stacks) {
             Block.popResource(this.level, this.worldPosition, stack);
         }
+    }
+
+    /**
+     * 把一件部件交给玩家的钩子。
+     *
+     * <p>默认实现只把栈作为掉落物生成在机器中心，由原版拾取逻辑处理；玩家仍会拿到东西，
+     * 只是一件一件地掉在地上。实现方可以覆盖它去走自己的入库流程
+     * （例如本模组的"直接进背包、装不下的留在原地"）。</p>
+     *
+     * @param player 接收部件的玩家
+     * @param stack  要交出的部件
+     * @param origin 机器中心，掉落物从这里生成
+     */
+    protected void collectForPlayer(Player player, ItemStack stack, Vec3 origin) {
+        if (this.level == null) {
+            return;
+        }
+        Block.popResource(this.level, BlockPos.containing(origin), stack);
     }
 
     /**
@@ -3789,7 +3874,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
         if (this.level == null || this.level.isClientSide || this.structure == null) {
             return;
         }
-        int casingIndex = GPBlocks.casingIndex(casingBlock());
+        int casingIndex = portCasingIndex(casingBlock());
 
         // 从本模组自己的布局遍历，而不是基类的端口列表：那个列表只含基类匹配为端口的方块，
         // 而漏斗或罐按本模组规则是端口，按基类的则不是。
@@ -3811,6 +3896,27 @@ public abstract class AbstractGPHostBE extends BlockEntity
     }
 
     /**
+     * 机壳方块对应的端口面板索引，即 {@code CASING} 属性的值。
+     *
+     * <p>方块到索引的对照表在实现层的注册表里，api 没有它，因此默认回答 {@code 0}
+     * ——"不认识这个机壳"时用的通用面板，也正是原实现找不到机壳时的回退值。
+     * 需要让端口显示本机机壳的实现方覆盖这里。</p>
+     */
+    protected int portCasingIndex(Block casing) {
+        return 0;
+    }
+
+    /**
+     * 某个颜色等级的端口外壳索引。
+     *
+     * <p>用于形状失效后把端口还原成它自身等级的外壳。等级表同样属于实现层，
+     * 因此默认回答 {@code 0}（通用面板）；实现方覆盖它去查自己的等级外壳表。</p>
+     */
+    protected int tierShellIndex(GPColorTier tier) {
+        return 0;
+    }
+
+    /**
      * 当前形状占据的每个位置。
      *
      * <p>由布局与主机自身朝向读取，与结构检查和投影器使用的是同一套映射。</p>
@@ -3829,7 +3935,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
         Direction forwards = GPStructureOrientation.patternForwards(facing);
         Direction up = GPStructureOrientation.up(facing, roll);
 
-        GPStructurePattern.Master master = layout.master();
+        GPStructureMaster master = layout.master();
         BlockPos anchor = GPStructureOrientation.frontTopLeft(
                 this.worldPosition, forwards, up, mirrored,
                 master.column(),
@@ -3878,7 +3984,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
         Direction up = GPStructureOrientation.up(facing, roll);
 
         // 与投影器相同的锚点与单元映射，因此这里判定的单元正是玩家被要求填充的那些。
-        GPStructurePattern.Master master = layout.master();
+        GPStructureMaster master = layout.master();
         BlockPos anchor = GPStructureOrientation.frontTopLeft(
                 this.worldPosition, forwards, up, mirrored,
                 master.column(),
@@ -4066,7 +4172,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
         boolean mirrored = state.getValue(AbstractGPHostBlock.MIRRORED);
 
         // 与投影器和形状检查相同的锚点与单元映射。
-        GPStructurePattern.Master master = layout.master();
+        GPStructureMaster master = layout.master();
         BlockPos anchor = GPStructureOrientation.frontTopLeft(
                 this.worldPosition, forwards, up, mirrored,
                 master.column(),
@@ -4083,14 +4189,25 @@ public abstract class AbstractGPHostBE extends BlockEntity
                             anchor, forwards, up, mirrored,
                             layout.height(), layout.depth(), column, layer, row);
                     BlockState here = this.level.getBlockState(pos);
-                    if (!(here.getBlock() instanceof GPCoilBlock)
-                            || here.getValue(GPCoilBlock.LIT) == lit) {
-                        continue;
-                    }
-                    this.level.setBlock(pos, here.setValue(GPCoilBlock.LIT, lit), 3);
+                    // 哪个方块算"线圈"、如何点亮它，都属于实现细节。
+                    applyCoilLamp(pos, here, lit);
                 }
             }
         }
+    }
+
+    /**
+     * 让结构中的一个单元跟随机器状态点亮或熄灭。
+     *
+     * <p>api 只负责遍历图案并把状态传下来：哪些方块是线圈、用什么属性表示点亮，
+     * 都是实现层的方块，api 不该认识它们。默认什么都不做，因此不覆盖它的实现
+     * 只表现为"结构里没有会亮的装饰"。</p>
+     *
+     * @param pos   单元位置
+     * @param state 该位置当前的方块状态，调用方已经读过，避免重复查询
+     * @param lit   机器此刻是否在运行
+     */
+    protected void applyCoilLamp(BlockPos pos, BlockState state, boolean lit) {
     }
 
     @Override
@@ -4322,7 +4439,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
             formStructure(null);
         }
         onStructureRefreshed();
-        this.scanCountdown = getStructureCheckInterval();
+        this.scanCountdown = structureScanIntervalTicks();
         setChanged();
         syncToClient();
     }
@@ -4366,7 +4483,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
         }
         this.structure = matched;
         this.patternVersion = GPStructurePatterns.getVersion();
-        this.structureCheckTick = getStructureCheckInterval();
+        this.structureCheckTick = structureScanIntervalTicks();
         onStructureFormed();
         setChanged();
         syncToClient();
@@ -4393,7 +4510,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
                 return;
             }
             if (--this.scanCountdown <= 0) {
-                this.scanCountdown = getStructureCheckInterval();
+                this.scanCountdown = structureScanIntervalTicks();
                 if (!this.structure.stillValid(level)) {
                     invalidateStructure();
                 } else {
@@ -4402,7 +4519,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
                 }
             }
         } else if (--this.scanCountdown <= 0) {
-            this.scanCountdown = getStructureCheckInterval();
+            this.scanCountdown = structureScanIntervalTicks();
             formStructure(null);
         }
         if (isFormed()) {

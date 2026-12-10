@@ -22,14 +22,10 @@ import java.util.function.Supplier;
  * <p>几何用面板坐标，单位是图集自己的像素。贴图保留了透明留白，每张都与所属按钮同尺寸，
  * 所以图标按底板的整尺寸在同一原点绘制，而不是手工定位。</p>
  */
-public final class GPButton {
+public class GPButton {
 
-    /** 底板与图标的贴图取样位置。 */
-    public record Sprite(int u, int v, int width, int height, int pressedU) {
-    }
-
-    private final Sprite plate;
-    private final Sprite icon;
+    private final GPButtonSprite plate;
+    private final GPButtonSprite icon;
     private final int x;
     private final int y;
     @Nullable
@@ -39,7 +35,7 @@ public final class GPButton {
      * @param plate 底板，同时指明它按下态的贴图所在列
      * @param icon  图标层，其 {@code u} 由调用方按状态挑选
      */
-    public GPButton(Sprite plate, Sprite icon, int x, int y) {
+    public GPButton(GPButtonSprite plate, GPButtonSprite icon, int x, int y) {
         this(plate, icon, x, y, null);
     }
 
@@ -47,7 +43,7 @@ public final class GPButton {
      * @param tooltip 按钮当前状态对应的文字，在光标落在按钮上时求值。用 Supplier 而非固定
      *                字符串，因为答案随开关翻转而变化。
      */
-    public GPButton(Sprite plate, Sprite icon, int x, int y,
+    public GPButton(GPButtonSprite plate, GPButtonSprite icon, int x, int y,
                     @Nullable Supplier<List<Component>> tooltip) {
         this.plate = plate;
         this.icon = icon;

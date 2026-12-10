@@ -1,4 +1,5 @@
 package net.fodoth.skina.goldenparadigm.network.packet;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeProductLine;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeProduct;
@@ -59,9 +60,9 @@ public record S2CReactionProductsPacket(BlockPos pos, List<GPRecipeStack> output
                 GPRecipeProduct.put(packet.pos().asLong(), List.of());
                 return;
             }
-            List<GPRecipeProduct.Line> lines = new ArrayList<>(packet.outputs().size());
+            List<GPRecipeProductLine> lines = new ArrayList<>(packet.outputs().size());
             for (GPRecipeStack output : packet.outputs()) {
-                lines.add(new GPRecipeProduct.Line(
+                lines.add(new GPRecipeProductLine(
                         output, output.amount(), packet.processingTime()));
             }
             GPRecipeProduct.put(packet.pos().asLong(), lines);

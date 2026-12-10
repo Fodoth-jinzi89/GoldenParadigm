@@ -1,19 +1,18 @@
 package net.fodoth.skina.goldenparadigm.impl.client.gui;
-import net.fodoth.skina.goldenparadigm.registry.GPItems;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.api.multiblock.gui.host.AbstractGPHostScreen;
-import net.fodoth.skina.goldenparadigm.impl.common.host.inventory.GPMultiblockMenu;
-import net.fodoth.skina.goldenparadigm.util.GPEnergyFormat;
+import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostMenu;
+import net.fodoth.skina.goldenparadigm.api.util.GPEnergyFormat;
+import net.fodoth.skina.goldenparadigm.registry.GPItems;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
 /** 进阶反应釜的窗口：同一套布局，换一张面板图与并行控件。 */
-public class GPAdvancedReactorScreen extends AbstractGPHostScreen {
+public class GPAdvancedReactorScreen extends AbstractGPHostImplScreen {
 
-    public GPAdvancedReactorScreen(GPMultiblockMenu menu, Inventory inventory, Component title) {
+    public GPAdvancedReactorScreen(AbstractGPHostMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
     }
 

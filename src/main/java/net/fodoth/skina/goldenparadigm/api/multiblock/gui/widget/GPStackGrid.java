@@ -8,7 +8,7 @@ import net.minecraft.util.Mth;
  * <p>端口窗口、EMI 配方页与多方块材料页都是「若干列 × 若干可见行 + 右侧滑条」的形状，
  * 只是条目高度（单格/跨格）不同。把行滚动与窗口计算放在这里，三处才能保持一致。</p>
  */
-public final class GPStackGrid {
+public class GPStackGrid {
 
     private final int columns;
     private final int rows;

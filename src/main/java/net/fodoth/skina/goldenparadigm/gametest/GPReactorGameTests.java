@@ -1,4 +1,5 @@
 package net.fodoth.skina.goldenparadigm.gametest;
+import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureMaster;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBE;
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBlock;
@@ -57,7 +58,7 @@ public final class GPReactorGameTests {
 
         Direction forwards = GPStructureOrientation.patternForwards(Direction.NORTH);
         Direction up = Direction.UP;
-        GPStructurePattern.Master masterCell = pattern.master();
+        GPStructureMaster masterCell = pattern.master();
         BlockPos anchor = GPStructureOrientation.frontTopLeft(master, forwards, up, false,
                 masterCell.column(), pattern.height() - 1 - masterCell.layer(),
                 pattern.depth() - 1 - masterCell.row());

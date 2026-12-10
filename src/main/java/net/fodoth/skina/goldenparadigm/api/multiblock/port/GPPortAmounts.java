@@ -1,9 +1,8 @@
 package net.fodoth.skina.goldenparadigm.api.multiblock.port;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStackKind;
 
-import net.neoforged.fml.ModList;
+import org.jetbrains.annotations.Nullable;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
-import appeng.api.stacks.AEKeyType;
-import appeng.api.stacks.AmountFormat;
 
 /**
  * 端口内容旁显示的数量角标。
@@ -12,17 +11,33 @@ import appeng.api.stacks.AmountFormat;
  * 页面也已经在用：四位以内的数量完整显示，更长的按千位缩写。共用同一个格式化器，可以避免同一个数量
  * 在相隔一次点击的两个界面里呈现出两种形态。</p>
  *
- * <p>AE2 的查找放在 mod 检查与一个嵌套类之后。AE2 在这里是编译期依赖，但运行期并非必需；
- * 若在必定加载的方法里直接点名它的类，缺少该 mod 的整合包会抛出 {@code NoClassDefFoundError}。</p>
+ * <p>这里只留一层皮：真正的 AE2 查找在实现侧（{@code impl/common/port/GPAe2AmountFormatter}），
+ * 由模组主类在启动时通过 {@link #installFormatter(IGPPortAmountFormatter)} 装进来。未安装格式化器时退回
+ * {@link Long#toString(long)}，也就是不做任何缩写。</p>
  */
 public final class GPPortAmounts {
+
+    /** 已安装的格式化器，未安装时为 {@code null}。 */
+    @Nullable
+    private static volatile IGPPortAmountFormatter formatter;
 
     private GPPortAmounts() {
     }
 
+    /**
+     * 安装数量格式化器，由模组主类在启动时调用一次。
+     *
+     * <p>重复安装只是替换同一个引用，因此幂等；传 {@code null} 会退回不缩写的默认行为，便于测试。</p>
+     *
+     * @param formatter 格式化器，允许为 {@code null}
+     */
+    public static void installFormatter(@Nullable IGPPortAmountFormatter formatter) {
+        GPPortAmounts.formatter = formatter;
+    }
+
     /** 单行的标签：物品为数量，流体为以 mB 计的数量。 */
     static String format(GPRecipeStack stack) {
-        boolean item = stack.kind() == GPRecipeStack.Kind.ITEM;
+        boolean item = stack.kind() == GPRecipeStackKind.ITEM;
         String formatted = number(stack.amount(), item);
         return item ? formatted : formatted + " mB";
     }
@@ -34,21 +49,7 @@ public final class GPPortAmounts {
      * 因为流体自身的提示框已经写明了单位。</p>
      */
     public static String number(long amount, boolean item) {
-        return ModList.get().isLoaded("ae2")
-                ? Ae2Formatter.format(amount, item)
-                : Long.toString(amount);
-    }
-
-    /** 单独隔离，只有在确实装了该 mod 时才会解析 AE2 的类。 */
-    private static final class Ae2Formatter {
-
-        private Ae2Formatter() {
-        }
-
-        static String format(long amount, boolean item) {
-            var type = item ? AEKeyType.items()
-                    : AEKeyType.fluids();
-            return type.formatAmount(amount, AmountFormat.SLOT);
-        }
+        IGPPortAmountFormatter installed = formatter;
+        return installed == null ? Long.toString(amount) : installed.number(amount, item);
     }
 }

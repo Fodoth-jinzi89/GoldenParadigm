@@ -1,6 +1,6 @@
 package net.fodoth.skina.goldenparadigm.api.multiblock.gui.widget;
 
-import net.fodoth.skina.goldenparadigm.util.GPNumberInputFormat;
+import net.fodoth.skina.goldenparadigm.api.util.GPNumberInputFormat;
 import net.minecraft.client.gui.components.EditBox;
 
 import java.util.function.Predicate;
@@ -20,31 +20,17 @@ import java.util.function.Predicate;
  * 会悄悄削减的。上限在入口处就生效，输入框因此不会给出主机会拒绝的数字，读回超出上限的值
  * 也显示为上限本身。</p>
  */
-public final class GPEchoField {
-
-    /**
-     * 字段文本与其存储值的关系。
-     *
-     * <p>{@link #TEXT} 原样透传，正合端口模式与频道列表所需：它们只是碰巧在分隔符之间含有
-     * 数字，加千位分隔反而是错的。</p>
-     */
-    public enum Kind {
-        TEXT,
-        /** 单个整数，带千位分隔显示。 */
-        NUMBER,
-        /** 单个整数，带可能为 0 的上限，0 表示「无上限」。 */
-        NUMBER_CAPPED
-    }
+public class GPEchoField {
 
     private final EditBox box;
-    private final Kind kind;
+    private final GPEchoFieldKind kind;
     private String pending;
 
     public GPEchoField(EditBox box) {
-        this(box, Kind.TEXT);
+        this(box, GPEchoFieldKind.TEXT);
     }
 
-    public GPEchoField(EditBox box, Kind kind) {
+    public GPEchoField(EditBox box, GPEchoFieldKind kind) {
         this.box = box;
         this.kind = kind;
     }
@@ -147,7 +133,7 @@ public final class GPEchoField {
 
     /** 存储值的文本形式，{@code sent} 与 {@code echo} 都用它。 */
     public String displayText(int value) {
-        return this.kind == Kind.TEXT ? String.valueOf(value) : GPNumberInputFormat.group(value);
+        return this.kind == GPEchoFieldKind.TEXT ? String.valueOf(value) : GPNumberInputFormat.group(value);
     }
 
     /** 上限为 0 表示「无上限」，不是「什么都装不下」。 */
@@ -157,6 +143,6 @@ public final class GPEchoField {
 
     /** 这个字段装的是一个整数，而不是自由形式的列表。 */
     public boolean numeric() {
-        return this.kind != Kind.TEXT;
+        return this.kind != GPEchoFieldKind.TEXT;
     }
 }

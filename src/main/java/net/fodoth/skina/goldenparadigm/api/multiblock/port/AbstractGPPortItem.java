@@ -11,7 +11,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.Locale;
-import net.fodoth.skina.goldenparadigm.util.GPEnergyFormat;
+import net.fodoth.skina.goldenparadigm.api.util.GPEnergyFormat;
 import java.util.ArrayList;
 import net.neoforged.fml.ModList;
 

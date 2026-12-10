@@ -6,18 +6,18 @@ package net.fodoth.skina.goldenparadigm.api.ctm;
  * <p>每读一个邻居都要查一次方块，所以用不到对角线的布局（所有 4×4 图纸）在这里声明清楚，
  * 四个角落根本不会被查询。</p>
  */
-public final class CTContextRequirement {
+public class CTContextRequirement {
 
-    final boolean up;
-    final boolean down;
-    final boolean left;
-    final boolean right;
-    final boolean topLeft;
-    final boolean topRight;
-    final boolean bottomLeft;
-    final boolean bottomRight;
+    private final boolean up;
+    private final boolean down;
+    private final boolean left;
+    private final boolean right;
+    private final boolean topLeft;
+    private final boolean topRight;
+    private final boolean bottomLeft;
+    private final boolean bottomRight;
 
-    private CTContextRequirement(Builder builder) {
+    CTContextRequirement(CTContextRequirementBuilder builder) {
         this.up = builder.up;
         this.down = builder.down;
         this.left = builder.left;
@@ -28,83 +28,39 @@ public final class CTContextRequirement {
         this.bottomRight = builder.bottomRight;
     }
 
-    public static Builder builder() {
-        return new Builder();
+    public boolean up() {
+        return this.up;
     }
 
-    public static final class Builder {
+    public boolean down() {
+        return this.down;
+    }
 
-        private boolean up;
-        private boolean down;
-        private boolean left;
-        private boolean right;
-        private boolean topLeft;
-        private boolean topRight;
-        private boolean bottomLeft;
-        private boolean bottomRight;
+    public boolean left() {
+        return this.left;
+    }
 
-        public Builder up() {
-            this.up = true;
-            return this;
-        }
+    public boolean right() {
+        return this.right;
+    }
 
-        public Builder down() {
-            this.down = true;
-            return this;
-        }
+    public boolean topLeft() {
+        return this.topLeft;
+    }
 
-        public Builder left() {
-            this.left = true;
-            return this;
-        }
+    public boolean topRight() {
+        return this.topRight;
+    }
 
-        public Builder right() {
-            this.right = true;
-            return this;
-        }
+    public boolean bottomLeft() {
+        return this.bottomLeft;
+    }
 
-        public Builder topLeft() {
-            this.topLeft = true;
-            return this;
-        }
+    public boolean bottomRight() {
+        return this.bottomRight;
+    }
 
-        public Builder topRight() {
-            this.topRight = true;
-            return this;
-        }
-
-        public Builder bottomLeft() {
-            this.bottomLeft = true;
-            return this;
-        }
-
-        public Builder bottomRight() {
-            this.bottomRight = true;
-            return this;
-        }
-
-        public Builder horizontal() {
-            return left().right();
-        }
-
-        public Builder vertical() {
-            return up().down();
-        }
-
-        public Builder axisAligned() {
-            return horizontal().vertical();
-        }
-
-        public Builder corners() {
-            return topLeft().topRight().bottomLeft().bottomRight();
-        }
-
-        public Builder all() {
-            return axisAligned().corners();
-        }
-
-        public CTContextRequirement build() {
-            return new CTContextRequirement(this);
-        }
+    public static CTContextRequirementBuilder builder() {
+        return new CTContextRequirementBuilder();
     }
 }

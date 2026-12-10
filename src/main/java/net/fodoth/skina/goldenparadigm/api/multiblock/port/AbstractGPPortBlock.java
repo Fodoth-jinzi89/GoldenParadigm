@@ -1,7 +1,7 @@
 package net.fodoth.skina.goldenparadigm.api.multiblock.port;
-import net.fodoth.skina.goldenparadigm.registry.GPBlocks;
-import net.fodoth.skina.goldenparadigm.registry.GPBlockEntities;
-import net.fodoth.skina.goldenparadigm.api.ctm.CTConnectedBlock;
+
+import net.fodoth.skina.goldenparadigm.api.ctm.ICTConnectedBlock;
+import net.fodoth.skina.goldenparadigm.api.multiblock.tier.GPColorTier;
 
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
@@ -44,18 +44,35 @@ import java.util.Objects;
  *
  * <p>只有正面可用。端口嵌在墙里，其余五面是埋着的，因此能力只朝朝向那一侧暴露。</p>
  */
-public abstract class AbstractGPPortBlock extends BaseEntityBlock implements CTConnectedBlock {
+public abstract class AbstractGPPortBlock extends BaseEntityBlock implements ICTConnectedBlock {
 
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
 
     /**
-     * 该端口面板用哪种机壳绘制，取值是 {@link GPMultiblockBlocks#CASINGS} 的下标。
+     * 机壳下标表里排在等级机壳之前的通用机壳数量：PE、PP、铝。
      *
-     * <p>放进方块状态，是因为挑选某个面所用图集的连接纹理钩子只拿得到状态。上界就是列表长度，
-     * 所以新增一种机壳改的是那张列表，而不是这里。</p>
+     * <p>这里数的是机壳表的排布，而不是表本身——表属于实现方的注册表，api 包只约定它的结构：
+     * 先是三种通用机壳，然后按共用阶梯的顺序每级一种。</p>
      */
-    public static final IntegerProperty CASING = IntegerProperty.create("casing",
-            0, GPBlocks.PORT_CASINGS.size() - 1);
+    private static final int GENERIC_CASING_COUNT = 3;
+
+    /**
+     * {@link #CASING} 可取的下标个数：通用机壳加上每个等级的机壳。
+     *
+     * <p>方块状态的上界必须与实现方的机壳表等长，否则下标会越界。两端各自从同一份等级枚举算出来，
+     * 所以新增一个电压等级两处会一起变长；新增一种通用机壳则要同时改 {@link #GENERIC_CASING_COUNT}
+     * 与那张表。</p>
+     */
+    public static final int CASING_COUNT = GENERIC_CASING_COUNT + GPColorTier.values().length;
+
+    /**
+     * 该端口面板用哪种机壳绘制，取值是机壳表的下标。
+     *
+     * <p>放进方块状态，是因为挑选某个面所用图集的连接纹理钩子只拿得到状态。状态里存的是下标而不
+     * 是方块，这样同一份状态在服务端与客户端都能解释；下标翻成方块由 {@link #casingAt(int)} 完成，
+     * 那张表属于实现方。</p>
+     */
+    public static final IntegerProperty CASING = IntegerProperty.create("casing", 0, CASING_COUNT - 1);
 
     private final GPPortKind kind;
     private final GPPortMode mode;
@@ -81,7 +98,7 @@ public abstract class AbstractGPPortBlock extends BaseEntityBlock implements CTC
         // 覆盖这一点，拆解时再恢复成同一等级的壳体。
         registerDefaultState(stateDefinition.any()
                 .setValue(FACING, Direction.NORTH)
-                .setValue(CASING, GPBlocks.tierShellIndex(tier.colours())));
+                .setValue(CASING, tierShellIndex(tier)));
     }
 
     /** 由具体方块类创建同配置的实例；codec 需要它能重建方块。 */
@@ -90,6 +107,38 @@ public abstract class AbstractGPPortBlock extends BaseEntityBlock implements CTC
 
     /** 由具体方块类提供方块实体。 */
     protected abstract AbstractGPPortBE createBlockEntity(BlockPos pos, BlockState state);
+
+    /**
+     * 某个等级用的机体机壳在机壳表里的下标。
+     *
+     * <p>默认实现紧跟通用机壳之后按共用阶梯的顺序排：{@code 3 + 级别}。实现方若把等级机壳排成
+     * 别的次序，覆盖这里即可——方块状态只存下标，从不假设表怎么排。</p>
+     *
+     * <p>构造时就会被调用（用于给出默认状态），那时子类的字段还没初始化，所以覆写不应依赖它们。</p>
+     */
+    protected int tierShellIndex(GPPortTier tier) {
+        return GENERIC_CASING_COUNT + tier.colours().ordinal();
+    }
+
+    /**
+     * 下标对应的机壳方块。
+     *
+     * <p>默认返回端口自己：面板至少会画出它自身的贴图，而不是空气。实现方应覆盖为本模组的机壳，
+     * 并保证下标范围与 {@link #CASING_COUNT} 一致。</p>
+     */
+    protected Block casingAt(int index) {
+        return this;
+    }
+
+    /**
+     * 这个方块实体类型是否属于端口。
+     *
+     * <p>只有真正的端口实体才会被 tick，所以这里的默认实现接受任何类型；类型检查只是省掉在
+     * 别的实体类型上白建一个 ticker。实现方应覆盖为只认自己注册的那个端口类型。</p>
+     */
+    protected boolean isPortBlockEntityType(BlockEntityType<?> type) {
+        return true;
+    }
 
     public GPPortKind kind() {
         return this.kind;
@@ -104,16 +153,21 @@ public abstract class AbstractGPPortBlock extends BaseEntityBlock implements CTC
         return this.tier;
     }
 
-    /** 状态的画板所用的机壳方块。 */
+    /**
+     * 状态的画板所用的机壳方块。
+     *
+     * <p>端口以外的状态返回 {@code null}，与
+     * {@link ICTConnectedBlock#casingOf(BlockState)} 一致——想知道任意方块画什么，那里才是入口。</p>
+     */
     public static Block casingOf(BlockState state) {
-        return state.hasProperty(CASING)
-                ? GPBlocks.casingAt(state.getValue(CASING))
-                : GPBlocks.casingAt(0);
+        return state.getBlock() instanceof AbstractGPPortBlock port ? port.casing(state) : null;
     }
 
     @Override
     public Block casing(BlockState state) {
-        return casingOf(state);
+        return state.hasProperty(CASING)
+                ? casingAt(state.getValue(CASING))
+                : casingAt(0);
     }
 
 
@@ -142,13 +196,15 @@ public abstract class AbstractGPPortBlock extends BaseEntityBlock implements CTC
     /**
      * 端口需要 tick，激活的端口才能穿透它的正面。
      *
-     * <p>只有服务端有意义：穿透会移动真实内容，客户端副本若也这么做，每次传输都会被翻倍。</p>
+     * <p>只有服务端有意义：穿透会移动真实内容，客户端副本若也这么做，每次传输都会被翻倍。
+     * 铺在哪个方块实体类型上由 {@link #isPortBlockEntityType(BlockEntityType)} 决定，类型本身属于
+     * 注册表，不在 api 包里。</p>
      */
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(
             Level level, @NotNull BlockState state, @NotNull BlockEntityType<T> type) {
-        if (level.isClientSide || type != Objects.requireNonNull(GPBlockEntities.PORT).get()) {
+        if (level.isClientSide || !isPortBlockEntityType(type)) {
             return null;
         }
         return (tickingLevel, pos, tickingState, blockEntity) -> {

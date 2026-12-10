@@ -1,6 +1,7 @@
 package net.fodoth.skina.goldenparadigm.impl.common.host.item;
 
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostItem;
+import net.fodoth.skina.goldenparadigm.api.multiblock.host.GPHostItemPart;
 
 import net.minecraft.world.level.block.Block;
 
@@ -40,16 +41,16 @@ public class GPVacuumCoolerItem extends AbstractGPHostItem {
     }
 
     @Override
-    protected List<Part> parts() {
+    protected List<GPHostItemPart> parts() {
         return List.of(
-                new Part(MIN_SHELLS, casingKey()),
-                new Part(0, PART_INPUT_BUS),
-                new Part(0, PART_FLUID_INPUT),
-                new Part(0, PART_OUTPUT_BUS),
-                new Part(0, PART_FLUID_OUTPUT),
-                new Part(0, PART_GENERAL_INPUT),
-                new Part(0, PART_GENERAL_OUTPUT),
-                new Part(0, PART_ENERGY_INPUT));
+                new GPHostItemPart(MIN_SHELLS, casingKey()),
+                new GPHostItemPart(0, PART_INPUT_BUS),
+                new GPHostItemPart(0, PART_FLUID_INPUT),
+                new GPHostItemPart(0, PART_OUTPUT_BUS),
+                new GPHostItemPart(0, PART_FLUID_OUTPUT),
+                new GPHostItemPart(0, PART_GENERAL_INPUT),
+                new GPHostItemPart(0, PART_GENERAL_OUTPUT),
+                new GPHostItemPart(0, PART_ENERGY_INPUT));
     }
 
     /** 本机形状没有线圈。 */

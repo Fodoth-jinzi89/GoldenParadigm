@@ -16,8 +16,13 @@ import java.util.List;
  *
  * <p>它只记录本次成型使用的朝向、锚点、格子与端口绑定。重载时用同一组参数逐格复查，
  * 不再做 24 朝向搜索：主机摆在哪个朝向，就只能形成那个朝向的形状。</p>
+ *
+ * <p>类本身不再标 {@code final}：这是一个有实例状态、向下游交出去的结果对象，机器若想要
+ * “缓存过的结构”或“带额外端口规则的结构”，继承比复制一份字段更省事。构造函数仍是 {@code private}，
+ * 因此现阶段唯一的构造路径还是 {@link #match}；要真正允许子类，只需把构造函数放宽为
+ * {@code protected}，不影响任何现有调用点。</p>
  */
-public final class GPStructure {
+public class GPStructure {
 
     private final GPStructurePattern pattern;
     private final BlockPos masterPos;
@@ -52,7 +57,7 @@ public final class GPStructure {
     @Nullable
     public static GPStructure match(Level level, BlockPos masterPos, GPStructurePattern pattern,
                                   Direction forwards, Direction up, boolean mirrored) {
-        GPStructurePattern.Master master = pattern.master();
+        GPStructureMaster master = pattern.master();
         BlockPos anchor = GPStructureOrientation.frontTopLeft(
                 masterPos, forwards, up, mirrored,
                 master.column(), pattern.height() - 1 - master.layer(), pattern.depth() - 1 - master.row());

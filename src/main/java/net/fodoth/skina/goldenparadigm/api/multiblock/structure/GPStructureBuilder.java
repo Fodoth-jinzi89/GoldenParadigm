@@ -31,9 +31,6 @@ public final class GPStructureBuilder {
     private GPStructureBuilder() {
     }
 
-    public record Result(int placed, int missing) {
-    }
-
     /**
      * 从玩家背包往结构里补机壳。
      *
@@ -41,14 +38,14 @@ public final class GPStructureBuilder {
      * @param forwards 结构的前方（与匹配使用同一套映射）
      * @param up       结构的上方
      */
-    public static Result build(Level level, BlockPos masterPos, GPStructurePattern layout,
-                               Direction forwards, Direction up, boolean mirrored, Player player) {
+    public static GPStructureBuildResult build(Level level, BlockPos masterPos, GPStructurePattern layout,
+                                               Direction forwards, Direction up, boolean mirrored, Player player) {
         if (level.isClientSide) {
-            return new Result(0, 0);
+            return new GPStructureBuildResult(0, 0);
         }
         boolean creative = player.getAbilities().instabuild;
 
-        GPStructurePattern.Master master = layout.master();
+        GPStructureMaster master = layout.master();
         BlockPos anchor = GPStructureOrientation.frontTopLeft(masterPos, forwards, up, mirrored,
                 master.column(), layout.height() - 1 - master.layer(),
                 layout.depth() - 1 - master.row());
@@ -86,7 +83,7 @@ public final class GPStructureBuilder {
         if (!creative && placed > 0) {
             player.getInventory().setChanged();
         }
-        return new Result(placed, missing);
+        return new GPStructureBuildResult(placed, missing);
     }
 
     /** 直接写 id 的格子是机壳；标签格只有不是端口标签时才是机壳。 */

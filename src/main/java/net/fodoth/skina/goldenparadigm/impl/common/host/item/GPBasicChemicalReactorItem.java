@@ -1,6 +1,7 @@
 package net.fodoth.skina.goldenparadigm.impl.common.host.item;
 
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostItem;
+import net.fodoth.skina.goldenparadigm.api.multiblock.host.GPHostItemShape;
 
 import net.minecraft.world.level.block.Block;
 
@@ -26,13 +27,13 @@ public class GPBasicChemicalReactorItem extends AbstractGPHostItem {
     }
 
     @Override
-    protected Shape shapeOf(int tier) {
-        Shape base = super.shapeOf(tier);
+    protected GPHostItemShape shapeOf(int tier) {
+        GPHostItemShape base = super.shapeOf(tier);
         if (tier < 2) {
             return base;
         }
         // 等级二尺寸变成 9×9×7，附加方块从 0 变成 204；主机、线圈与端口行保持不变。
-        return new Shape(2, 9, 9, 7, base.controller(), base.coils(), base.shells(),
+        return new GPHostItemShape(2, 9, 9, 7, base.controller(), base.coils(), base.shells(),
                 TIER_TWO_EXTRA_BLOCKS, base.parts());
     }
 }

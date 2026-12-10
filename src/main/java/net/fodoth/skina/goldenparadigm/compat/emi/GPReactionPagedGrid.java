@@ -1,4 +1,5 @@
 package net.fodoth.skina.goldenparadigm.compat.emi;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStackKind;
 
 import dev.emi.emi.api.recipe.EmiRecipe;
 import dev.emi.emi.api.stack.EmiIngredient;
@@ -272,7 +273,7 @@ public class GPReactionPagedGrid extends Widget {
             super.drawOverlay(graphics, mouseX, mouseY, delta);
 
             GPRecipeStack stack = this.entry;
-            if (stack == null || stack.kind() == GPRecipeStack.Kind.ITEM) {
+            if (stack == null || stack.kind() == GPRecipeStackKind.ITEM) {
                 return;
             }
 

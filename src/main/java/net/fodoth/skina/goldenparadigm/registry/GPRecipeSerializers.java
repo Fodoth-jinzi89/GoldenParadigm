@@ -1,4 +1,5 @@
 package net.fodoth.skina.goldenparadigm.registry;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeSerializer;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.minecraft.core.registries.Registries;
@@ -14,16 +15,16 @@ public final class GPRecipeSerializers {
     public static final DeferredRegister<RecipeSerializer<?>> SERIALIZERS =
             DeferredRegister.create(Registries.RECIPE_SERIALIZER, GoldenParadigm.MODID);
 
-    public static final DeferredHolder<RecipeSerializer<?>, GPRecipe.Serializer> CHEMICAL_REACTION =
-            SERIALIZERS.register(GPRecipe.ID, () -> new GPRecipe.Serializer(GPRecipeTypes.CHEMICAL_REACTION.get()));
+    public static final DeferredHolder<RecipeSerializer<?>, GPRecipeSerializer> CHEMICAL_REACTION =
+            SERIALIZERS.register(GPRecipe.ID, () -> new GPRecipeSerializer(GPRecipeTypes.CHEMICAL_REACTION.get()));
 
-    public static final DeferredHolder<RecipeSerializer<?>, GPRecipe.Serializer> ADVANCED_REACTION =
+    public static final DeferredHolder<RecipeSerializer<?>, GPRecipeSerializer> ADVANCED_REACTION =
             SERIALIZERS.register("advanced_chemical_reaction",
-                    () -> new GPRecipe.Serializer(GPRecipeTypes.ADVANCED_REACTION.get()));
+                    () -> new GPRecipeSerializer(GPRecipeTypes.ADVANCED_REACTION.get()));
 
-    public static final DeferredHolder<RecipeSerializer<?>, GPRecipe.Serializer> VACUUM_COOLING =
+    public static final DeferredHolder<RecipeSerializer<?>, GPRecipeSerializer> VACUUM_COOLING =
             SERIALIZERS.register("vacuum_cooling",
-                    () -> new GPRecipe.Serializer(GPRecipeTypes.VACUUM_COOLING.get()));
+                    () -> new GPRecipeSerializer(GPRecipeTypes.VACUUM_COOLING.get()));
 
     private GPRecipeSerializers() {
     }

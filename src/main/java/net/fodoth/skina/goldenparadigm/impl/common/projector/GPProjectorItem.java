@@ -1,6 +1,6 @@
 package net.fodoth.skina.goldenparadigm.impl.common.projector;
 
-import net.fodoth.skina.goldenparadigm.api.multiblock.projector.GPProjectionClient;
+import net.fodoth.skina.goldenparadigm.impl.client.projector.GPProjectionClient;
 import net.fodoth.skina.goldenparadigm.event.GPCommonEvents;
 import net.minecraft.world.item.Item;
 

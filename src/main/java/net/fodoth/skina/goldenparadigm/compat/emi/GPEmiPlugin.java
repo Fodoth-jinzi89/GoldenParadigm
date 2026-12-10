@@ -9,11 +9,12 @@ import dev.emi.emi.api.recipe.EmiRecipeCategory;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.Bounds;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
-import net.fodoth.skina.goldenparadigm.api.multiblock.gui.host.AbstractGPHostScreen;
+import net.fodoth.skina.goldenparadigm.api.multiblock.gui.AbstractGPHostScreen;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.GPAdvancedReactorScreen;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.GPBasicChemicalReactorScreen;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.GPVacuumCoolerScreen;
 import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureEmiRecipe;
+import net.fodoth.skina.goldenparadigm.impl.client.gui.GPEmiStackBinding;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipe;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.ResourceLocation;
@@ -42,6 +43,9 @@ public final class GPEmiPlugin implements EmiPlugin {
     @Override
     @SuppressWarnings("UnstableApiUsage")
     public void register(EmiRegistry registry) {
+        // EMI 在场时就把格子绘制钩子接上；配方页可能在玩家打开任何机器窗口之前先渲染。
+        GPEmiStackBinding.install();
+
         @Nullable HolderLookup.Provider registries = GPReactionEmiRecipe.registries();
 
         addPage(registry, CATEGORY, GPRecipeTypes.CHEMICAL_REACTION.get(), registries,

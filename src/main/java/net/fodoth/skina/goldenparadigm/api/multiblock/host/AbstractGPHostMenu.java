@@ -110,7 +110,7 @@ public abstract class AbstractGPHostMenu extends AbstractContainerMenu {
         this.container = container;
         this.tile = tile;
 
-        this.addSlot(new ControllerSlot(container, MACHINE_SLOT, CONTROLLER_SLOT_X, CONTROLLER_SLOT_Y));
+        this.addSlot(new GPMenuControllerSlot(container, MACHINE_SLOT, CONTROLLER_SLOT_X, CONTROLLER_SLOT_Y));
 
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9; column++) {
@@ -418,22 +418,5 @@ public abstract class AbstractGPHostMenu extends AbstractContainerMenu {
             }
         }
         return this.container.stillValid(player);
-    }
-
-    private static final class ControllerSlot extends Slot {
-
-        private ControllerSlot(Container container, int index, int x, int y) {
-            super(container, index, x, y);
-        }
-
-        @Override
-        public boolean mayPlace(@NotNull ItemStack stack) {
-            return this.container.canPlaceItem(this.getSlotIndex(), stack);
-        }
-
-        @Override
-        public int getMaxStackSize() {
-            return AbstractGPHostBE.CONTROLLER_SLOT_LIMIT;
-        }
     }
 }
