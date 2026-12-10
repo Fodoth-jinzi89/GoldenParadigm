@@ -381,6 +381,7 @@
   "jei.goldenparadigm.advanced_chemical_reaction": "进阶化学反应釜",
   "jei.goldenparadigm.vacuum_cooling": "真空冷冻机",
   "jei.goldenparadigm.structure": "多方块结构",
+  "jei.goldenparadigm.multiblock_info": "多方块信息",
   "jei.goldenparadigm.chance.produce": "产出概率：%s%%",
   "jei.goldenparadigm.chance.consume": "消耗概率：%s%%",
   "item.goldenparadigm.projector": "多方块结构投影仪",

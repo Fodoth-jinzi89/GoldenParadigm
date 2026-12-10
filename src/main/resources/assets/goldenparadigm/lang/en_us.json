@@ -381,6 +381,7 @@
   "jei.goldenparadigm.advanced_chemical_reaction": "Advanced Chemical Reactor",
   "jei.goldenparadigm.vacuum_cooling": "Vacuum Cooler",
   "jei.goldenparadigm.structure": "Multiblock Structure",
+  "jei.goldenparadigm.multiblock_info": "Multiblock Info",
   "jei.goldenparadigm.chance.produce": "Production chance: %s%%",
   "jei.goldenparadigm.chance.consume": "Consumption chance: %s%%",
   "item.goldenparadigm.projector": "Multiblock Projector",

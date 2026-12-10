@@ -2,13 +2,17 @@ package net.fodoth.skina.goldenparadigm.compat.jei;
 
 import appeng.api.client.AEKeyRendering;
 import appeng.api.stacks.AEKey;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import mekanism.api.MekanismAPI;
 import mekanism.api.chemical.ChemicalStack;
 import mekanism.client.recipe_viewer.jei.MekanismJEI;
 import mezz.jei.api.gui.builder.IRecipeSlotBuilder;
+import mezz.jei.api.gui.builder.ITooltipBuilder;
 import mezz.jei.api.ingredients.IIngredientHelper;
 import mezz.jei.api.ingredients.IIngredientRenderer;
 import mezz.jei.api.ingredients.IIngredientType;
+import mezz.jei.api.ingredients.rendering.IIngredientRenderContext;
 import mezz.jei.api.ingredients.subtypes.UidContext;
 import mezz.jei.api.registration.IModIngredientRegistration;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortAmounts;
@@ -22,10 +26,13 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.fluids.FluidStack;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import thaumcraft.api.aspects.Aspect;
 import thaumcraft.client.gui.AspectGuiRenderer;
@@ -49,6 +56,12 @@ public final class GPJeiStacks {
 
     /** 要素条目：标签 + 数量。 */
     public record EssentiaStack(String tag, long amount) {
+
+        public static final Codec<EssentiaStack> CODEC = RecordCodecBuilder.create(
+                instance -> instance.group(
+                        Codec.STRING.fieldOf("tag").forGetter(EssentiaStack::tag),
+                        Codec.LONG.fieldOf("amount").forGetter(EssentiaStack::amount)
+                ).apply(instance, EssentiaStack::new));
     }
 
     public static final IIngredientType<EssentiaStack> ESSENTIA = () -> EssentiaStack.class;
@@ -61,7 +74,8 @@ public final class GPJeiStacks {
     /** 注册本模组自己需要的 ingredient 类型；对应模组缺席时不注册。 */
     public static void register(IModIngredientRegistration registration) {
         if (ModList.get().isLoaded(THAUMCRAFT)) {
-            registration.register(ESSENTIA, List.of(), new EssentiaHelper(), Thaumcraft.renderer());
+            registration.register(ESSENTIA, List.of(), new EssentiaHelper(),
+                    Thaumcraft.renderer(), EssentiaStack.CODEC);
             essentiaRegistered = true;
         }
         if (ModList.get().isLoaded(AE2)) {
@@ -142,41 +156,56 @@ public final class GPJeiStacks {
     }
 
     /** 右下角数量，画法与 {@code GPStackCell.drawAmount} 一致。 */
-    private static void drawAmount(GuiGraphics graphics, long amount, boolean counted) {
+    private static void drawAmount(GuiGraphics graphics, long amount, boolean counted,
+                                   int x, int y) {
         Font font = Minecraft.getInstance().font;
         Component text = Component.literal(GPPortAmounts.number(amount, counted));
         int width = font.width(text);
         graphics.pose().pushPose();
         graphics.pose().translate(0.0F, 0.0F, 200.0F);
-        graphics.drawString(font, text, 17 - width, 9, 0xFFFFFFFF, true);
+        graphics.drawString(font, text, x + 17 - width, y + 9, 0xFFFFFFFF, true);
         graphics.pose().popPose();
     }
 
     private static final class EssentiaHelper implements IIngredientHelper<EssentiaStack> {
 
         @Override
-        public IIngredientType<EssentiaStack> getIngredientType() {
+        public @NotNull IIngredientType<EssentiaStack> getIngredientType() {
             return ESSENTIA;
         }
 
         @Override
-        public String getDisplayName(EssentiaStack stack) {
+        public @NotNull String getDisplayName(EssentiaStack stack) {
             Component name = GPAspectName.of(stack.tag());
             return name != null ? name.getString() : stack.tag();
         }
 
         @Override
-        public String getUniqueId(EssentiaStack stack, UidContext context) {
+        public @NotNull Object getUid(@NotNull EssentiaStack stack, @NotNull UidContext context) {
+            return uid(stack);
+        }
+
+        /**
+         * 19.76 的 {@code IIngredientHelper} 仍把旧方法声明为抽象，实现类无法不覆写；
+         * 新代码走 {@link #getUid}，这里只做兼容转发。
+         */
+        @Override
+        @SuppressWarnings("removal")
+        public @NotNull String getUniqueId(@NotNull EssentiaStack stack, @NotNull UidContext context) {
+            return uid(stack);
+        }
+
+        private static String uid(EssentiaStack stack) {
             return "thaumcraft:essentia/" + stack.tag();
         }
 
         @Override
-        public ResourceLocation getResourceLocation(EssentiaStack stack) {
+        public @NotNull ResourceLocation getResourceLocation(EssentiaStack stack) {
             return ResourceLocation.fromNamespaceAndPath("thaumcraft", stack.tag());
         }
 
         @Override
-        public EssentiaStack copyIngredient(EssentiaStack stack) {
+        public @NotNull EssentiaStack copyIngredient(@NotNull EssentiaStack stack) {
             return stack;
         }
 
@@ -186,13 +215,16 @@ public final class GPJeiStacks {
         }
 
         @Override
-        public EssentiaStack copyWithAmount(EssentiaStack stack, long amount) {
+        public @NotNull EssentiaStack copyWithAmount(EssentiaStack stack, long amount) {
             return new EssentiaStack(stack.tag(), amount);
         }
 
         @Override
-        public String getErrorInfo(EssentiaStack stack) {
-            return "essentia " + stack.tag();
+        public @NotNull String getErrorInfo(EssentiaStack stack) {
+            if (stack != null) {
+                return "essentia " + stack.tag();
+            }
+            return "";
         }
 
         @Override
@@ -216,22 +248,50 @@ public final class GPJeiStacks {
                 implements IIngredientRenderer<EssentiaStack> {
 
             @Override
-            public void render(GuiGraphics graphics, EssentiaStack stack) {
+            public void render(@NotNull GuiGraphics graphics, @NotNull EssentiaStack stack,
+                               int posX, int posY,
+                               @NotNull IIngredientRenderContext context) {
+                draw(graphics, stack, posX, posY);
+            }
+
+            /** 旧接口的抽象方法，19.76 仍要求存在，只做转发。 */
+            @Override
+            @SuppressWarnings("removal")
+            public void render(@NotNull GuiGraphics graphics, @NotNull EssentiaStack stack) {
+                draw(graphics, stack, 0, 0);
+            }
+
+            private static void draw(GuiGraphics graphics, EssentiaStack stack,
+                                     int x, int y) {
                 try {
                     var aspect = Aspect.getAspect(stack.tag());
                     if (aspect != null) {
-                        AspectGuiRenderer.draw(graphics, aspect, 0, 0, 16, 1.0F);
+                        AspectGuiRenderer.draw(graphics, aspect, x, y, 16, 1.0F);
                     }
                 } catch (LinkageError | RuntimeException unavailable) {
                     return;
                 }
                 if (stack.amount() > 1) {
-                    drawAmount(graphics, stack.amount(), true);
+                    drawAmount(graphics, stack.amount(), true, x, y);
                 }
             }
 
             @Override
-            public List<Component> getTooltip(EssentiaStack stack, TooltipFlag flag) {
+            public void getTooltip(@NotNull ITooltipBuilder tooltip, @NotNull EssentiaStack stack,
+                                   @NotNull Item.TooltipContext context,
+                                   @Nullable Player player,
+                                   @NotNull TooltipFlag flag) {
+                tooltip.addAll(tooltip(stack));
+            }
+
+            @Override
+            @SuppressWarnings("removal")
+            public @NotNull List<Component> getTooltip(@NotNull EssentiaStack stack,
+                                                       @NotNull TooltipFlag flag) {
+                return tooltip(stack);
+            }
+
+            private static List<Component> tooltip(EssentiaStack stack) {
                 Component name = GPAspectName.of(stack.tag());
                 return List.of(name != null ? name : Component.literal(stack.tag()));
             }
@@ -263,10 +323,17 @@ public final class GPJeiStacks {
         private static final IIngredientType<AeStack> TYPE = () -> AeStack.class;
 
         public record AeStack(AEKey key, long amount) {
+
+            public static final Codec<AeStack> CODEC = RecordCodecBuilder.create(
+                    instance -> instance.group(
+                            AEKey.CODEC.fieldOf("key").forGetter(AeStack::key),
+                            Codec.LONG.fieldOf("amount").forGetter(AeStack::amount)
+                    ).apply(instance, AeStack::new));
         }
 
         private static void register(IModIngredientRegistration registration) {
-            registration.register(TYPE, List.of(), new Helper(), new Renderer());
+            registration.register(TYPE, List.of(), new Helper(), new Renderer(),
+                    AeStack.CODEC);
         }
 
         private static boolean add(IRecipeSlotBuilder slot, GPRecipeStack stack,
@@ -289,27 +356,38 @@ public final class GPJeiStacks {
         private static final class Helper implements IIngredientHelper<AeStack> {
 
             @Override
-            public IIngredientType<AeStack> getIngredientType() {
+            public @NotNull IIngredientType<AeStack> getIngredientType() {
                 return TYPE;
             }
 
             @Override
-            public String getDisplayName(AeStack stack) {
+            public @NotNull String getDisplayName(AeStack stack) {
                 return AEKeyRendering.getDisplayName(stack.key()).getString();
             }
 
             @Override
-            public String getUniqueId(AeStack stack, UidContext context) {
+            public @NotNull Object getUid(@NotNull AeStack stack, @NotNull UidContext context) {
+                return uid(stack);
+            }
+
+            /** 同要素条目：旧方法是 19.76 的抽象方法，只做兼容转发。 */
+            @Override
+            @SuppressWarnings("removal")
+            public @NotNull String getUniqueId(@NotNull AeStack stack, @NotNull UidContext context) {
+                return uid(stack);
+            }
+
+            private static String uid(AeStack stack) {
                 return stack.key().getType().getId() + "/" + stack.key().getId();
             }
 
             @Override
-            public ResourceLocation getResourceLocation(AeStack stack) {
+            public @NotNull ResourceLocation getResourceLocation(AeStack stack) {
                 return stack.key().getId();
             }
 
             @Override
-            public AeStack copyIngredient(AeStack stack) {
+            public @NotNull AeStack copyIngredient(@NotNull AeStack stack) {
                 return stack;
             }
 
@@ -319,13 +397,16 @@ public final class GPJeiStacks {
             }
 
             @Override
-            public AeStack copyWithAmount(AeStack stack, long amount) {
+            public @NotNull AeStack copyWithAmount(AeStack stack, long amount) {
                 return new AeStack(stack.key(), amount);
             }
 
             @Override
-            public String getErrorInfo(AeStack stack) {
-                return "AE key " + stack.key();
+            public @NotNull String getErrorInfo(AeStack stack) {
+                if (stack != null) {
+                    return "AE key " + stack.key();
+                }
+                return "";
             }
 
             @Override
@@ -337,20 +418,47 @@ public final class GPJeiStacks {
         private static final class Renderer implements IIngredientRenderer<AeStack> {
 
             @Override
-            public void render(GuiGraphics graphics, AeStack stack) {
+            public void render(@NotNull GuiGraphics graphics, @NotNull AeStack stack,
+                               int posX, int posY,
+                               @NotNull IIngredientRenderContext context) {
+                draw(graphics, stack, posX, posY);
+            }
+
+            /** 旧接口的抽象方法，19.76 仍要求存在，只做转发。 */
+            @Override
+            @SuppressWarnings("removal")
+            public void render(@NotNull GuiGraphics graphics, @NotNull AeStack stack) {
+                draw(graphics, stack, 0, 0);
+            }
+
+            private static void draw(GuiGraphics graphics, AeStack stack, int x, int y) {
                 try {
                     AEKeyRendering.drawInGui(
-                            Minecraft.getInstance(), graphics, 0, 0, stack.key());
+                            Minecraft.getInstance(), graphics, x, y, stack.key());
                 } catch (LinkageError | RuntimeException unavailable) {
                     return;
                 }
                 if (stack.amount() > 1) {
-                    drawAmount(graphics, stack.amount(), false);
+                    drawAmount(graphics, stack.amount(), false, x, y);
                 }
             }
 
             @Override
-            public List<Component> getTooltip(AeStack stack, TooltipFlag flag) {
+            public void getTooltip(@NotNull ITooltipBuilder tooltip, @NotNull AeStack stack,
+                                   @NotNull Item.TooltipContext context,
+                                   @Nullable Player player,
+                                   @NotNull TooltipFlag flag) {
+                tooltip.addAll(tooltip(stack));
+            }
+
+            @Override
+            @SuppressWarnings("removal")
+            public @NotNull List<Component> getTooltip(@NotNull AeStack stack,
+                                                       @NotNull TooltipFlag flag) {
+                return tooltip(stack);
+            }
+
+            private static List<Component> tooltip(AeStack stack) {
                 return AEKeyRendering.getTooltip(stack.key());
             }
         }

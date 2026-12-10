@@ -44,7 +44,7 @@ public final class GPStructureJeiLookup {
         IJeiKeyMapping mapping = uses
                 ? current.getKeyMappings().getShowUses()
                 : current.getKeyMappings().getShowRecipe();
-        if (mapping == null || mapping.isUnbound() || !mapping.isActiveAndMatches(key)) {
+        if (mapping.isUnbound() || !mapping.isActiveAndMatches(key)) {
             return false;
         }
         IFocus<ItemStack> focus = current.getJeiHelpers().getFocusFactory().createFocus(

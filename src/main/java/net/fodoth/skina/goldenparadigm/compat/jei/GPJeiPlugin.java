@@ -11,6 +11,8 @@ import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipe;
+import net.fodoth.skina.goldenparadigm.compat.jei.info.GPMultiblockInfoJeiCategory;
+import net.fodoth.skina.goldenparadigm.compat.jei.info.GPMultiblockInfoJeiRecipe;
 import net.fodoth.skina.goldenparadigm.compat.jei.structure.GPStructureJeiCategory;
 import net.fodoth.skina.goldenparadigm.compat.jei.structure.GPStructureJeiLookup;
 import net.fodoth.skina.goldenparadigm.compat.jei.structure.GPStructureJeiRecipe;
@@ -20,6 +22,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * 把反应釜系列机器的配方页注册到 JEI。
@@ -52,6 +56,35 @@ public final class GPJeiPlugin implements IModPlugin {
                             "structure/chemical_reactor"));
         }
         return this.structureRecipe;
+    }
+
+    @Nullable
+    private List<GPMultiblockInfoJeiRecipe> infoRecipes;
+
+    /** 每台机器一页说明；正文在这里按 EMI 的宽度折行，类别高度取最长的那页。 */
+    private List<GPMultiblockInfoJeiRecipe> infoRecipes() {
+        if (this.infoRecipes == null) {
+            this.infoRecipes = List.of(
+                    new GPMultiblockInfoJeiRecipe(
+                            ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID,
+                                    "multiblock_info/chemical_reactor"),
+                            new ItemStack(GPItems.BASIC_REACTOR_ITEM.get()),
+                            "block.goldenparadigm.chemical_plant_controller",
+                            "gui.goldenparadigm.multiblock_info.chemical_reactor"),
+                    new GPMultiblockInfoJeiRecipe(
+                            ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID,
+                                    "multiblock_info/advanced_chemical_reactor"),
+                            new ItemStack(GPItems.ADVANCED_REACTOR_ITEM.get()),
+                            "block.goldenparadigm.advanced_chemical_plant_controller",
+                            "gui.goldenparadigm.multiblock_info.advanced_chemical_reactor"),
+                    new GPMultiblockInfoJeiRecipe(
+                            ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID,
+                                    "multiblock_info/vacuum_cooler"),
+                            new ItemStack(GPItems.VACUUM_COOLER_ITEM.get()),
+                            "block.goldenparadigm.vacuum_cooler_controller",
+                            "gui.goldenparadigm.multiblock_info.vacuum_cooler"));
+        }
+        return this.infoRecipes;
     }
 
     @SuppressWarnings("unchecked")
@@ -107,6 +140,10 @@ public final class GPJeiPlugin implements IModPlugin {
                         GPItems.VACUUM_COOLER_ITEM.get(),
                         "jei.goldenparadigm.vacuum_cooling"));
         registration.addRecipeCategories(new GPStructureJeiCategory(helper));
+
+        for (GPMultiblockInfoJeiRecipe info : infoRecipes()) {
+            registration.addRecipeCategories(new GPMultiblockInfoJeiCategory(helper, info));
+        }
     }
 
     @Override
@@ -125,7 +162,10 @@ public final class GPJeiPlugin implements IModPlugin {
         registration.addRecipes(type(GPRecipeTypes.VACUUM_COOLING.get()),
                 level.getRecipeManager().getAllRecipesFor(GPRecipeTypes.VACUUM_COOLING.get()));
         registration.addRecipes(GPStructureJeiCategory.TYPE,
-                java.util.List.of(structureRecipe()));
+                List.of(structureRecipe()));
+        for (GPMultiblockInfoJeiRecipe info : infoRecipes()) {
+            registration.addRecipes(info.type(), List.of(info));
+        }
     }
 
     /** 结构页的自绘物品要靠公开的 runtime 入口做 R/U 跳转。 */
@@ -163,5 +203,9 @@ public final class GPJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(
                 new ItemStack(GPItems.BASIC_REACTOR_ITEM.get()),
                 GPStructureJeiCategory.TYPE);
+        // 每台机器一个说明分类，U 因而只翻出自己那一页。
+        for (GPMultiblockInfoJeiRecipe info : infoRecipes()) {
+            registration.addRecipeCatalyst(info.machine(), info.type());
+        }
     }
 }

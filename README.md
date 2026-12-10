@@ -49,6 +49,7 @@ src/main/java/net/fodoth/skina/goldenparadigm/
 - `多方块主机界面.md`：主机界面与菜单
 - `多方块端口.md`：端口方块、行为与界面
 - `多方块配方.md`：化学反应配方
+- `EMI与JEI页面.md` / `Jade页面.md`：配方查看器与提示面板
 - `添加新机器流程.md` / `添加新机壳流程.md`：新增整机与机壳的清单
 
 ## 测试

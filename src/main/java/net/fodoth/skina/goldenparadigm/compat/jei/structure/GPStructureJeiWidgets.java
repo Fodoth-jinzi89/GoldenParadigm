@@ -23,6 +23,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -36,6 +37,7 @@ import java.util.Locale;
  * 所以这些列表自己画、自己处理输入；悬停提示仍通过 {@link IRecipeWidget#getTooltip} 交给 JEI 渲染。
  * 页面的几何与 EMI 页逐像素一致。</p>
  */
+@SuppressWarnings("SameParameterValue")
 final class GPStructureJeiWidgets {
 
     private GPStructureJeiWidgets() {
@@ -77,28 +79,24 @@ final class GPStructureJeiWidgets {
         graphics.fill(x, thumbY, x + 1, thumbY + thumb, 0xFFC6C6C6);
     }
 
-    /** 场景：绘制交给共用渲染器，输入由 {@link Input} 按页坐标分发。 */
-    static final class Scene implements IRecipeWidget {
-
-        final GPStructureJeiRecipe recipe;
-
-        Scene(GPStructureJeiRecipe recipe) {
-            this.recipe = recipe;
-        }
+    /**
+     * 场景：绘制交给共用渲染器，输入由 {@link Input} 按页坐标分发。
+     */
+        record Scene(GPStructureJeiRecipe recipe) implements IRecipeWidget {
 
         @Override
-        public ScreenPosition getPosition() {
-            return new ScreenPosition(0, GPStructureJeiRecipe.TITLE_HEIGHT);
-        }
+            public @NotNull ScreenPosition getPosition() {
+                return new ScreenPosition(0, GPStructureJeiRecipe.TITLE_HEIGHT);
+            }
 
-        @Override
-        public void drawWidget(GuiGraphics graphics, double mouseX, double mouseY) {
-            GPStructureSceneRenderer.render(graphics, 0, 0,
-                    GPStructureJeiRecipe.SCENE_WIDTH, GPStructureJeiRecipe.SCENE_HEIGHT,
-                    this.recipe.model(), this.recipe.title(), this.recipe.camera(),
-                    this.recipe.selected(), (int) mouseX, (int) mouseY);
+            @Override
+            public void drawWidget(@NotNull GuiGraphics graphics, double mouseX, double mouseY) {
+                GPStructureSceneRenderer.render(graphics, 0, 0,
+                        GPStructureJeiRecipe.SCENE_WIDTH, GPStructureJeiRecipe.SCENE_HEIGHT,
+                        this.recipe.model(), this.recipe.title(), this.recipe.camera(),
+                        this.recipe.selected(), (int) mouseX, (int) mouseY);
+            }
         }
-    }
 
     /**
      * 右侧方块选择器：第一级是机壳/端口家族，点开家族后第二级向左展开在场景上方。
@@ -130,7 +128,7 @@ final class GPStructureJeiWidgets {
         }
 
         @Override
-        public ScreenPosition getPosition() {
+        public @NotNull ScreenPosition getPosition() {
             return new ScreenPosition(GPStructureJeiRecipe.CANDIDATE_X,
                     GPStructureJeiRecipe.TITLE_HEIGHT);
         }
@@ -201,7 +199,7 @@ final class GPStructureJeiWidgets {
         }
 
         @Override
-        public void drawWidget(GuiGraphics graphics, double mouseX, double mouseY) {
+        public void drawWidget(@NotNull GuiGraphics graphics, double mouseX, double mouseY) {
             sync();
             frame(graphics, 0, 0, GPStructureJeiRecipe.CANDIDATE_WIDTH,
                     GPStructureJeiRecipe.SCENE_HEIGHT);
@@ -252,7 +250,7 @@ final class GPStructureJeiWidgets {
         }
 
         @Override
-        public void getTooltip(ITooltipBuilder tooltip, double mouseX, double mouseY) {
+        public void getTooltip(@NotNull ITooltipBuilder tooltip, double mouseX, double mouseY) {
             itemTooltip(tooltip, itemAtLocal((int) mouseX, (int) mouseY));
         }
 
@@ -285,7 +283,7 @@ final class GPStructureJeiWidgets {
                 return ItemStack.EMPTY;
             }
             int row = (y - 1) / GPStructureJeiRecipe.CANDIDATE_ROW_HEIGHT;
-            return row >= 0 && row < this.firstRows()
+            return row < this.firstRows()
                     ? firstContent(row) : ItemStack.EMPTY;
         }
 
@@ -483,7 +481,7 @@ final class GPStructureJeiWidgets {
         }
 
         @Override
-        public ScreenPosition getPosition() {
+        public @NotNull ScreenPosition getPosition() {
             return new ScreenPosition(0, GPStructureJeiRecipe.GRID_Y);
         }
 
@@ -513,7 +511,7 @@ final class GPStructureJeiWidgets {
         }
 
         @Override
-        public void drawWidget(GuiGraphics graphics, double mouseX, double mouseY) {
+        public void drawWidget(@NotNull GuiGraphics graphics, double mouseX, double mouseY) {
             sync();
             frame(graphics, 0, 0, gridWidth(), gridHeight());
             int start = this.grid.windowStart();
@@ -534,7 +532,7 @@ final class GPStructureJeiWidgets {
         /** 材料表画的是“这一格要多少个”，所以绘制与 tooltip 都用带数量的栈。 */
         private static ItemStack displayed(GPStructureModel.Ingredient ingredient) {
             return ingredient.display().copyWithCount(
-                    (int) Math.min(Integer.MAX_VALUE, ingredient.count()));
+                    ingredient.count());
         }
 
         private void drawScrollbar(GuiGraphics graphics) {
@@ -559,7 +557,7 @@ final class GPStructureJeiWidgets {
         }
 
         @Override
-        public void getTooltip(ITooltipBuilder tooltip, double mouseX, double mouseY) {
+        public void getTooltip(@NotNull ITooltipBuilder tooltip, double mouseX, double mouseY) {
             itemTooltip(tooltip, itemAtLocal((int) mouseX, (int) mouseY));
         }
 
@@ -581,11 +579,10 @@ final class GPStructureJeiWidgets {
                     ? displayed(this.shown.get(index)) : ItemStack.EMPTY;
         }
 
-        boolean clicked(int pageX, int pageY, int button) {
+        boolean clicked(int x, int pageY, int button) {
             if (button != 0) {
                 return false;
             }
-            int x = pageX;
             int y = pageY - GPStructureJeiRecipe.GRID_Y;
             int barX = gridWidth() + 2;
             if (x < barX || x >= barX + GPStructureJeiRecipe.MATERIAL_SCROLLBAR_WIDTH
@@ -597,8 +594,7 @@ final class GPStructureJeiWidgets {
             return true;
         }
 
-        boolean dragged(int pageX, int pageY) {
-            int x = pageX;
+        boolean dragged(int x, int pageY) {
             int y = pageY - GPStructureJeiRecipe.GRID_Y;
             int barX = gridWidth() + 2;
             if (x < barX || x >= barX + GPStructureJeiRecipe.MATERIAL_SCROLLBAR_WIDTH
@@ -611,8 +607,7 @@ final class GPStructureJeiWidgets {
         }
 
         /** 滚轮：按行滚动，和 EMI 的累计逻辑一致。 */
-        boolean scrolled(int pageX, int pageY, double amount) {
-            int x = pageX;
+        boolean scrolled(int x, int pageY, double amount) {
             int y = pageY - GPStructureJeiRecipe.GRID_Y;
             if (x < 0 || x >= gridWidth()
                     + 2 + GPStructureJeiRecipe.MATERIAL_SCROLLBAR_WIDTH
@@ -646,7 +641,7 @@ final class GPStructureJeiWidgets {
         }
 
         @Override
-        public ScreenPosition getPosition() {
+        public @NotNull ScreenPosition getPosition() {
             return new ScreenPosition(GPStructureJeiRecipe.SLIDER_X,
                     GPStructureJeiRecipe.SLIDER_Y);
         }
@@ -758,7 +753,7 @@ final class GPStructureJeiWidgets {
         }
 
         @Override
-        public ScreenPosition getPosition() {
+        public @NotNull ScreenPosition getPosition() {
             return new ScreenPosition(GPStructureJeiRecipe.RESET_X,
                     GPStructureJeiRecipe.RESET_Y);
         }
@@ -822,7 +817,7 @@ final class GPStructureJeiWidgets {
         }
 
         @Override
-        public ScreenRectangle getArea() {
+        public @NotNull ScreenRectangle getArea() {
             return new ScreenRectangle(0, 0,
                     GPStructureJeiRecipe.WIDTH, GPStructureJeiRecipe.HEIGHT);
         }

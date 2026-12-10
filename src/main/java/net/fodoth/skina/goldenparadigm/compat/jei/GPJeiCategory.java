@@ -120,7 +120,7 @@ public final class GPJeiCategory implements IRecipeCategory<RecipeHolder<GPRecip
         addGrid(builder, RecipeIngredientRole.OUTPUT, GPReactionLayout.OUTPUT_X);
 
         GPRecipe recipe = holder.value();
-        builder.addAnimatedRecipeArrow(arrowTicks(recipe))
+        builder.addAnimatedRecipeArrowWidget(arrowTicks(recipe))
                 .setPosition(GPReactionLayout.ARROW_X, GPReactionLayout.ARROW_Y);
 
         addFigures(builder, recipe);

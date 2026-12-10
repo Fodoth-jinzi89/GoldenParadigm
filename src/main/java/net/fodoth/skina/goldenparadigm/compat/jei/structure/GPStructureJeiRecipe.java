@@ -159,15 +159,16 @@ public final class GPStructureJeiRecipe {
                 : current.candidatesAt(this.selected);
     }
 
-    /** 把选中格换成候选方块；不允许的替换会被模型拒绝。 */
-    public boolean replaceSelected(Block block) {
+    /**
+     * 把选中格换成候选方块；不允许的替换会被模型拒绝。
+     */
+    public void replaceSelected(Block block) {
         BlockPos pos = this.selected;
         GPStructureModel current = model();
         if (pos == null || current == null || !current.replace(pos, block)) {
-            return false;
+            return;
         }
         this.casingEdits.computeIfAbsent(this.tier, key -> new HashMap<>()).put(pos, block);
-        return true;
     }
 
     public boolean clicksIgnored() {
