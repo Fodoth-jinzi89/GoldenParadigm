@@ -8,6 +8,7 @@ import dev.emi.emi.api.widget.Bounds;
 import dev.emi.emi.api.widget.SlotWidget;
 import dev.emi.emi.api.widget.Widget;
 import dev.emi.emi.api.widget.WidgetHolder;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.fodoth.skina.goldenparadigm.api.multiblock.gui.widget.GPStackCell;
 import net.fodoth.skina.goldenparadigm.api.multiblock.gui.widget.GPStackGrid;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
@@ -250,6 +251,9 @@ public class GPReactionPagedGrid extends Widget {
         @Override
         public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
             if (this.present) {
+                // EMI 原生槽位默认在剔除开启的 GUI 状态下绘制；场景渲染会临时关掉剔除，
+                // 这里显式恢复，资源包给方块加的反向第二层才不会翻到正面盖住底层。
+                RenderSystem.enableCull();
                 super.render(graphics, mouseX, mouseY, delta);
             }
         }

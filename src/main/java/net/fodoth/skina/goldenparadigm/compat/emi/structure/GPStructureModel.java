@@ -84,10 +84,11 @@ public final class GPStructureModel {
                         continue;
                     }
                     BlockPos pos = new BlockPos(column, layer, row);
+                    // 预览的 (column, layer, row) 布局等价于 facing=SOUTH；结构文件里的方向
+                    // 必须按同一映射转过来，否则转角螺栓之类的朝向会整体反转。
                     BlockState drawn = pattern.stateAt(symbol) == null
                             ? faceCamera(state)
-                            : GPStructureBuilder.applyDeclaredState(pattern.stateAt(symbol),
-                                    state.getBlock());
+                            : GPStructureBuilder.reorientForPreview(state);
                     cells.add(new Cell(pos, drawn, candidates(pattern.keyAt(symbol))));
                 }
             }

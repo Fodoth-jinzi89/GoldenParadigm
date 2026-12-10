@@ -1,6 +1,7 @@
 package net.fodoth.skina.goldenparadigm.compat.jei.structure;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.systems.RenderSystem;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
 import mezz.jei.api.gui.inputs.IJeiGuiEventListener;
 import mezz.jei.api.gui.widgets.IRecipeWidget;
@@ -53,6 +54,8 @@ final class GPStructureJeiWidgets {
     }
 
     static void item(GuiGraphics graphics, ItemStack stack, int x, int y) {
+        // 场景渲染会临时关闭剔除；JEI 原生槽位同样是在剔除开启的 GUI 状态下画物品栈的。
+        RenderSystem.enableCull();
         graphics.renderItem(stack, x, y);
         graphics.renderItemDecorations(Minecraft.getInstance().font, stack, x, y);
     }
@@ -215,8 +218,11 @@ final class GPStructureJeiWidgets {
                 int y = 1 + row * GPStructureJeiRecipe.CANDIDATE_ROW_HEIGHT;
                 item(graphics, content, 1, y);
                 if (row > 0 && isPlaceholder(content)) {
+                    graphics.pose().pushPose();
+                    graphics.pose().translate(0.0F, 0.0F, 250.0F);
                     graphics.drawString(Minecraft.getInstance().font, "+",
                             13, y + 9, 0xFFFFFFFF, true);
+                    graphics.pose().popPose();
                 }
             }
             scrollbar(graphics, GPStructureJeiRecipe.CANDIDATE_WIDTH - 1, 0,

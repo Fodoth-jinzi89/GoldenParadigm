@@ -1238,7 +1238,17 @@ public abstract class AbstractGPHostBE extends BlockEntity
     private static final String MODID = "goldenparadigm";
 
     protected ResourceLocation getPatternId() {
-        return ResourceLocation.fromNamespaceAndPath(MODID, structureId(this.structureTier));
+        return patternIdForTier(this.structureTier);
+    }
+
+    /**
+     * 某层级对应的结构文件 id。
+     *
+     * <p>建造路径要在放置前按手持投影器数量选择层级，因此需要按层级问 id，而不能只读当前
+     * {@link #structureTier}。层级本身仍由 {@link #setStructureTier(int)} 落到实体上。</p>
+     */
+    public ResourceLocation patternIdForTier(int tier) {
+        return ResourceLocation.fromNamespaceAndPath(MODID, structureId(tier));
     }
 
     /**
@@ -1284,11 +1294,21 @@ public abstract class AbstractGPHostBE extends BlockEntity
     }
 
     /**
+     * 当前已装配形状占用、且不含控制器的格子。
+     *
+     * <p>一级升二级时，这些格子允许被二级建造原地覆盖；返回副本，因为调用方会在
+     * {@link #setStructureTier(int)} 清除旧结构之前把它交给建造器。</p>
+     */
+    public List<BlockPos> formedStructureCells() {
+        return this.structure == null
+                ? List.of() : List.copyOf(this.structure.getBlocksExcludingMaster());
+    }
+
+    /**
      * 让主机改用另一层级的形状。
      *
-     * <p>已装配的机器无法直接切换：它匹配的形状不再描述周围的东西，而它持有的每个绑定——
-     * 端口、能源普查、飞行中的合成——都是按旧单元解析的。因此已成型的主机拒绝改动并说明原因，
-     * 由玩家先拆除。</p>
+     * <p>已装配的机器允许升级：调用方会先把旧形状的格子交给建造器原地替换，再提交新层级。
+     * 降级仍然拒绝——那会拆掉更高级的形状，必须由玩家手动处理。</p>
      *
      * @return 层级是否已应用
      */
@@ -1297,7 +1317,9 @@ public abstract class AbstractGPHostBE extends BlockEntity
         if (wanted == this.structureTier) {
             return false;
         }
-        if (isFormed()) {
+        // 已装配的机器只允许升到更高层级；降级会拆掉高级形状，必须由玩家手动处理。
+        // 升级时旧形状的格子会被建造器原地覆盖，见 formedStructureCells()。
+        if (isFormed() && wanted < this.structureTier) {
             return false;
         }
         this.structureTier = wanted;

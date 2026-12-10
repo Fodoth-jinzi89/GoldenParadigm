@@ -23,6 +23,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.BlockGetter;
@@ -42,6 +43,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.lwjgl.opengl.GL11;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -145,7 +147,10 @@ public final class GPStructureSceneRenderer {
 
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(true);
-        RenderSystem.disableCull();
+        RenderSystem.enableCull();
+        // 场景是负 Y 缩放，三角形绕序整体反了；只翻转正反面，不改变模型/相机，
+        // 这样初始视角、拾取与平移都与原来完全一致，同时又能正常背面剔除。
+        GL11.glFrontFace(GL11.GL_CW);
 
         for (Cell cell : model.cells()) {
             BlockState state = cell.state();
@@ -154,13 +159,21 @@ public final class GPStructureSceneRenderer {
             var blockModel = renderer.getBlockModel(state);
             var data = blockModel.getModelData(previewLevel, cell.pos(), state,
                     ModelData.EMPTY);
+            // 模型可能同时有 solid/cutout 与 translucent 层。逐层用固定类型会把半透明层
+            // 当成 cutout，玻璃只剩边框；统一按「是否含半透明层」二选一，则透明层能正确
+            // 混合，不透明层的贴图本身仍是不透明的。solid/cutout 走带剔除的 entityCutout，
+            // 避免镂空模型的正反面共面时在旋转中互相抢深度。
+            boolean translucent = blockModel.getRenderTypes(state,
+                    RandomSource.create(42), data).contains(RenderType.translucent());
             renderer.renderSingleBlock(state, local, buffers,
                     LightTexture.FULL_BRIGHT,
                     OverlayTexture.NO_OVERLAY,
                     data,
-                    NO_CULL);
+                    translucent ? RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS)
+                            : RenderType.entityCutout(InventoryMenu.BLOCK_ATLAS));
             local.popPose();
         }
+        GL11.glFrontFace(GL11.GL_CCW);
         // 拾取框保留深度测试：露在结构外的边和面可见，压在结构内部的自然被挡住。
         buffers.endBatch();
         RenderSystem.enableDepthTest();
@@ -185,11 +198,17 @@ public final class GPStructureSceneRenderer {
         RenderSystem.applyModelViewMatrix();
         RenderSystem.setProjectionMatrix(previousProjection,
                 VertexSorting.ORTHOGRAPHIC_Z);
-        RenderSystem.enableCull();
-        RenderSystem.disableDepthTest();
-        RenderSystem.depthMask(false);
 
         blit(graphics, target, x, y, width, height);
+
+        // 恢复 GUI 的默认状态后再让 EMI/JEI 画槽位。EMI 原生槽位是在剔除开启、深度测试
+        // 开启、深度写入开启的 GUI 状态下画的；场景把剔除关掉后，资源包给方块加的
+        // 「反向第二层」会从背面翻出来盖住底层，图标就只剩那层蜡框。
+        RenderSystem.enableCull();
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(true);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
     }
 
     /** 与渲染完全相同的矩阵，用于拾取。 */
@@ -293,10 +312,6 @@ public final class GPStructureSceneRenderer {
         return framebuffer;
     }
 
-    /** 不剔除背面的方块渲染类型；负缩放的 GUI 场景必须用它。 */
-    private static final RenderType NO_CULL =
-            RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
-
     /** 1px 线宽的体素框：外框线 + 六个半透明面，紧贴整格。 */
     private static void drawVoxel(PoseStack pose, @Nullable BlockPos pos,
                                   float red, float green, float blue) {
@@ -306,7 +321,7 @@ public final class GPStructureSceneRenderer {
         var box = new AABB(pos).inflate(0.05D);
         Matrix4f matrix = pose.last().pose();
         RenderSystem.lineWidth(1.0F);
-        // 负缩放的场景里绕序是反的，背面剔除会把面全剔掉；这里显式关掉。
+        // 选框是自建的双面几何，直接关剔除，避免绕序问题。
         RenderSystem.disableCull();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();

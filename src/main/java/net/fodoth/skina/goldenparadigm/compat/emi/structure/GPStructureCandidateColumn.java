@@ -6,6 +6,7 @@ import dev.emi.emi.api.widget.Bounds;
 import dev.emi.emi.api.widget.SlotWidget;
 import dev.emi.emi.api.widget.Widget;
 import dev.emi.emi.api.widget.WidgetHolder;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.fodoth.skina.goldenparadigm.registry.GPItems;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortKind;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortMode;
@@ -418,11 +419,17 @@ public class GPStructureCandidateColumn extends Widget {
             if (!this.visible) {
                 return;
             }
+            // EMI 原生槽位默认在剔除开启的 GUI 状态下绘制；场景渲染会临时关掉剔除，
+            // 这里显式恢复，资源包给方块加的反向第二层才不会翻到正面盖住底层。
+            RenderSystem.enableCull();
             super.render(graphics, mouseX, mouseY, delta);
             if (this.marker) {
-                // 画在槽位内部、物品栈之后，一定压在图标上面。
+                // 画在槽位内部、物品栈之后，并把 Z 提到物品的 GUI 深度之上。
+                graphics.pose().pushPose();
+                graphics.pose().translate(0.0F, 0.0F, 250.0F);
                 graphics.drawString(Minecraft.getInstance().font,
                         "+", getBounds().x() + 12, getBounds().y() + 9, 0xFFFFFFFF, true);
+                graphics.pose().popPose();
             }
         }
 

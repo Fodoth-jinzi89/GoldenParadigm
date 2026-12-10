@@ -12,8 +12,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Set;
 
 /**
  * 按投影仪的朝向把结构里的机壳补进世界。
@@ -40,6 +44,20 @@ public final class GPStructureBuilder {
      */
     public static GPStructureBuildResult build(Level level, BlockPos masterPos, GPStructurePattern layout,
                                                Direction forwards, Direction up, boolean mirrored, Player player) {
+        return build(level, masterPos, layout, forwards, up, mirrored, player, Set.of());
+    }
+
+    /**
+     * 同 {@link #build(Level, BlockPos, GPStructurePattern, Direction, Direction, boolean, Player)}，
+     * 但允许覆盖 {@code upgradeCells} 中的格子。
+     *
+     * <p>一级升二级时，旧形状的某些格子与二级的目标方块不同（一级的机壳格可能要放线圈），
+     * 而普通建造会跳过所有不可替换的格子。升级集合里的格子可以原地替换：方块种类相同只改状态、
+     * 不消耗材料；种类不同才消耗新材料并掉出旧方块。集合外的已有方块仍保持“不碰”。</p>
+     */
+    public static GPStructureBuildResult build(Level level, BlockPos masterPos, GPStructurePattern layout,
+                                               Direction forwards, Direction up, boolean mirrored,
+                                               Player player, Set<BlockPos> upgradeCells) {
         if (level.isClientSide) {
             return new GPStructureBuildResult(0, 0);
         }
@@ -64,16 +82,31 @@ public final class GPStructureBuilder {
                     if (pos.equals(masterPos)) {
                         continue;
                     }
-                    if (!level.getBlockState(pos).canBeReplaced()) {
+                    BlockState existing = level.getBlockState(pos);
+                    boolean occupied = !existing.canBeReplaced();
+                    boolean upgrade = occupied && upgradeCells.contains(pos);
+                    if (occupied && !upgrade) {
                         continue;
                     }
                     BlockState state = stateFor(layout, symbol, forwards.getOpposite(), mirrored);
                     if (state == null) {
                         continue;
                     }
+                    if (upgrade && existing.getBlock() == state.getBlock()) {
+                        // 同种方块只更新状态：升级不该为一格已经存在的机壳再收一次材料。
+                        if (!existing.equals(state)) {
+                            level.setBlock(pos, state, Block.UPDATE_ALL);
+                            placed++;
+                        }
+                        continue;
+                    }
                     if (!creative && !consume(player, state.getBlock())) {
                         missing++;
                         continue;
+                    }
+                    if (upgrade && !existing.isAir()) {
+                        // 旧形状的方块被换掉了；掉出来让玩家回收，而不是凭空消失。
+                        Block.popResource(level, pos, new ItemStack(existing.getBlock()));
                     }
                     level.setBlock(pos, state, Block.UPDATE_ALL);
                     placed++;
@@ -128,8 +161,8 @@ public final class GPStructureBuilder {
 
     /** 格子最终的方块状态；结构文件里声明的状态按机器朝向旋转。 */
     @Nullable
-    private static BlockState stateFor(GPStructurePattern layout, char symbol,
-                                       Direction facing, boolean mirrored) {
+    public static BlockState stateFor(GPStructurePattern layout, char symbol,
+                                      Direction facing, boolean mirrored) {
         Block block = casingFor(layout, symbol);
         if (block == null) {
             return null;
@@ -177,22 +210,130 @@ public final class GPStructureBuilder {
         return property.getValue(text).map(value -> state.setValue(property, value)).orElse(state);
     }
 
-    /** 只处理有水平朝向的状态；其余原样返回。 */
+    /** 只处理方向属性；其余原样返回。 */
     private static BlockState reorient(BlockState state, Direction facing, boolean mirrored) {
-        var property = state.getBlock().getStateDefinition().getProperty("facing");
-        if (!(property instanceof
-                DirectionProperty direction)) {
-            return state;
+        // 世界建造与投影必须和预览共用同一套方向映射：facing / horizontal_facing / axis
+        // 以及栏杆的四向连接位都要转，不能只转 facing。
+        return reorientPreview(state, facing, mirrored);
+    }
+
+    /**
+     * 把结构文件里声明的方向映射到预览的默认朝向。
+     *
+     * <p>预览按 {@code (column, layer, row)} 直接摆放，等同于整机
+     * {@code facing = SOUTH, mirrored = false}；而结构文件里的 {@code facing} 是在机器自己的
+     * 坐标系里写的。这里按与建造器相同的映射把它转过来，否则每台机器的朝向都会被读成世界方向：
+     * 南变成北、东西不变，转角螺栓会全部朝内。</p>
+     *
+     * <p>预览与世界建造、投影共用这一套映射；预览只是把机器朝向固定为
+     * {@code facing = SOUTH, mirrored = false}。</p>
+     */
+    public static BlockState reorientForPreview(BlockState state) {
+        return reorientPreview(state, Direction.SOUTH, false);
+    }
+
+    /**
+     * 把状态里的方向属性从结构文件坐标系搬到机器坐标系。
+     *
+     * <p>三种属性会被重映射：{@code facing}、{@code horizontal_facing} 与 {@code axis}；
+     * 扳手/楼梯的 {@code half}、{@code shape}、{@code waterlogged} 等要么相对于已经搬过的
+     * facing，要么与轴无关，保持原样。</p>
+     */
+    private static BlockState reorientPreview(BlockState state, Direction facing, boolean mirrored) {
+        BlockState result = state;
+        // 按属性名查找，而不是只认 BlockStateProperties 的静态实例：模组自建的 facing
+        // 属性（铜十字螺栓就是）名字相同但不是同一个对象，用静态实例会漏掉。
+        if (result.getBlock().getStateDefinition().getProperty("facing")
+                instanceof DirectionProperty direction) {
+            result = result.setValue(direction,
+                    toWorld(result.getValue(direction), facing, mirrored));
         }
-        Direction declared = state.getValue(direction);
-        if (!declared.getAxis().isHorizontal()) {
-            return state;
+        if (result.getBlock().getStateDefinition().getProperty("horizontal_facing")
+                instanceof DirectionProperty horizontal) {
+            result = result.setValue(horizontal,
+                    toWorld(result.getValue(horizontal), facing, mirrored));
         }
-        Direction target = rotate(declared, facing);
+        if (result.hasProperty(BlockStateProperties.AXIS)) {
+            Direction.Axis authored = result.getValue(BlockStateProperties.AXIS);
+            Direction oneEnd = authored == Direction.Axis.Y ? Direction.UP
+                    : Direction.fromAxisAndDirection(authored, Direction.AxisDirection.POSITIVE);
+            result = result.setValue(BlockStateProperties.AXIS,
+                    toWorld(oneEnd, facing, mirrored).getAxis());
+        }
+        return rotateConnections(result, facing, mirrored);
+    }
+
+    /**
+     * 旋转方块的四个水平连接位。
+     *
+     * <p>先整体读出再写回：逐位读写会让一次九十度旋转变成四次独立移动。只处理同时拥有四个
+     * 连接位的方块（栏杆、栅栏、玻璃板、墙），单个 {@code north} 属性不是连接模式。</p>
+     */
+    private static BlockState rotateConnections(BlockState state, Direction facing, boolean mirrored) {
+        boolean[] authored = new boolean[4];
+        Direction[] directions = {
+                Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST
+        };
+        for (int i = 0; i < directions.length; i++) {
+            BooleanProperty property = connectionProperty(directions[i]);
+            if (property == null || !state.hasProperty(property)) {
+                return state;
+            }
+            authored[i] = state.getValue(property);
+        }
+
+        BlockState result = state;
+        for (int i = 0; i < directions.length; i++) {
+            Direction target = toWorld(directions[i], facing, mirrored);
+            result = result.setValue(connectionProperty(directions[i]), authored[indexOf(target)]);
+        }
+        return result;
+    }
+
+    /** 水平方向对应的连接属性；上下没有。 */
+    @Nullable
+    private static BooleanProperty connectionProperty(Direction direction) {
+        return switch (direction) {
+            case NORTH -> BlockStateProperties.NORTH;
+            case EAST -> BlockStateProperties.EAST;
+            case SOUTH -> BlockStateProperties.SOUTH;
+            case WEST -> BlockStateProperties.WEST;
+            default -> null;
+        };
+    }
+
+    /** NORTH / EAST / SOUTH / WEST 数组里的下标。 */
+    private static int indexOf(Direction direction) {
+        return switch (direction) {
+            case NORTH -> 0;
+            case EAST -> 1;
+            case SOUTH -> 2;
+            case WEST -> 3;
+            default -> 0;
+        };
+    }
+
+    /**
+     * 把结构文件里的方向映射到机器坐标系。
+     *
+     * <p>结构文件的行自北向南，所以文件的北是 {@code -forwards}、东是 {@code right}。二者都由
+     * {@code forwards/up} 推出，镜像时再翻转 right，因此镜像机器也能正确。</p>
+     */
+    private static Direction toWorld(Direction authored, Direction facing, boolean mirrored) {
+        Direction forwards = GPStructureOrientation.patternForwards(facing);
+        Direction up = GPStructureOrientation.baseUp(facing);
+        Direction right = GPStructureOrientation.right(forwards, up);
         if (mirrored) {
-            target = target.getOpposite();
+            right = right.getOpposite();
         }
-        return state.setValue(direction, target);
+        return switch (authored) {
+            case NORTH -> forwards.getOpposite();
+            case SOUTH -> forwards;
+            case EAST -> right;
+            case WEST -> right.getOpposite();
+            case UP -> up;
+            case DOWN -> up.getOpposite();
+        };
     }
 
     /** 把「结构文件里的方向」映射到「机器自己的方向」。 */

@@ -25,6 +25,8 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Set;
+
 /**
  * 投影仪对主机的通用交互：左键重新定向、潜行右键一键建造、普通右键拦下开界面。
  *
@@ -122,7 +124,19 @@ public final class GPCommonEvents {
     /** 按背包里的机壳把结构补全；端口格留给玩家。 */
     private static void build(Level level, BlockPos pos, Player player) {
         BlockState state = level.getBlockState(pos);
-        GPStructurePattern layout = layoutOf(state);
+        AbstractGPHostBE machine = level.getBlockEntity(pos) instanceof AbstractGPHostBE host
+                ? host : null;
+        int currentTier = machine == null
+                ? AbstractGPHostBE.DEFAULT_STRUCTURE_TIER : machine.structureTier();
+        int wantedTier = AbstractGPHostBE.tierForProjectorCount(
+                player.getMainHandItem().getCount());
+        int tier = wantedTier > currentTier && machine != null && machine.hasTier(wantedTier)
+                ? wantedTier : currentTier;
+        // 已成型的一级主机也允许直接升级：把旧形状的格子交给建造器原地替换，
+        // 否则二级要用的线圈格会被一级的机壳占住，建造器只会跳过它。
+        Set<BlockPos> upgradeCells = machine != null && tier > currentTier && machine.isFormed()
+                ? Set.copyOf(machine.formedStructureCells()) : Set.of();
+        GPStructurePattern layout = layoutOf(state, machine, tier);
         if (layout == null) {
             player.displayClientMessage(
                     Component.translatable("gui.goldenparadigm.chemical_reactor.build_no_casing"),
@@ -135,15 +149,20 @@ public final class GPCommonEvents {
                 state.getValue(AbstractGPHostBlock.FACING), state.getValue(AbstractGPHostBlock.ROLL));
 
         GPStructureBuildResult result = GPStructureBuilder.build(
-                level, pos, layout, forwards, up, state.getValue(AbstractGPHostBlock.MIRRORED), player);
+                level, pos, layout, forwards, up, state.getValue(AbstractGPHostBlock.MIRRORED),
+                player, upgradeCells);
+        if (machine != null) {
+            // 先让世界按目标层级补齐，再提交层级；提交会清掉旧形状并要求重扫。
+            machine.setStructureTier(tier);
+            machine.refreshStructure();
+        }
         if (result.placed() > 0) {
             player.displayClientMessage(Component.translatable(
                     "gui.goldenparadigm.chemical_reactor.built", result.placed())
                     .withStyle(ChatFormatting.GREEN), true);
-            if (level.getBlockEntity(pos) instanceof AbstractGPHostBE machine) {
-                machine.refreshStructure();
-            }
-        } else {
+        } else if (result.missing() > 0) {
+            // 只有真的因为材料不足才报“没有机壳”；创造模式或结构已经补齐时 placed 也会是 0，
+            // 那不代表背包缺料。
             player.displayClientMessage(
                     Component.translatable("gui.goldenparadigm.chemical_reactor.build_no_casing")
                             .withStyle(ChatFormatting.YELLOW), true);
@@ -151,7 +170,11 @@ public final class GPCommonEvents {
     }
 
     @Nullable
-    private static GPStructurePattern layoutOf(BlockState state) {
+    private static GPStructurePattern layoutOf(BlockState state, @Nullable AbstractGPHostBE machine,
+                                               int tier) {
+        if (machine != null) {
+            return GPStructurePatterns.layout(machine.patternIdForTier(tier));
+        }
         if (!(state.getBlock() instanceof AbstractGPHostBlock host)) {
             return null;
         }

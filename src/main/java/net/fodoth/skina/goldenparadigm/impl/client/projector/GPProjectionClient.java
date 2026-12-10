@@ -1,5 +1,6 @@
 package net.fodoth.skina.goldenparadigm.impl.client.projector;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureMaster;
+import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBE;
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBlock;
 import net.fodoth.skina.goldenparadigm.registry.GPItems;
 
@@ -13,20 +14,18 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.model.data.ModelData;
 import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
@@ -102,7 +101,16 @@ public final class GPProjectionClient {
             GPProjection.clear();
             return;
         }
-        ResourceLocation structure = host.structureId();
+        ResourceLocation structure;
+        if (level.getBlockEntity(hostPos) instanceof AbstractGPHostBE machine) {
+            int current = machine.structureTier();
+            int wanted = AbstractGPHostBE.tierForProjectorCount(
+                    minecraft.player == null ? 1 : minecraft.player.getMainHandItem().getCount());
+            int tier = wanted > current && machine.hasTier(wanted) ? wanted : current;
+            structure = machine.patternIdForTier(tier);
+        } else {
+            structure = host.structureId();
+        }
         GPStructurePattern layout = structure == null ? null : GPStructurePatterns.layout(structure);
         if (layout == null) {
             return;
@@ -124,9 +132,9 @@ public final class GPProjectionClient {
                 master.column(), layout.height() - 1 - master.layer(),
                 layout.depth() - 1 - master.row());
 
-        ItemRenderer itemRenderer = minecraft.getItemRenderer();
         MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         PoseStack pose = event.getPoseStack();
+        BlockRenderDispatcher blockRenderer = minecraft.getBlockRenderer();
 
         for (int layer = 0; layer < layout.height(); layer++) {
             for (int row = 0; row < layout.depth(); row++) {
@@ -136,8 +144,10 @@ public final class GPProjectionClient {
                         continue;
                     }
                     char symbol = layout.symbolAt(column, layer, row);
-                    // 端口格按机壳画：预览只说明「这里要放东西」，放哪种端口是玩家的选择。
-                    Block ghost = GPStructureBuilder.casingFor(layout, symbol);
+                    // 用建造器同一套解析：结构文件声明的状态、tag 机壳与朝向都按机器朝向展开。
+                    // 只拿 Block 再包成 ItemStack 会丢掉 state，投影就会永远画默认朝向。
+                    BlockState ghost = GPStructureBuilder.stateFor(layout, symbol,
+                            forwards.getOpposite(), mirrored);
                     if (ghost == null) {
                         continue;
                     }
@@ -146,15 +156,24 @@ public final class GPProjectionClient {
                     if (!level.isLoaded(pos)) {
                         continue;
                     }
+                    // 这一格已经满足结构要求时立刻撤掉投影；不要等实方块把缩小的 ghost
+                    // 挡住，尤其镂空/透明方块会一直露出来。
+                    if (layout.matches(symbol, level.getBlockState(pos))) {
+                        continue;
+                    }
 
                     pose.pushPose();
                     pose.translate(pos.getX() + 0.5D - camera.x,
                             pos.getY() + 0.5D - camera.y,
                             pos.getZ() + 0.5D - camera.z);
                     pose.scale(PROJECTION_SCALE, PROJECTION_SCALE, PROJECTION_SCALE);
+                    // 方块模型以 0..1 为坐标，上面已经移到格心；再退半格才是以格心缩放。
+                    pose.translate(-0.5D, -0.5D, -0.5D);
                     int light = LevelRenderer.getLightColor(level, pos);
-                    itemRenderer.renderStatic(new ItemStack(ghost), ItemDisplayContext.NONE, light,
-                            OverlayTexture.NO_OVERLAY, pose, buffers, level, 0);
+                    var blockModel = blockRenderer.getBlockModel(ghost);
+                    var data = blockModel.getModelData(level, pos, ghost, ModelData.EMPTY);
+                    blockRenderer.renderSingleBlock(ghost, pose, buffers, light,
+                            OverlayTexture.NO_OVERLAY, data, null);
                     pose.popPose();
                 }
             }
