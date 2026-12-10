@@ -90,7 +90,8 @@ gradlew runGameTestServer
 > 或直接使用 Sodium 官方发布的完整 jar。
 ## 机壳美术生成器
 
-`script/ctm.py`（整编自 GoldenCTM）把两张 32×32 的手绘贴图——底纹与外框——展开成连接纹理：
+`script/ctm.py`（整编自 GoldenCTM）把两张 32×32 的手绘贴图——底纹与外框——展开成连接纹理。
+`arts/` 是本地美术工程，不随仓库分发；下面命令里的模板路径只适用于本地：
 
 ```bash
 python script/ctm.py casing arts/ctm/templates/shell_pp_base.png arts/ctm/templates/shell_pp_frame.png shell_pp
@@ -107,7 +108,7 @@ python script/ctm.py preview <omni.png> <宽> <高> [out.png]
 python script/ctm.py seams   <omni.png> [宽] [高]
 ```
 
-模板放在 `arts/ctm/templates/`，加一套材质就是画两张图再跑上面那条命令。
+模板放在本地 `arts/ctm/templates/`（该目录不入库），加一套材质就是画两张图再跑上面那条命令。
 ## 依赖
 
 第三方模组通过 `libs/` 下的本地 jar 引入，不使用远程模组仓库，详见 `libs/README.md`。
