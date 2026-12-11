@@ -525,21 +525,19 @@ registry.addScreenBoundsProvider(GPFooScreen.class, GPEmiPlugin::kettleBounds);
 
 ### 7.5 结构页要支持新机器：需要改哪些
 
-当前**没有任何钩子**能让新机器出现在结构页（见 §4.4）。要支持，按下表改；改之前先确认这件事值得
-（结构页是纯客户端展示，只影响「玩家能不能在 EMI 里转着看结构」）。
+结构页已经支持多台机器：EMI 共用 `structure` 类别，每台机器一份
+`GPStructureEmiRecipe`（`baseStructure` / `t2Structure` / `titleKey` / 催化剂实例字段）；
+JEI 每台机器一个 `GPStructureJeiCategory` 的 `RecipeType`，`GPJeiPlugin.structureRecipes()`
+按机器构造页面。新增机器时照下表接入：
 
 | # | 改哪里 | 具体内容 |
 |---|---|---|
-| 1 | `GPStructureEmiRecipe` 的字段 | 把 `BASE` / `T2` / `TITLE` 三个静态常量换成实例字段，构造器参数改为 `(id, baseStructure, t2Structure, titleKey, iconStack, catalystStack)` |
-| 2 | `structureFor(int tier)` | 用实例的 base/t2 而不是常量 |
-| 3 | 构造器里的 `tierCount` | 现在是 `GPStructurePatterns.layout(T2) != null ? 2 : 1`，改成按自己的二级结构 id 判断 |
-| 4 | `icon()` / `catalyst()` | 现在是 `static`，被 `category()` 与 `GPEmiPlugin` 直接调用。多机器共用一个 `structure` 类别时，类别图标只能选一个；要么接受（用基础釜图标），要么每台机器一个类别（会多出侧栏分类） |
-| 5 | `getOutputs()` / `applyReset()` | 都要用实例的标题键（前者是那张纸的 `CUSTOM_NAME`，后者是 `scene.setModel(model, title)`） |
-| 6 | `getCatalysts()` | 返回本页自己的 `catalyst()`，否则对着新主机按 U 翻不到它（或者翻到基础釜那页） |
-| 7 | `GPEmiPlugin.register` | 每台机器 `registry.addRecipe(new GPStructureEmiRecipe(...))`，并把各自主机 `addWorkstation` 到 `structure` 类别 |
-| 8 | `GPStructureJeiRecipe` | 同样是 `BASE` / `T2` / `TITLE_KEY` 三个常量；`GPJeiPlugin.structureRecipe()` 的单例字段要改成「每机器一份」 |
-| 9 | `GPStructureJeiCategory.TYPE` | 现在是一个 `RecipeType` + `List.of(structureRecipe())`。多机器时要么同一个 `TYPE` 里放多份 recipe，要么每机器一个 `RecipeType`（后者要在 `registerCategories` 与 `registerRecipeCatalysts` 各补一条） |
-| 10 | 语言键 | `gui.goldenparadigm.structure.<结构名>`（现在 `TITLE` 指的正是 `gui.goldenparadigm.structure.chemical_reactor`） |
+| 1 | `GPStructureEmiRecipe` 构造器 | `(id, baseStructure, t2Structure, titleKey, machineStack)` |
+| 2 | `GPEmiPlugin.addStructurePage` | 为每台机器传结构名、标题键和主机物品；类别仍共用 `structure` |
+| 3 | `GPStructureJeiRecipe` 构造器 | `(id, baseStructure, t2Structure, titleKey)` |
+| 4 | `GPStructureJeiCategory` | 每台机器一个 `RecipeType`，在 `registerCategories` / `registerRecipes` / `registerRecipeCatalysts` 各补一条 |
+| 5 | 语言键 | `gui.goldenparadigm.structure.<结构名>` 与 `jei.goldenparadigm.structure.<机器>` |
+| 6 | 二级结构 | 文件名 `<结构名>_t2.json`；没有文件时页面只显示一级 |
 
 **几何不能随便改**：`GPReactionScrollMixin.gp$toWidgetSpace` 把屏幕坐标换算到组件空间时，
 除数是 `GPStructureEmiRecipe.WIDTH` / `HEIGHT`（180 / 196）。新页面若改尺寸，

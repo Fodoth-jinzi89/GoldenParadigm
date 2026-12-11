@@ -5,12 +5,14 @@ import net.fodoth.skina.goldenparadigm.api.util.GPColorTier;
 import net.fodoth.skina.goldenparadigm.impl.common.host.item.GPBasicChemicalReactorItem;
 import net.fodoth.skina.goldenparadigm.impl.common.host.item.GPAdvancedChemicalReactorItem;
 import net.fodoth.skina.goldenparadigm.impl.common.host.item.GPVacuumCoolerItem;
+import net.fodoth.skina.goldenparadigm.impl.common.novel.GPNovelBookItem;
 import net.fodoth.skina.goldenparadigm.impl.common.shell.item.GPShellItem;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortKind;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortMode;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortTier;
 import net.fodoth.skina.goldenparadigm.impl.common.projector.GPProjectorItem;
 import net.fodoth.skina.goldenparadigm.impl.common.port.GPPortItem;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
@@ -68,6 +70,12 @@ public final class GPItems {
 
     public static final DeferredItem<Item> PROJECTOR =
             ITEMS.register("projector", () -> new GPProjectorItem(new Item.Properties()));
+
+    /** 示例小说书；内容来自 {@code assets/goldenparadigm/novels/midnight_dog.json}。 */
+    public static final DeferredItem<Item> NOVEL_BOOK =
+            ITEMS.register("novel_book", () -> new GPNovelBookItem(
+                    ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID, "midnight_dog"),
+                    new Item.Properties().stacksTo(1)));
 
     public static final Map<GPPortKind, Map<GPPortMode, Map<GPPortTier, DeferredItem<BlockItem>>>> PORT_ITEMS =
             new EnumMap<>(GPPortKind.class);

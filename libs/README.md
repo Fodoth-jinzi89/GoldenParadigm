@@ -32,6 +32,7 @@
 | EMI | `1.1.24+1.21.1` | `emi-1.1.24+1.21.1+neoforge.jar` | 配方页、端口/产物栏的悬浮图标与配方跳转 |
 | JEI | `19.76.1.484` | 直接取 `runtimeOnly/jei/jei-1.21.1-neoforge-19.76.1.484.jar` | 无 EMI 时的配方页 |
 | Jade | `15.10.6` | `Jade-1.21.1-NeoForge-15.10.6.jar` | 主机/端口悬浮面板 |
+| FTB Library | `2101.1.40` | `ftblibrary-2101.1.40-neoforge-1.21.1.jar` | 把小说书界面加入 FTB 侧边栏黑名单 |
 
 JEI 不进 `compileOnly/`：它的编译版本必须和 `runClientJEI` 实际加载的版本相同（见下表），
 因此 `build.gradle` 用 `compileOnly fileTree('libs/runtimeOnly/jei')` 直接引用那一份。

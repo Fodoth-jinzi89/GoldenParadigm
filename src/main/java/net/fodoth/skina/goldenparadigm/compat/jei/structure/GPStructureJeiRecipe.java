@@ -1,6 +1,5 @@
 package net.fodoth.skina.goldenparadigm.compat.jei.structure;
 
-import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePatterns;
 import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureModel;
 import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureSceneRenderer;
@@ -58,14 +57,10 @@ public final class GPStructureJeiRecipe {
     public static final int MATERIAL_SLOT = 18;
     public static final int MATERIAL_SCROLLBAR_WIDTH = 10;
 
-    private static final ResourceLocation BASE =
-            ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID, "chemical_reactor");
-    private static final ResourceLocation T2 =
-            ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID, "chemical_reactor_t2");
-    private static final String TITLE_KEY =
-            "gui.goldenparadigm.structure.chemical_reactor";
-
     private final ResourceLocation id;
+    private final ResourceLocation baseStructure;
+    private final ResourceLocation t2Structure;
+    private final String titleKey;
     private final GPStructureSceneRenderer.Camera camera =
             new GPStructureSceneRenderer.Camera();
 
@@ -80,8 +75,12 @@ public final class GPStructureJeiRecipe {
     private BlockPos selected;
     private long ignoreClicksUntil;
 
-    public GPStructureJeiRecipe(ResourceLocation id) {
+    public GPStructureJeiRecipe(ResourceLocation id, ResourceLocation baseStructure,
+                                ResourceLocation t2Structure, String titleKey) {
         this.id = id;
+        this.baseStructure = baseStructure;
+        this.t2Structure = t2Structure;
+        this.titleKey = titleKey;
     }
 
     public ResourceLocation id() {
@@ -91,7 +90,7 @@ public final class GPStructureJeiRecipe {
     /** 结构文件已经加载时才创建页面，所以等级数在这里才定得下来。 */
     public int tierCount() {
         if (this.tierCount <= 1) {
-            this.tierCount = GPStructurePatterns.layout(T2) != null ? 2 : 1;
+            this.tierCount = GPStructurePatterns.layout(this.t2Structure) != null ? 2 : 1;
         }
         return this.tierCount;
     }
@@ -127,7 +126,7 @@ public final class GPStructureJeiRecipe {
     }
 
     public Component title() {
-        return Component.translatable(TITLE_KEY);
+        return Component.translatable(this.titleKey);
     }
 
     @Nullable
@@ -176,7 +175,8 @@ public final class GPStructureJeiRecipe {
     }
 
     private GPStructureModel buildModel(int tier) {
-        GPStructureModel built = GPStructureModel.of(tier <= 1 ? BASE : T2);
+        GPStructureModel built = GPStructureModel.of(tier <= 1
+                ? this.baseStructure : this.t2Structure);
         Map<BlockPos, Block> edits = this.casingEdits.get(tier);
         if (built != null && edits != null) {
             edits.forEach(built::replace);

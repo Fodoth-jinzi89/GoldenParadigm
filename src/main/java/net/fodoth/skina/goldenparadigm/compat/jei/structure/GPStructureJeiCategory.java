@@ -26,24 +26,41 @@ import org.jetbrains.annotations.NotNull;
 public final class GPStructureJeiCategory implements IRecipeCategory<GPStructureJeiRecipe> {
 
     public static final RecipeType<GPStructureJeiRecipe> TYPE =
-            RecipeType.create(GoldenParadigm.MODID, "structure",
-                    GPStructureJeiRecipe.class);
+            type("structure");
+    public static final RecipeType<GPStructureJeiRecipe> ADVANCED_TYPE =
+            type("structure_advanced");
+    public static final RecipeType<GPStructureJeiRecipe> VACUUM_TYPE =
+            type("structure_vacuum");
 
+    private static RecipeType<GPStructureJeiRecipe> type(String path) {
+        return RecipeType.create(GoldenParadigm.MODID, path,
+                GPStructureJeiRecipe.class);
+    }
+
+    private final RecipeType<GPStructureJeiRecipe> type;
     private final IDrawable icon;
+    private final String titleKey;
 
     public GPStructureJeiCategory(IGuiHelper helper) {
-        this.icon = helper.createDrawableItemStack(
-                new ItemStack(GPItems.BASIC_REACTOR_ITEM.get()));
+        this(helper, TYPE, new ItemStack(GPItems.BASIC_REACTOR_ITEM.get()),
+                "jei.goldenparadigm.structure");
+    }
+
+    public GPStructureJeiCategory(IGuiHelper helper, RecipeType<GPStructureJeiRecipe> type,
+                                  ItemStack icon, String titleKey) {
+        this.type = type;
+        this.icon = helper.createDrawableItemStack(icon);
+        this.titleKey = titleKey;
     }
 
     @Override
     public @NotNull RecipeType<GPStructureJeiRecipe> getRecipeType() {
-        return TYPE;
+        return this.type;
     }
 
     @Override
     public @NotNull Component getTitle() {
-        return Component.translatable("jei.goldenparadigm.structure");
+        return Component.translatable(this.titleKey);
     }
 
     @Override

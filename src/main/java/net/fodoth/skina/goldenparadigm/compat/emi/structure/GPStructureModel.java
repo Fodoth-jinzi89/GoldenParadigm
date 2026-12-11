@@ -50,9 +50,9 @@ public final class GPStructureModel {
     /** 玩家在预览里换过的位置；它们的方块在材料表里排最后。 */
     private final Set<BlockPos> chosen = new HashSet<>();
 
-    /** 墙上默认画的机壳；标签格会解析成它，而不是注册表里第一个成员。 */
-    private static final ResourceLocation SHELL_ID =
-            ResourceLocation.fromNamespaceAndPath("goldenparadigm", "shell_pe");
+    /** 标签格默认画的机壳；具体选哪个由标签里第一个非端口成员决定。 */
+    private static final TagKey<Block> PORTS = TagKey.create(Registries.BLOCK,
+            ResourceLocation.fromNamespaceAndPath("goldenparadigm", "multiblock/ports"));
 
     private GPStructureModel(List<Cell> cells, BlockPos controller,
                              int width, int height, int depth) {
@@ -70,7 +70,6 @@ public final class GPStructureModel {
         if (pattern == null) {
             return null;
         }
-        Block shell = BuiltInRegistries.BLOCK.getOptional(SHELL_ID).orElse(null);
         List<Cell> cells = new ArrayList<>();
         for (int layer = 0; layer < pattern.height(); layer++) {
             for (int row = 0; row < pattern.depth(); row++) {
@@ -79,7 +78,7 @@ public final class GPStructureModel {
                     if (pattern.isWildcard(symbol)) {
                         continue;
                     }
-                    BlockState state = resolve(pattern.keyAt(symbol), pattern.stateAt(symbol), shell);
+                    BlockState state = resolve(pattern.keyAt(symbol), pattern.stateAt(symbol));
                     if (state == null) {
                         continue;
                     }
@@ -194,13 +193,13 @@ public final class GPStructureModel {
     }
 
     @Nullable
-    private static BlockState resolve(@Nullable String key, @Nullable String declared,
-                                      @Nullable Block shell) {
+    private static BlockState resolve(@Nullable String key, @Nullable String declared) {
         if (key == null) {
             return null;
         }
         if (key.startsWith("#")) {
-            return shell == null ? firstTagMember(key) : shell.defaultBlockState();
+            // 标签里同时有端口与真正机壳；取第一个非端口成员，AP/VC 才能分别显示 PP/铝。
+            return firstTagMember(key);
         }
         ResourceLocation id = ResourceLocation.tryParse(key);
         if (id == null) {
@@ -229,8 +228,11 @@ public final class GPStructureModel {
         }
         TagKey<Block> tag = TagKey.create(Registries.BLOCK, tagId);
         return BuiltInRegistries.BLOCK.getTag(tag)
-                .flatMap(holders -> holders.stream().findFirst())
-                .map(holder -> holder.value().defaultBlockState())
+                .flatMap(holders -> holders.stream()
+                        .map(holder -> holder.value())
+                        .filter(block -> !block.defaultBlockState().is(PORTS))
+                        .findFirst())
+                .map(Block::defaultBlockState)
                 .orElse(null);
     }
 }

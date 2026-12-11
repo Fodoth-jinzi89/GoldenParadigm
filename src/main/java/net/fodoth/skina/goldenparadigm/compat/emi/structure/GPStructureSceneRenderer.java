@@ -165,11 +165,15 @@ public final class GPStructureSceneRenderer {
             // 避免镂空模型的正反面共面时在旋转中互相抢深度。
             boolean translucent = blockModel.getRenderTypes(state,
                     RandomSource.create(42), data).contains(RenderType.translucent());
+            // 半透明方块用带背面剔除的 entityTranslucentCull：entityTranslucent 是双面的，
+            // 相邻玻璃相贴时两张内侧面都会画出来，正好共面，形成 z-fighting 闪动。
+            // 也不直接用 RenderType.translucent()，它会把输出切到独立的半透明帧缓冲，
+            // 在结构页的 FBO 里会画到别处，玻璃就失去颜色。
             renderer.renderSingleBlock(state, local, buffers,
                     LightTexture.FULL_BRIGHT,
                     OverlayTexture.NO_OVERLAY,
                     data,
-                    translucent ? RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS)
+                    translucent ? RenderType.entityTranslucentCull(InventoryMenu.BLOCK_ATLAS)
                             : RenderType.entityCutout(InventoryMenu.BLOCK_ATLAS));
             local.popPose();
         }

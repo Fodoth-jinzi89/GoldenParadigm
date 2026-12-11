@@ -16,11 +16,11 @@ src/main/java/net/fodoth/skina/goldenparadigm/
 
 资源目录：src/main/resources/
 
-本模组只负责多方块与连接纹理；其它功能留在 GoldenTweaks。
+本模组负责多方块、连接纹理与 JSON 小说书；其它功能留在 GoldenTweaks。
 `docs/` 下是当前实现的中文开发文档，入口见 `docs/文档索引.md`：
 `原生多方块与基础反应釜.md`（架构总览）、`多方块主机界面.md`（主机界面）、
 `多方块端口.md`（端口）、`多方块配方.md`（配方）、`EMI与JEI页面.md`（配方查看器）、
-`Jade页面.md`（Jade 提示页）、`添加新机器流程.md`（整机注册清单）、
+`Jade页面.md`（Jade 提示页）、`小说书API.md`（JSON 小说书）、`添加新机器流程.md`（整机注册清单）、
 `添加新机壳流程.md`（连接纹理机壳）。
 
 ## 构建（JDK 21）

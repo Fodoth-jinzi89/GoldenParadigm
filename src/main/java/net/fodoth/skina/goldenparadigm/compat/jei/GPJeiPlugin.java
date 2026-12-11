@@ -42,20 +42,34 @@ public final class GPJeiPlugin implements IModPlugin {
             ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID + "_jei", "chemical_reaction");
 
     @Nullable
-    private GPStructureJeiRecipe structureRecipe;
+    private List<GPStructureJeiRecipe> structureRecipes;
 
     /**
-     * 结构页只有一个实例：页内的等级、换块记录与视角都挂在它上面。
+     * 三台机器各一页结构预览；页内的等级、换块记录与视角都挂在各自实例上。
      *
      * <p>创建放在注册回调里而不是字段初始化：等级数要读结构文件，构造得太早会只看到空表。</p>
      */
-    private GPStructureJeiRecipe structureRecipe() {
-        if (this.structureRecipe == null) {
-            this.structureRecipe = new GPStructureJeiRecipe(
-                    ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID,
-                            "structure/chemical_reactor"));
+    private List<GPStructureJeiRecipe> structureRecipes() {
+        if (this.structureRecipes == null) {
+            this.structureRecipes = List.of(
+                    structureRecipe("chemical_reactor",
+                            "gui.goldenparadigm.structure.chemical_reactor"),
+                    structureRecipe("advanced_chemical_reactor",
+                            "gui.goldenparadigm.structure.advanced_chemical_reactor"),
+                    structureRecipe("vacuum_cooler",
+                            "gui.goldenparadigm.structure.vacuum_cooler"));
         }
-        return this.structureRecipe;
+        return this.structureRecipes;
+    }
+
+    private static GPStructureJeiRecipe structureRecipe(String structure, String titleKey) {
+        ResourceLocation base = ResourceLocation.fromNamespaceAndPath(
+                GoldenParadigm.MODID, structure);
+        ResourceLocation expanded = ResourceLocation.fromNamespaceAndPath(
+                GoldenParadigm.MODID, structure + "_t2");
+        return new GPStructureJeiRecipe(
+                ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID,
+                        "structure/" + structure), base, expanded, titleKey);
     }
 
     @Nullable
@@ -140,6 +154,14 @@ public final class GPJeiPlugin implements IModPlugin {
                         GPItems.VACUUM_COOLER_ITEM.get(),
                         "jei.goldenparadigm.vacuum_cooling"));
         registration.addRecipeCategories(new GPStructureJeiCategory(helper));
+        registration.addRecipeCategories(new GPStructureJeiCategory(helper,
+                GPStructureJeiCategory.ADVANCED_TYPE,
+                new ItemStack(GPItems.ADVANCED_REACTOR_ITEM.get()),
+                "jei.goldenparadigm.structure.advanced"));
+        registration.addRecipeCategories(new GPStructureJeiCategory(helper,
+                GPStructureJeiCategory.VACUUM_TYPE,
+                new ItemStack(GPItems.VACUUM_COOLER_ITEM.get()),
+                "jei.goldenparadigm.structure.vacuum"));
 
         for (GPMultiblockInfoJeiRecipe info : infoRecipes()) {
             registration.addRecipeCategories(new GPMultiblockInfoJeiCategory(helper, info));
@@ -161,8 +183,10 @@ public final class GPJeiPlugin implements IModPlugin {
                 level.getRecipeManager().getAllRecipesFor(GPRecipeTypes.ADVANCED_REACTION.get()));
         registration.addRecipes(type(GPRecipeTypes.VACUUM_COOLING.get()),
                 level.getRecipeManager().getAllRecipesFor(GPRecipeTypes.VACUUM_COOLING.get()));
-        registration.addRecipes(GPStructureJeiCategory.TYPE,
-                List.of(structureRecipe()));
+        List<GPStructureJeiRecipe> structures = structureRecipes();
+        registration.addRecipes(GPStructureJeiCategory.TYPE, List.of(structures.get(0)));
+        registration.addRecipes(GPStructureJeiCategory.ADVANCED_TYPE, List.of(structures.get(1)));
+        registration.addRecipes(GPStructureJeiCategory.VACUUM_TYPE, List.of(structures.get(2)));
         for (GPMultiblockInfoJeiRecipe info : infoRecipes()) {
             registration.addRecipes(info.type(), List.of(info));
         }
@@ -199,10 +223,16 @@ public final class GPJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(
                 new ItemStack(GPItems.VACUUM_COOLER_ITEM.get()),
                 type(GPRecipeTypes.VACUUM_COOLING.get()));
-        // 对着主机按 U 打开结构页。
+        // 对着主机按 U 打开对应机器的结构页。
         registration.addRecipeCatalyst(
                 new ItemStack(GPItems.BASIC_REACTOR_ITEM.get()),
                 GPStructureJeiCategory.TYPE);
+        registration.addRecipeCatalyst(
+                new ItemStack(GPItems.ADVANCED_REACTOR_ITEM.get()),
+                GPStructureJeiCategory.ADVANCED_TYPE);
+        registration.addRecipeCatalyst(
+                new ItemStack(GPItems.VACUUM_COOLER_ITEM.get()),
+                GPStructureJeiCategory.VACUUM_TYPE);
         // 每台机器一个说明分类，U 因而只翻出自己那一页。
         for (GPMultiblockInfoJeiRecipe info : infoRecipes()) {
             registration.addRecipeCatalyst(info.machine(), info.type());

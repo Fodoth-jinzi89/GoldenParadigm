@@ -1,6 +1,6 @@
 # GoldenParadigm
 
-NeoForge 1.21.1 的多方块结构与连接纹理（CTM）实现，从 GoldenTweaks 拆分而来。
+NeoForge 1.21.1 的多方块结构、连接纹理（CTM）与 JSON 小说书实现，从 GoldenTweaks 拆分而来。
 
 ## 构建
 
@@ -29,8 +29,8 @@ gradlew runServer
 
 ```
 src/main/java/net/fodoth/skina/goldenparadigm/
-├── api/          纯契约层：ctm / multiblock / util
-├── impl/         实现层：common（host/port/shell/projector）与 client（ctm/gui/projector）
+├── api/          纯契约层：ctm / multiblock / novel / util
+├── impl/         实现层：common（host/port/shell/projector/novel）与 client（ctm/gui/projector/novel）
 ├── compat/       可选模组：EMI / JEI / Jade / Thaumcraft
 ├── event/        客户端与通用事件
 ├── network/      数据包
@@ -51,6 +51,7 @@ src/main/java/net/fodoth/skina/goldenparadigm/
 - `多方块配方.md`：化学反应配方
 - `EMI与JEI页面.md` / `Jade页面.md`：配方查看器与提示面板
 - `添加新机器流程.md` / `添加新机壳流程.md`：新增整机与机壳的清单
+- `小说书API.md`：JSON 小说书的格式、加载器与对开阅读界面
 
 ## 测试
 

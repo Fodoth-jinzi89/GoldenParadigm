@@ -1170,9 +1170,9 @@ public abstract class AbstractGPHostBE extends BlockEntity
         if (this.structureTier <= DEFAULT_STRUCTURE_TIER) {
             return baseLength;
         }
-        // 快五分之一，向下取整但不为零：短合成的 20% 可能不足 1 tick，
+        // 快四分之一，向下取整但不为零：短合成的 25% 可能不足 1 tick，
         // 而瞬间完成的配方会完全跳过扣电。
-        return Math.max(1, baseLength - baseLength / 5);
+        return Math.max(1, baseLength - baseLength / 4);
     }
 
     /**

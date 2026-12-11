@@ -85,8 +85,10 @@ public final class GPCreativeTabs {
                     () -> CreativeModeTab.builder()
                             .title(Component.translatable("itemGroup.goldenparadigm.tools"))
                             .icon(() -> new ItemStack(GPItems.PROJECTOR.get()))
-                            .displayItems((parameters, output) ->
-                                    output.accept(GPItems.PROJECTOR.get()))
+                            .displayItems((parameters, output) -> {
+                                output.accept(GPItems.PROJECTOR.get());
+                                output.accept(GPItems.NOVEL_BOOK.get());
+                            })
                             .build());
 
     private GPCreativeTabs() {

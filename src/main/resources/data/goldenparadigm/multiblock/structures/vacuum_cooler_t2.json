@@ -1,0 +1,240 @@
+{
+  "layers": [
+    [
+      "cfgfffgfc",
+      "hgijkligm",
+      "gijnprlig",
+      "hjnppprsm",
+      "htpppppum",
+      "hvwpppyzm",
+      "givwpyzig",
+      "hgiv0zigm",
+      "c1g111g1c"
+    ],
+    [
+      "2ofooofo2",
+      "o34ooo45o",
+      "h4ooooo4m",
+      "oooxxxooo",
+      "oooxxxooo",
+      "oooxxxooo",
+      "h4ooooo4m",
+      "o64ooo47o",
+      "2o1ooo1o2"
+    ],
+    [
+      "ooooooooo",
+      "o89ooo9Ao",
+      "o9ooooo9o",
+      "oooxxxooo",
+      "oooxoxooo",
+      "oooxaxooo",
+      "o9ooooo9o",
+      "oB9ooo9Co",
+      "ooooooooo"
+    ],
+    [
+      "ooooooooo",
+      "o39ooo95o",
+      "o9ooooo9o",
+      "oooxxxooo",
+      "oooxxxooo",
+      "oooxxxooo",
+      "o9ooooo9o",
+      "o69ooo97o",
+      "ooooooooo"
+    ],
+    [
+      "ooooDoooo",
+      "oE4FGF4Eo",
+      "o4ooooo4o",
+      "oHoooooHo",
+      "DIoooooID",
+      "oHoooooHo",
+      "o4ooooo4o",
+      "oE4FGF4Eo",
+      "oooDoDooo"
+    ],
+    [
+      "ooJJJJJoo",
+      "oKLMMMLKo",
+      "NLMQRQMLT",
+      "NMQRQRQMT",
+      "NMRQRQRMT",
+      "NMQRQRQMT",
+      "NLMQRQMLT",
+      "oKLMMMLKo",
+      "ooUUUUooo"
+    ]
+  ],
+  "keys": {
+    "a": {
+      "block": "goldenparadigm:vacuum_cooler_controller"
+    },
+    "b": "goldenparadigm:coil_copper",
+    "x": "#goldenparadigm:multiblock/vacuum_cooler_casing",
+    "c": "ae2:cut_quartz_block",
+    "f": {
+      "block": "ae2:cut_quartz_stairs",
+      "state": "ae2:cut_quartz_stairs[facing=south,half=bottom,shape=straight]"
+    },
+    "g": "minecraft:blue_ice",
+    "h": {
+      "block": "ae2:cut_quartz_stairs",
+      "state": "ae2:cut_quartz_stairs[facing=east,half=bottom,shape=straight]"
+    },
+    "i": "silentgems:chiseled_sapphire",
+    "j": {
+      "block": "ultramarine:blue_carved_carpet",
+      "state": "ultramarine:blue_carved_carpet[facing=north,shape=inner_right]"
+    },
+    "k": {
+      "block": "ultramarine:blue_carved_carpet",
+      "state": "ultramarine:blue_carved_carpet[facing=north,shape=straight]"
+    },
+    "l": {
+      "block": "ultramarine:blue_carved_carpet",
+      "state": "ultramarine:blue_carved_carpet[facing=east,shape=inner_right]"
+    },
+    "m": {
+      "block": "ae2:cut_quartz_stairs",
+      "state": "ae2:cut_quartz_stairs[facing=west,half=bottom,shape=straight]"
+    },
+    "n": {
+      "block": "ultramarine:blue_carved_carpet",
+      "state": "ultramarine:blue_carved_carpet[facing=west,shape=outer_left]"
+    },
+    "p": "minecraft:blue_wool",
+    "r": {
+      "block": "ultramarine:blue_carved_carpet",
+      "state": "ultramarine:blue_carved_carpet[facing=north,shape=outer_left]"
+    },
+    "s": {
+      "block": "ultramarine:blue_carved_carpet",
+      "state": "ultramarine:blue_carved_carpet[facing=north,shape=inner_left]"
+    },
+    "t": {
+      "block": "ultramarine:blue_carved_carpet",
+      "state": "ultramarine:blue_carved_carpet[facing=west,shape=straight]"
+    },
+    "u": {
+      "block": "ultramarine:blue_carved_carpet",
+      "state": "ultramarine:blue_carved_carpet[facing=east,shape=straight]"
+    },
+    "v": {
+      "block": "ultramarine:blue_carved_carpet",
+      "state": "ultramarine:blue_carved_carpet[facing=west,shape=inner_right]"
+    },
+    "w": {
+      "block": "ultramarine:blue_carved_carpet",
+      "state": "ultramarine:blue_carved_carpet[facing=south,shape=outer_left]"
+    },
+    "y": {
+      "block": "ultramarine:blue_carved_carpet",
+      "state": "ultramarine:blue_carved_carpet[facing=east,shape=outer_left]"
+    },
+    "z": {
+      "block": "ultramarine:blue_carved_carpet",
+      "state": "ultramarine:blue_carved_carpet[facing=south,shape=inner_right]"
+    },
+    "0": {
+      "block": "ultramarine:blue_carved_carpet",
+      "state": "ultramarine:blue_carved_carpet[facing=south,shape=straight]"
+    },
+    "1": {
+      "block": "ae2:cut_quartz_stairs",
+      "state": "ae2:cut_quartz_stairs[facing=north,half=bottom,shape=straight]"
+    },
+    "2": {
+      "block": "ae2:quartz_cluster",
+      "state": "ae2:quartz_cluster[facing=up]"
+    },
+    "3": {
+      "block": "minecraft:blue_stained_glass_pane",
+      "state": "minecraft:blue_stained_glass_pane[east=true,south=true,north=false,west=false]"
+    },
+    "4": {
+      "block": "ae2:quartz_pillar",
+      "state": "ae2:quartz_pillar[axis=y]"
+    },
+    "5": {
+      "block": "minecraft:blue_stained_glass_pane",
+      "state": "minecraft:blue_stained_glass_pane[east=false,south=true,north=false,west=true]"
+    },
+    "6": {
+      "block": "minecraft:blue_stained_glass_pane",
+      "state": "minecraft:blue_stained_glass_pane[east=true,south=false,north=true,west=false]"
+    },
+    "7": {
+      "block": "minecraft:blue_stained_glass_pane",
+      "state": "minecraft:blue_stained_glass_pane[east=false,south=false,north=true,west=true]"
+    },
+    "8": {
+      "block": "minecraft:light_blue_stained_glass_pane",
+      "state": "minecraft:light_blue_stained_glass_pane[east=true,south=true,north=false,west=false]"
+    },
+    "9": "ae2:chiseled_quartz_block",
+    "A": {
+      "block": "minecraft:light_blue_stained_glass_pane",
+      "state": "minecraft:light_blue_stained_glass_pane[east=false,south=true,north=false,west=true]"
+    },
+    "B": {
+      "block": "minecraft:light_blue_stained_glass_pane",
+      "state": "minecraft:light_blue_stained_glass_pane[east=true,south=false,north=true,west=false]"
+    },
+    "C": {
+      "block": "minecraft:light_blue_stained_glass_pane",
+      "state": "minecraft:light_blue_stained_glass_pane[east=false,south=false,north=true,west=true]"
+    },
+    "D": {
+      "block": "minecraft:soul_lantern",
+      "state": "minecraft:soul_lantern[hanging=true]"
+    },
+    "E": {
+      "block": "ae2:quartz_cluster",
+      "state": "ae2:quartz_cluster[facing=down]"
+    },
+    "F": {
+      "block": "minecraft:blue_stained_glass_pane",
+      "state": "minecraft:blue_stained_glass_pane[east=true,south=false,north=false,west=true]"
+    },
+    "G": {
+      "block": "minecraft:light_blue_stained_glass_pane",
+      "state": "minecraft:light_blue_stained_glass_pane[east=true,south=false,north=false,west=true]"
+    },
+    "H": {
+      "block": "minecraft:blue_stained_glass_pane",
+      "state": "minecraft:blue_stained_glass_pane[east=false,south=true,north=true,west=false]"
+    },
+    "I": {
+      "block": "minecraft:light_blue_stained_glass_pane",
+      "state": "minecraft:light_blue_stained_glass_pane[east=false,south=true,north=true,west=false]"
+    },
+    "J": {
+      "block": "ae2:quartz_brick_stairs",
+      "state": "ae2:quartz_brick_stairs[facing=south,half=bottom,shape=straight]"
+    },
+    "K": {
+      "block": "ae2:quartz_brick_slab",
+      "state": "ae2:quartz_brick_slab[type=bottom]"
+    },
+    "L": "ae2:quartz_bricks",
+    "M": "minecraft:packed_ice",
+    "N": {
+      "block": "ae2:quartz_brick_stairs",
+      "state": "ae2:quartz_brick_stairs[facing=east,half=bottom,shape=straight]"
+    },
+    "Q": "minecraft:light_blue_stained_glass",
+    "R": "minecraft:blue_stained_glass",
+    "T": {
+      "block": "ae2:quartz_brick_stairs",
+      "state": "ae2:quartz_brick_stairs[facing=west,half=bottom,shape=straight]"
+    },
+    "U": {
+      "block": "ae2:quartz_brick_stairs",
+      "state": "ae2:quartz_brick_stairs[facing=north,half=bottom,shape=straight]"
+    }
+  },
+  "master": "a",
+  "any": "o"
+}

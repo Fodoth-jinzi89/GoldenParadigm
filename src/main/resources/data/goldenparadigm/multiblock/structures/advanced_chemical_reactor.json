@@ -1,31 +1,48 @@
 {
   "layers": [
     [
-      "xxx",
-      "xxx",
-      "xxx"
+      "ooooooo",
+      "xcooocx",
+      "xcooocx",
+      "xcooocx",
+      "ooooooo"
     ],
     [
-      "xxx",
-      "xox",
-      "xax"
+      "xcooocx",
+      "xxxxxxx",
+      "xxbbbxx",
+      "xxxxxxx",
+      "xcooocx"
     ],
     [
-      "xxx",
-      "xxx",
-      "xxx"
+      "xcooocx",
+      "xxxxxxx",
+      "xooooox",
+      "xxxaxxx",
+      "xcooocx"
     ],
     [
-      "xxo",
-      "xxx",
-      "oxx"
+      "xcooocx",
+      "xxxxxxx",
+      "xxbbbxx",
+      "xxxxxxx",
+      "xcooocx"
+    ],
+    [
+      "ooooooo",
+      "xcooocx",
+      "xcooocx",
+      "xcooocx",
+      "ooooooo"
     ]
   ],
   "keys": {
     "a": {
       "block": "goldenparadigm:advanced_chemical_plant_controller"
     },
-    "x": "#goldenparadigm:multiblock/advanced_casing"
+    "b": "goldenparadigm:coil_copper",
+    "x": "#goldenparadigm:multiblock/advanced_casing",
+    "c": "minecraft:purpur_block"
   },
   "master": "a",
   "any": "o"

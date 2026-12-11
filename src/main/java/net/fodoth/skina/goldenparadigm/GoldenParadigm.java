@@ -1,4 +1,5 @@
 package net.fodoth.skina.goldenparadigm;
+import net.fodoth.skina.goldenparadigm.api.novel.GPNovelBookReloadListener;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureReloadListener;
 
 import com.mojang.logging.LogUtils;
@@ -12,7 +13,6 @@ import net.fodoth.skina.goldenparadigm.registry.GPItems;
 import net.fodoth.skina.goldenparadigm.registry.GPMenus;
 import net.fodoth.skina.goldenparadigm.registry.GPRecipeSerializers;
 import net.fodoth.skina.goldenparadigm.registry.GPRecipeTypes;
-import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePatterns;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortAmounts;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortStorages;
 import net.fodoth.skina.goldenparadigm.impl.common.port.GPAe2AmountFormatter;
@@ -77,7 +77,7 @@ public class GoldenParadigm {
             modEventBus.addListener(GoldenParadigm::registerClientReloadListeners);
         }
 
-        // TE 端点只在装了模组时注册；类本身用到的 TE 类型在缺失时不会被解析。
+        // ThE 端点只在装了模组时注册；类本身用到的 ThE 类型在缺失时不会被解析。
         if (ModList.get().isLoaded("thaumicenergistics")) {
             modEventBus.addListener(
                     GPPortEssentiaEndpointProvider::register);
@@ -90,5 +90,6 @@ public class GoldenParadigm {
     private static void registerClientReloadListeners(
             RegisterClientReloadListenersEvent event) {
         event.registerReloadListener(new GPStructureReloadListener());
+        event.registerReloadListener(new GPNovelBookReloadListener());
     }
 }

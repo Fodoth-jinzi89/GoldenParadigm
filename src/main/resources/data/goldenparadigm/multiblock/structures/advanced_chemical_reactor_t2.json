@@ -1,0 +1,278 @@
+{
+  "layers": [
+    [
+      "ccccccccccccc",
+      "cfgggggggggfc",
+      "cghhhhhhhhhgc",
+      "cghiiijjiihgc",
+      "cghhhhhhhhhgc",
+      "cghhhhhhhhhgc",
+      "cghhhhhhhhhgc",
+      "cghiikkkiihgc",
+      "cghhhhhhhhhgc",
+      "cfgggggggggfc",
+      "cccclllllcccc"
+    ],
+    [
+      "ooooooooooooo",
+      "omnprrrrrpnmo",
+      "onooooooooono",
+      "opooooooooopo",
+      "osoxtoootxouo",
+      "osoxtoootxouo",
+      "osoxtoootxouo",
+      "opooooooooopo",
+      "onooooooooono",
+      "omnpvooowpnmo",
+      "ooooooooooooo"
+    ],
+    [
+      "ooooooooooooo",
+      "omypgggggpymo",
+      "ozooooooooozo",
+      "opoxtoootxopo",
+      "ogoxxxxxxxogo",
+      "ogoxxbbbxxogo",
+      "ogoxxxxxxxogo",
+      "opoxtoootxopo",
+      "ozooooooooozo",
+      "omyp0ooo0pymo",
+      "ooooooooooooo"
+    ],
+    [
+      "ooooooooooooo",
+      "omyp1ooo2pymo",
+      "ozooooooooozo",
+      "opoxtoootxopo",
+      "o3oxxxxxxxo3o",
+      "oooxoooooxooo",
+      "o4oxxxaxxxo4o",
+      "opoxtoootxopo",
+      "ozooooooooozo",
+      "omypooooopymo",
+      "ooooooooooooo"
+    ],
+    [
+      "ooooooooooooo",
+      "omyp1ooo2pymo",
+      "ozooooooooozo",
+      "opoxtoootxopo",
+      "o3oxxxxxxxo3o",
+      "oooxxbbbxxooo",
+      "o4oxxxxxxxo4o",
+      "opoxtoootxopo",
+      "ozooooooooozo",
+      "omypooooopymo",
+      "ooooooooooooo"
+    ],
+    [
+      "ooooooooooooo",
+      "omypgggggpymo",
+      "ozooooooooozo",
+      "opooooooooopo",
+      "ogoxtoootxogo",
+      "ogoxtoootxogo",
+      "ogoxtoootxogo",
+      "opooooooooopo",
+      "ozooooooooozo",
+      "omyp55555pymo",
+      "ooooooooooooo"
+    ],
+    [
+      "ooooooooooooo",
+      "o6np77777pn6o",
+      "onooooooooono",
+      "opooooooooopo",
+      "o8ooooooooo9o",
+      "o8ooooooooo9o",
+      "o8ooooooooo9o",
+      "opooooooooopo",
+      "onooooooooono",
+      "o6npgggggpn6o",
+      "ooooooooooooo"
+    ],
+    [
+      "oAoAoooooAoAo",
+      "BfCfCCCCCfCfD",
+      "oEFGFFFFFGFEo",
+      "BfCGCCCCCGCfD",
+      "oEFGFFFFFGFEo",
+      "oEFGFnnnFGFEo",
+      "oEFGFFFFFGFEo",
+      "BfCGCCCCCGCfD",
+      "oEFGFFFFFGFEo",
+      "BfCfCCCCCfCfD",
+      "oHoHoooooHoHo"
+    ],
+    [
+      "ooooooooooooo",
+      "oIJIJIJIJIJIo",
+      "oJoooooooooJo",
+      "oIoooooooooIo",
+      "oJoooooooooJo",
+      "oIoooooooooIo",
+      "oJoooooooooJo",
+      "oIoooooooooIo",
+      "oJoooooooooJo",
+      "oIJIJIJIJIJIo",
+      "ooooooooooooo"
+    ],
+    [
+      "ooooooooooooo",
+      "o0ooooooooo0o",
+      "ooooooooooooo",
+      "ooooooooooooo",
+      "ooooooooooooo",
+      "ooooooooooooo",
+      "ooooooooooooo",
+      "ooooooooooooo",
+      "ooooooooooooo",
+      "o0ooooooooo0o",
+      "ooooooooooooo"
+    ]
+  ],
+  "keys": {
+    "a": {
+      "block": "goldenparadigm:advanced_chemical_plant_controller"
+    },
+    "b": "goldenparadigm:coil_copper",
+    "x": "#goldenparadigm:multiblock/advanced_casing",
+    "c": {
+      "block": "minecraft:purpur_slab",
+      "state": "minecraft:purpur_slab[type=bottom]"
+    },
+    "f": "dndecor:purple_dark_metal_plating",
+    "g": "dndecor:purple_small_deepslate_tiles",
+    "h": "stoneworks:polished_purpur",
+    "i": {
+      "block": "minecraft:pearlescent_froglight",
+      "state": "minecraft:pearlescent_froglight[axis=z]"
+    },
+    "j": {
+      "block": "minecraft:pearlescent_froglight",
+      "state": "minecraft:pearlescent_froglight[axis=x]"
+    },
+    "k": {
+      "block": "minecraft:pearlescent_froglight",
+      "state": "minecraft:pearlescent_froglight[axis=y]"
+    },
+    "l": {
+      "block": "minecraft:purpur_stairs",
+      "state": "minecraft:purpur_stairs[facing=north,half=bottom,shape=straight]"
+    },
+    "m": {
+      "block": "dndecor:amethyst_pillar",
+      "state": "dndecor:amethyst_pillar[axis=y,east=false,south=false,north=false,west=false]"
+    },
+    "n": "silentgems:ammolite_lamp_inverted_on",
+    "p": {
+      "block": "dndecor:purple_sheet_metal",
+      "state": "dndecor:purple_sheet_metal[axis=y,east=false,south=false,north=false,west=false]"
+    },
+    "r": {
+      "block": "ae2:fluix_stairs",
+      "state": "ae2:fluix_stairs[facing=south,half=top,shape=straight]"
+    },
+    "s": {
+      "block": "ae2:fluix_stairs",
+      "state": "ae2:fluix_stairs[facing=east,half=top,shape=straight]"
+    },
+    "t": "minecraft:purpur_block",
+    "u": {
+      "block": "ae2:fluix_stairs",
+      "state": "ae2:fluix_stairs[facing=west,half=top,shape=straight]"
+    },
+    "v": {
+      "block": "stoneworks:purpur_brick_wall",
+      "state": "stoneworks:purpur_brick_wall[east=none,south=none,north=none,up=true,west=low]"
+    },
+    "w": {
+      "block": "stoneworks:purpur_brick_wall",
+      "state": "stoneworks:purpur_brick_wall[east=low,south=none,north=none,up=true,west=none]"
+    },
+    "y": {
+      "block": "minecraft:purple_stained_glass_pane",
+      "state": "minecraft:purple_stained_glass_pane[east=true,south=false,north=false,west=true]"
+    },
+    "z": {
+      "block": "minecraft:purple_stained_glass_pane",
+      "state": "minecraft:purple_stained_glass_pane[east=false,south=true,north=true,west=false]"
+    },
+    "0": {
+      "block": "minecraft:end_rod",
+      "state": "minecraft:end_rod[facing=up]"
+    },
+    "1": {
+      "block": "minecraft:purple_stained_glass_pane",
+      "state": "minecraft:purple_stained_glass_pane[east=false,south=false,north=false,west=true]"
+    },
+    "2": {
+      "block": "minecraft:purple_stained_glass_pane",
+      "state": "minecraft:purple_stained_glass_pane[east=true,south=false,north=false,west=false]"
+    },
+    "3": {
+      "block": "minecraft:purple_stained_glass_pane",
+      "state": "minecraft:purple_stained_glass_pane[east=false,south=false,north=true,west=false]"
+    },
+    "4": {
+      "block": "minecraft:purple_stained_glass_pane",
+      "state": "minecraft:purple_stained_glass_pane[east=false,south=true,north=false,west=false]"
+    },
+    "5": {
+      "block": "ae2:fluix_stairs",
+      "state": "ae2:fluix_stairs[facing=north,half=top,shape=straight]"
+    },
+    "6": "spectrum:amethyst_pillar",
+    "7": {
+      "block": "ae2:fluix_stairs",
+      "state": "ae2:fluix_stairs[facing=south,half=bottom,shape=straight]"
+    },
+    "8": {
+      "block": "ae2:fluix_stairs",
+      "state": "ae2:fluix_stairs[facing=east,half=bottom,shape=straight]"
+    },
+    "9": {
+      "block": "ae2:fluix_stairs",
+      "state": "ae2:fluix_stairs[facing=west,half=bottom,shape=straight]"
+    },
+    "A": {
+      "block": "dndecor:industrial_cross_bolt",
+      "state": "dndecor:industrial_cross_bolt[facing=north,rotation=180]"
+    },
+    "B": {
+      "block": "dndecor:industrial_cross_bolt",
+      "state": "dndecor:industrial_cross_bolt[facing=west,rotation=180]"
+    },
+    "C": {
+      "block": "dndecor:purple_large_metal_girder",
+      "state": "dndecor:purple_large_metal_girder[axis=x,east=false,south=false,north=false,west=false]"
+    },
+    "D": {
+      "block": "dndecor:industrial_cross_bolt",
+      "state": "dndecor:industrial_cross_bolt[facing=east,rotation=180]"
+    },
+    "E": {
+      "block": "dndecor:purple_large_metal_girder",
+      "state": "dndecor:purple_large_metal_girder[axis=z,east=false,south=false,north=false,west=false]"
+    },
+    "F": {
+      "block": "dndecor:purple_container",
+      "state": "dndecor:purple_container[axis=z,large=false]"
+    },
+    "G": {
+      "block": "dndecor:purple_sheet_metal",
+      "state": "dndecor:purple_sheet_metal[axis=z,east=false,south=false,north=false,west=false]"
+    },
+    "H": {
+      "block": "dndecor:industrial_cross_bolt",
+      "state": "dndecor:industrial_cross_bolt[facing=south,rotation=180]"
+    },
+    "I": "stoneworks:purpur_tiles",
+    "J": {
+      "block": "stoneworks:purpur_tile_slab",
+      "state": "stoneworks:purpur_tile_slab[type=bottom]"
+    }
+  },
+  "master": "a",
+  "any": "o"
+}

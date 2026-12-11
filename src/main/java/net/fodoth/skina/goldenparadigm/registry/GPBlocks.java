@@ -132,8 +132,27 @@ public final class GPBlocks {
         PORT_CASINGS = List.copyOf(all);
     }
 
+    /**
+     * 铜线圈的两种连接贴图。
+     *
+     * <p>连接纹理按方块 id 找 {@code <id>_ctm}，一个方块只能有一张；点亮前后又是两张不同的
+     * 底板，所以它们各自注册成一个不放置、不给物品的机壳，由 {@link GPCoilBlock} 按 lit
+     * 状态返回。玩家始终只看到、只放置 {@code coil_copper} 本身。</p>
+     */
+    public static final DeferredBlock<GPShellBlock> COIL_COPPER_UNLIT =
+            BLOCKS.register("coil_copper_unlit",
+                    () -> new GPShellBlock(properties(), CTTypes.OMNIDIRECTIONAL));
+
+    public static final DeferredBlock<GPShellBlock> COIL_COPPER_LIT =
+            BLOCKS.register("coil_copper_lit",
+                    () -> new GPShellBlock(properties(), CTTypes.OMNIDIRECTIONAL));
+
     public static final DeferredBlock<GPCoilBlock> COIL_COPPER =
-            BLOCKS.register("coil_copper", () -> new GPCoilBlock(properties()));
+            BLOCKS.register("coil_copper", () -> new GPCoilBlock(
+                    properties().lightLevel(state -> state.getValue(GPCoilBlock.LIT)
+                            ? GPCoilBlock.LIT_LIGHT : 0),
+                    CTTypes.OMNIDIRECTIONAL,
+                    COIL_COPPER_UNLIT.get(), COIL_COPPER_LIT.get()));
 
     public static final Map<GPPortKind, Map<GPPortMode, Map<GPPortTier, DeferredBlock<AbstractGPPortBlock>>>> PORT_BLOCKS =
             new EnumMap<>(GPPortKind.class);

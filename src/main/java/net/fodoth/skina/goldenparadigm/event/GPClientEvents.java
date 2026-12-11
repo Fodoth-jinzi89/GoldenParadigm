@@ -1,4 +1,5 @@
 package net.fodoth.skina.goldenparadigm.event;
+import net.fodoth.skina.goldenparadigm.compat.ftblibrary.client.GPNovelFtbCompat;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.port.GPPortScreens;
 import net.fodoth.skina.goldenparadigm.registry.GPBlocks;
 import net.fodoth.skina.goldenparadigm.registry.GPItems;
@@ -19,6 +20,7 @@ import net.minecraft.world.inventory.InventoryMenu;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
@@ -43,6 +45,11 @@ public final class GPClientEvents {
     private static final int TINT_RING = 0;
 
     private GPClientEvents() {
+    }
+
+    @SubscribeEvent
+    public static void clientSetup(FMLClientSetupEvent event) {
+        event.enqueueWork(GPNovelFtbCompat::install);
     }
 
     @SubscribeEvent

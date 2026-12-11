@@ -58,13 +58,11 @@ public final class GPStructureEmiRecipe implements EmiRecipe {
         return category;
     }
 
-    private static final ResourceLocation BASE =
-            ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID, "chemical_reactor");
-    private static final ResourceLocation T2 =
-            ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID, "chemical_reactor_t2");
-    private static final String TITLE = "gui.goldenparadigm.structure.chemical_reactor";
-
     private final ResourceLocation id;
+    private final ResourceLocation baseStructure;
+    private final ResourceLocation t2Structure;
+    private final String titleKey;
+    private final ItemStack machine;
     private final int tierCount;
     private final GPStructureScene scene;
     private final GPStructureCandidateColumn candidates;
@@ -79,9 +77,15 @@ public final class GPStructureEmiRecipe implements EmiRecipe {
     @Nullable
     private BlockPos selectedPos;
 
-    public GPStructureEmiRecipe(ResourceLocation id) {
+    public GPStructureEmiRecipe(ResourceLocation id, ResourceLocation baseStructure,
+                                ResourceLocation t2Structure, String titleKey,
+                                ItemStack machine) {
         this.id = id;
-        this.tierCount = GPStructurePatterns.layout(T2) != null ? 2 : 1;
+        this.baseStructure = baseStructure;
+        this.t2Structure = t2Structure;
+        this.titleKey = titleKey;
+        this.machine = machine.copy();
+        this.tierCount = GPStructurePatterns.layout(t2Structure) != null ? 2 : 1;
         this.scene = new GPStructureScene(0, TITLE_HEIGHT, SCENE_WIDTH, SCENE_HEIGHT);
         this.candidates = new GPStructureCandidateColumn(SCENE_WIDTH, TITLE_HEIGHT, SCENE_HEIGHT);
         int sliderX = 3 * 18 + 2 + 10 + SLIDER_GAP;
@@ -126,14 +130,14 @@ public final class GPStructureEmiRecipe implements EmiRecipe {
     @Override
     public List<EmiStack> getOutputs() {
         ItemStack paper = new ItemStack(Items.PAPER);
-        paper.set(DataComponents.CUSTOM_NAME, Component.translatable(TITLE));
+        paper.set(DataComponents.CUSTOM_NAME, Component.translatable(this.titleKey));
         return List.of(EmiStack.of(paper));
     }
 
     @Override
     public List<EmiIngredient> getCatalysts() {
         // 对着主机按 U 应当打开这张结构页；EMI 用催化剂索引这个查找。
-        return List.of(EmiStack.of(catalyst()));
+        return List.of(EmiStack.of(this.machine));
     }
 
     @Override
@@ -185,7 +189,7 @@ public final class GPStructureEmiRecipe implements EmiRecipe {
     /** 和切页同一个入口：重建模型、重置视角/选中/候选栏。 */
     private void applyReset() {
         this.model = buildModel(this.tier);
-        this.scene.setModel(this.model, TITLE);
+        this.scene.setModel(this.model, this.titleKey);
         this.selectedPos = null;
         this.candidates.clear();
     }
@@ -215,8 +219,8 @@ public final class GPStructureEmiRecipe implements EmiRecipe {
         return this.model;
     }
 
-    private static ResourceLocation structureFor(int tier) {
-        return tier <= 1 ? BASE : T2;
+    private ResourceLocation structureFor(int tier) {
+        return tier <= 1 ? this.baseStructure : this.t2Structure;
     }
 
     private List<EmiIngredient> ingredientsNow() {

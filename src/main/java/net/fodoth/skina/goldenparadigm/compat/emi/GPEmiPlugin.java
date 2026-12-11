@@ -57,12 +57,17 @@ public final class GPEmiPlugin implements EmiPlugin {
         addPage(registry, VACUUM_CATEGORY, GPRecipeTypes.VACUUM_COOLING.get(), registries,
                 GPItems.VACUUM_COOLER_ITEM.get());
 
-        // 结构预览页：侧栏独立分类，催化剂仍是主机本身。
+        // 结构预览页：侧栏独立分类，催化剂仍是各自主机。
         registry.addCategory(GPStructureEmiRecipe.category());
-        registry.addWorkstation(GPStructureEmiRecipe.category(),
-                EmiStack.of(GPStructureEmiRecipe.catalyst()));
-        registry.addRecipe(new GPStructureEmiRecipe(ResourceLocation.fromNamespaceAndPath(
-                GoldenParadigm.MODID, "structure/chemical_reactor")));
+        addStructurePage(registry, "chemical_reactor",
+                "gui.goldenparadigm.structure.chemical_reactor",
+                GPItems.BASIC_REACTOR_ITEM.get());
+        addStructurePage(registry, "advanced_chemical_reactor",
+                "gui.goldenparadigm.structure.advanced_chemical_reactor",
+                GPItems.ADVANCED_REACTOR_ITEM.get());
+        addStructurePage(registry, "vacuum_cooler",
+                "gui.goldenparadigm.structure.vacuum_cooler",
+                GPItems.VACUUM_COOLER_ITEM.get());
 
         // 每台机器一页说明。催化剂按页登记，所以对某一台主机按 U 只会翻出它自己那一页。
         registry.addCategory(GPMultiblockInfoEmiRecipe.category());
@@ -80,6 +85,19 @@ public final class GPEmiPlugin implements EmiPlugin {
         registry.addScreenBoundsProvider(GPBasicChemicalReactorScreen.class, GPEmiPlugin::kettleBounds);
         registry.addScreenBoundsProvider(GPAdvancedReactorScreen.class, GPEmiPlugin::kettleBounds);
         registry.addScreenBoundsProvider(GPVacuumCoolerScreen.class, GPEmiPlugin::kettleBounds);
+    }
+
+    private static void addStructurePage(EmiRegistry registry, String structure,
+                                         String titleKey, Item machine) {
+        ResourceLocation base = ResourceLocation.fromNamespaceAndPath(
+                GoldenParadigm.MODID, structure);
+        ResourceLocation expanded = ResourceLocation.fromNamespaceAndPath(
+                GoldenParadigm.MODID, structure + "_t2");
+        ItemStack icon = new ItemStack(machine);
+        registry.addRecipe(new GPStructureEmiRecipe(
+                ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID,
+                        "structure/" + structure),
+                base, expanded, titleKey, icon));
     }
 
     private static void addPage(
