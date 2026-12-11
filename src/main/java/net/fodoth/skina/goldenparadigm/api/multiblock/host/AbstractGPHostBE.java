@@ -38,6 +38,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPMatchedRecipe;
@@ -3528,10 +3529,27 @@ public abstract class AbstractGPHostBE extends BlockEntity
 
         // 移除形状，主机最后：主机就是本方块实体，它会停止存在。
         for (BlockPos pos : shape) {
-            this.level.removeBlock(pos, false);
+            removeDismantledBlock(pos);
         }
         this.level.removeBlock(this.worldPosition, false);
         return true;
+    }
+
+    /**
+     * 拆除时移除一格形状，不触发邻居更新。
+     *
+     * <p>{@code removeBlock} 会带 {@code UPDATE_NEIGHBORS}，拆掉承重机壳时挂在上面的灯笼会先
+     * 自己弹落一次，等循环走到灯笼格时又已经被收进背包，于是地上多出一份灯笼。拆除路径已经
+     * 逐格收集并清空内容，这里只需要安静地把方块换成空气。</p>
+     */
+    private void removeDismantledBlock(BlockPos pos) {
+        if (this.level == null) {
+            return;
+        }
+        // 只更新客户端并声明形状已知：带邻居形状更新时，拆掉承重机壳会让挂着的灯笼先弹落，
+        // 于是同一盏灯笼既被收集一次、又在地上留一份。
+        this.level.setBlock(pos, Blocks.AIR.defaultBlockState(),
+                Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
     }
 
     /**
@@ -3567,13 +3585,9 @@ public abstract class AbstractGPHostBE extends BlockEntity
 
         // 方块最后移除，使上面的部件收集期间本方块仍然有效。
         for (BlockPos pos : area) {
-            if (this.level != null) {
-                this.level.removeBlock(pos, false);
-            }
+            removeDismantledBlock(pos);
         }
-        if (this.level != null) {
-            this.level.removeBlock(this.worldPosition, false);
-        }
+        this.level.removeBlock(this.worldPosition, false);
         return true;
     }
 
