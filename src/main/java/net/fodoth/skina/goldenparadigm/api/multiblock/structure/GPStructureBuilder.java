@@ -305,10 +305,11 @@ public final class GPStructureBuilder {
         }
 
         BlockState result = state;
+        // NBT 状态是世界方向；顺时针旋转时，原来的东向连接要落到南向。
+        // 反过来按 rotateY(direction) 取值会得到逆旋转，90° 时玻璃板就会连到空气上。
         for (int i = 0; i < directions.length; i++) {
             Direction target = rotateY(directions[i], steps);
-            result = result.setValue(connectionProperty(directions[i]),
-                    authored[indexOf(target)]);
+            result = result.setValue(connectionProperty(target), authored[i]);
         }
         return result;
     }

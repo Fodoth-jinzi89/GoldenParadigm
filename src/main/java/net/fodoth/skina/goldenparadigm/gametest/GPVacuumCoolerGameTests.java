@@ -123,6 +123,99 @@ public final class GPVacuumCoolerGameTests {
         helper.succeed();
     }
 
+    /**
+     * 按一键建造的顺序逐格放置，最终状态必须仍然等于 NBT。
+     *
+     * <p>玻璃板会在邻居更新时重算连接位，所以“写进去的状态”和“放完后的状态”不一定相同；
+     * 这里把整机真正放进世界，四个朝向下都验证玩家按一次建造后看到的结果。90° 朝向下
+     * 连接位如果按逆旋转写，玻璃板就会连到空气上，这条测试会直接抓住。</p>
+     */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void oneClickBuildMatchesSourceNbt(GameTestHelper helper) {
+        GPStructurePattern layout = pattern();
+        Source source = source(helper);
+        GPStructureMaster master = layout.master();
+        Direction[] facings = {
+                Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST
+        };
+        Rotation[] rotations = {
+                Rotation.NONE, Rotation.CLOCKWISE_90, Rotation.CLOCKWISE_180,
+                Rotation.COUNTERCLOCKWISE_90
+        };
+
+        for (int index = 0; index < facings.length; index++) {
+            Direction facing = facings[index];
+            Rotation rotation = rotations[index];
+            Direction forwards = GPStructureOrientation.patternForwards(facing);
+            BlockPos origin = new BlockPos(0, index * 24 + 100, 0);
+            BlockPos masterPos = origin.offset(12, 2, 12);
+            BlockPos anchor = GPStructureOrientation.frontTopLeft(masterPos, forwards,
+                    Direction.UP, false, master.column(), layout.height() - 1 - master.layer(),
+                    layout.depth() - 1 - master.row());
+
+            for (int x = -12; x <= 12; x++) {
+                for (int y = -2; y <= 8; y++) {
+                    for (int z = -12; z <= 12; z++) {
+                        helper.getLevel().setBlock(masterPos.offset(x, y, z),
+                                Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                    }
+                }
+            }
+
+            for (int layer = 0; layer < layout.height(); layer++) {
+                for (int row = 0; row < layout.depth(); row++) {
+                    for (int column = 0; column < layout.width(); column++) {
+                        char symbol = layout.symbolAt(column, layer, row);
+                        if (layout.isWildcard(symbol)) {
+                            continue;
+                        }
+                        BlockState state = GPStructureBuilder.stateFor(layout, symbol,
+                                facing, false);
+                        helper.assertTrue(state != null,
+                                "cannot resolve symbol '" + symbol + "'");
+                        if (state.getBlock() == GPBlocks.VACUUM_COOLER.get()) {
+                            continue;
+                        }
+                        BlockPos pos = GPStructureOrientation.cell(anchor, forwards,
+                                Direction.UP, false, layout.height(), layout.depth(),
+                                column, layer, row);
+                        helper.getLevel().setBlock(pos, state, Block.UPDATE_ALL);
+                    }
+                }
+            }
+
+            for (int layer = 0; layer < layout.height(); layer++) {
+                for (int row = 0; row < layout.depth(); row++) {
+                    for (int column = 0; column < layout.width(); column++) {
+                        char symbol = layout.symbolAt(column, layer, row);
+                        if (layout.isWildcard(symbol)) {
+                            continue;
+                        }
+                        BlockPos pos = GPStructureOrientation.cell(anchor, forwards,
+                                Direction.UP, false, layout.height(), layout.depth(),
+                                column, layer, row);
+                        BlockPos sourcePos = new BlockPos(source.width() - 1 - column,
+                                layer, source.depth() - 1 - row);
+                        BlockState expected = source.blocks().get(sourcePos);
+                        helper.assertTrue(expected != null,
+                                "missing source block at " + sourcePos
+                                        + " for '" + symbol + "'");
+                        if (expected.getBlock() == GPBlocks.VACUUM_COOLER.get()) {
+                            continue;
+                        }
+                        BlockState actual = helper.getLevel().getBlockState(pos);
+                        BlockState wanted = expected.rotate(rotation);
+                        helper.assertTrue(actual.equals(wanted),
+                                "one-click build mismatch facing " + facing + " at " + pos
+                                        + " for '" + symbol + "': placed " + actual
+                                        + " but expected " + wanted);
+                    }
+                }
+            }
+        }
+        helper.succeed();
+    }
+
     /** 预览必须等于“NBT 绕 Y 轴转 180°”，也就是主机面朝镜头、楼梯与地毯保持同一手性。 */
     @GameTest(template = "empty", timeoutTicks = 40)
     public static void previewMatchesRotatedSource(GameTestHelper helper) {
