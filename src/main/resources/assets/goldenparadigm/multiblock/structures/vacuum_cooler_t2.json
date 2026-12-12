@@ -81,7 +81,7 @@
     "g": "minecraft:blue_ice",
     "h": {
       "block": "ae2:cut_quartz_stairs",
-      "state": "ae2:cut_quartz_stairs[facing=east,half=bottom,shape=straight]"
+      "state": "ae2:cut_quartz_stairs[facing=west,half=bottom,shape=straight]"
     },
     "i": "silentgems:chiseled_sapphire",
     "j": {
@@ -94,15 +94,15 @@
     },
     "l": {
       "block": "ultramarine:blue_carved_carpet",
-      "state": "ultramarine:blue_carved_carpet[facing=east,shape=inner_right]"
+      "state": "ultramarine:blue_carved_carpet[facing=west,shape=inner_right]"
     },
     "m": {
       "block": "ae2:cut_quartz_stairs",
-      "state": "ae2:cut_quartz_stairs[facing=west,half=bottom,shape=straight]"
+      "state": "ae2:cut_quartz_stairs[facing=east,half=bottom,shape=straight]"
     },
     "n": {
       "block": "ultramarine:blue_carved_carpet",
-      "state": "ultramarine:blue_carved_carpet[facing=west,shape=outer_left]"
+      "state": "ultramarine:blue_carved_carpet[facing=east,shape=outer_left]"
     },
     "p": "minecraft:blue_wool",
     "r": {
@@ -115,15 +115,15 @@
     },
     "t": {
       "block": "ultramarine:blue_carved_carpet",
-      "state": "ultramarine:blue_carved_carpet[facing=west,shape=straight]"
+      "state": "ultramarine:blue_carved_carpet[facing=east,shape=straight]"
     },
     "u": {
       "block": "ultramarine:blue_carved_carpet",
-      "state": "ultramarine:blue_carved_carpet[facing=east,shape=straight]"
+      "state": "ultramarine:blue_carved_carpet[facing=west,shape=straight]"
     },
     "v": {
       "block": "ultramarine:blue_carved_carpet",
-      "state": "ultramarine:blue_carved_carpet[facing=west,shape=inner_right]"
+      "state": "ultramarine:blue_carved_carpet[facing=east,shape=inner_right]"
     },
     "w": {
       "block": "ultramarine:blue_carved_carpet",
@@ -131,7 +131,7 @@
     },
     "y": {
       "block": "ultramarine:blue_carved_carpet",
-      "state": "ultramarine:blue_carved_carpet[facing=east,shape=outer_left]"
+      "state": "ultramarine:blue_carved_carpet[facing=west,shape=outer_left]"
     },
     "z": {
       "block": "ultramarine:blue_carved_carpet",
@@ -151,7 +151,7 @@
     },
     "3": {
       "block": "minecraft:blue_stained_glass_pane",
-      "state": "minecraft:blue_stained_glass_pane[east=true,south=true,north=false,west=false]"
+      "state": "minecraft:blue_stained_glass_pane[west=true,south=true,north=false,east=false]"
     },
     "4": {
       "block": "ae2:quartz_pillar",
@@ -159,32 +159,32 @@
     },
     "5": {
       "block": "minecraft:blue_stained_glass_pane",
-      "state": "minecraft:blue_stained_glass_pane[east=false,south=true,north=false,west=true]"
+      "state": "minecraft:blue_stained_glass_pane[west=false,south=true,north=false,east=true]"
     },
     "6": {
       "block": "minecraft:blue_stained_glass_pane",
-      "state": "minecraft:blue_stained_glass_pane[east=true,south=false,north=true,west=false]"
+      "state": "minecraft:blue_stained_glass_pane[west=true,south=false,north=true,east=false]"
     },
     "7": {
       "block": "minecraft:blue_stained_glass_pane",
-      "state": "minecraft:blue_stained_glass_pane[east=false,south=false,north=true,west=true]"
+      "state": "minecraft:blue_stained_glass_pane[west=false,south=false,north=true,east=true]"
     },
     "8": {
       "block": "minecraft:light_blue_stained_glass_pane",
-      "state": "minecraft:light_blue_stained_glass_pane[east=true,south=true,north=false,west=false]"
+      "state": "minecraft:light_blue_stained_glass_pane[west=true,south=true,north=false,east=false]"
     },
     "9": "ae2:chiseled_quartz_block",
     "A": {
       "block": "minecraft:light_blue_stained_glass_pane",
-      "state": "minecraft:light_blue_stained_glass_pane[east=false,south=true,north=false,west=true]"
+      "state": "minecraft:light_blue_stained_glass_pane[west=false,south=true,north=false,east=true]"
     },
     "B": {
       "block": "minecraft:light_blue_stained_glass_pane",
-      "state": "minecraft:light_blue_stained_glass_pane[east=true,south=false,north=true,west=false]"
+      "state": "minecraft:light_blue_stained_glass_pane[west=true,south=false,north=true,east=false]"
     },
     "C": {
       "block": "minecraft:light_blue_stained_glass_pane",
-      "state": "minecraft:light_blue_stained_glass_pane[east=false,south=false,north=true,west=true]"
+      "state": "minecraft:light_blue_stained_glass_pane[west=false,south=false,north=true,east=true]"
     },
     "D": {
       "block": "minecraft:soul_lantern",
@@ -196,19 +196,19 @@
     },
     "F": {
       "block": "minecraft:blue_stained_glass_pane",
-      "state": "minecraft:blue_stained_glass_pane[east=true,south=false,north=false,west=true]"
+      "state": "minecraft:blue_stained_glass_pane[west=true,south=false,north=false,east=true]"
     },
     "G": {
       "block": "minecraft:light_blue_stained_glass_pane",
-      "state": "minecraft:light_blue_stained_glass_pane[east=true,south=false,north=false,west=true]"
+      "state": "minecraft:light_blue_stained_glass_pane[west=true,south=false,north=false,east=true]"
     },
     "H": {
       "block": "minecraft:blue_stained_glass_pane",
-      "state": "minecraft:blue_stained_glass_pane[east=false,south=true,north=true,west=false]"
+      "state": "minecraft:blue_stained_glass_pane[west=false,south=true,north=true,east=false]"
     },
     "I": {
       "block": "minecraft:light_blue_stained_glass_pane",
-      "state": "minecraft:light_blue_stained_glass_pane[east=false,south=true,north=true,west=false]"
+      "state": "minecraft:light_blue_stained_glass_pane[west=false,south=true,north=true,east=false]"
     },
     "J": {
       "block": "ae2:quartz_brick_stairs",
@@ -222,13 +222,13 @@
     "M": "minecraft:packed_ice",
     "N": {
       "block": "ae2:quartz_brick_stairs",
-      "state": "ae2:quartz_brick_stairs[facing=east,half=bottom,shape=straight]"
+      "state": "ae2:quartz_brick_stairs[facing=west,half=bottom,shape=straight]"
     },
     "Q": "minecraft:light_blue_stained_glass",
     "R": "minecraft:blue_stained_glass",
     "T": {
       "block": "ae2:quartz_brick_stairs",
-      "state": "ae2:quartz_brick_stairs[facing=west,half=bottom,shape=straight]"
+      "state": "ae2:quartz_brick_stairs[facing=east,half=bottom,shape=straight]"
     },
     "U": {
       "block": "ae2:quartz_brick_stairs",

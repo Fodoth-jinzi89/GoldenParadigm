@@ -162,12 +162,12 @@
     },
     "m": {
       "block": "dndecor:amethyst_pillar",
-      "state": "dndecor:amethyst_pillar[axis=y,east=false,south=false,north=false,west=false]"
+      "state": "dndecor:amethyst_pillar[axis=y,west=false,south=false,north=false,east=false]"
     },
     "n": "silentgems:ammolite_lamp_inverted_on",
     "p": {
       "block": "dndecor:purple_sheet_metal",
-      "state": "dndecor:purple_sheet_metal[axis=y,east=false,south=false,north=false,west=false]"
+      "state": "dndecor:purple_sheet_metal[axis=y,west=false,south=false,north=false,east=false]"
     },
     "r": {
       "block": "ae2:fluix_stairs",
@@ -175,28 +175,28 @@
     },
     "s": {
       "block": "ae2:fluix_stairs",
-      "state": "ae2:fluix_stairs[facing=east,half=top,shape=straight]"
+      "state": "ae2:fluix_stairs[facing=west,half=top,shape=straight]"
     },
     "t": "minecraft:purpur_block",
     "u": {
       "block": "ae2:fluix_stairs",
-      "state": "ae2:fluix_stairs[facing=west,half=top,shape=straight]"
+      "state": "ae2:fluix_stairs[facing=east,half=top,shape=straight]"
     },
     "v": {
       "block": "stoneworks:purpur_brick_wall",
-      "state": "stoneworks:purpur_brick_wall[east=none,south=none,north=none,up=true,west=low]"
+      "state": "stoneworks:purpur_brick_wall[west=none,south=none,north=none,up=true,east=low]"
     },
     "w": {
       "block": "stoneworks:purpur_brick_wall",
-      "state": "stoneworks:purpur_brick_wall[east=low,south=none,north=none,up=true,west=none]"
+      "state": "stoneworks:purpur_brick_wall[west=low,south=none,north=none,up=true,east=none]"
     },
     "y": {
       "block": "minecraft:purple_stained_glass_pane",
-      "state": "minecraft:purple_stained_glass_pane[east=true,south=false,north=false,west=true]"
+      "state": "minecraft:purple_stained_glass_pane[west=true,south=false,north=false,east=true]"
     },
     "z": {
       "block": "minecraft:purple_stained_glass_pane",
-      "state": "minecraft:purple_stained_glass_pane[east=false,south=true,north=true,west=false]"
+      "state": "minecraft:purple_stained_glass_pane[west=false,south=true,north=true,east=false]"
     },
     "0": {
       "block": "minecraft:end_rod",
@@ -204,19 +204,19 @@
     },
     "1": {
       "block": "minecraft:purple_stained_glass_pane",
-      "state": "minecraft:purple_stained_glass_pane[east=false,south=false,north=false,west=true]"
+      "state": "minecraft:purple_stained_glass_pane[west=false,south=false,north=false,east=true]"
     },
     "2": {
       "block": "minecraft:purple_stained_glass_pane",
-      "state": "minecraft:purple_stained_glass_pane[east=true,south=false,north=false,west=false]"
+      "state": "minecraft:purple_stained_glass_pane[west=true,south=false,north=false,east=false]"
     },
     "3": {
       "block": "minecraft:purple_stained_glass_pane",
-      "state": "minecraft:purple_stained_glass_pane[east=false,south=false,north=true,west=false]"
+      "state": "minecraft:purple_stained_glass_pane[west=false,south=false,north=true,east=false]"
     },
     "4": {
       "block": "minecraft:purple_stained_glass_pane",
-      "state": "minecraft:purple_stained_glass_pane[east=false,south=true,north=false,west=false]"
+      "state": "minecraft:purple_stained_glass_pane[west=false,south=true,north=false,east=false]"
     },
     "5": {
       "block": "ae2:fluix_stairs",
@@ -229,11 +229,11 @@
     },
     "8": {
       "block": "ae2:fluix_stairs",
-      "state": "ae2:fluix_stairs[facing=east,half=bottom,shape=straight]"
+      "state": "ae2:fluix_stairs[facing=west,half=bottom,shape=straight]"
     },
     "9": {
       "block": "ae2:fluix_stairs",
-      "state": "ae2:fluix_stairs[facing=west,half=bottom,shape=straight]"
+      "state": "ae2:fluix_stairs[facing=east,half=bottom,shape=straight]"
     },
     "A": {
       "block": "dndecor:industrial_cross_bolt",
@@ -241,19 +241,19 @@
     },
     "B": {
       "block": "dndecor:industrial_cross_bolt",
-      "state": "dndecor:industrial_cross_bolt[facing=west,rotation=180]"
+      "state": "dndecor:industrial_cross_bolt[facing=east,rotation=180]"
     },
     "C": {
       "block": "dndecor:purple_large_metal_girder",
-      "state": "dndecor:purple_large_metal_girder[axis=x,east=false,south=false,north=false,west=false]"
+      "state": "dndecor:purple_large_metal_girder[axis=x,west=false,south=false,north=false,east=false]"
     },
     "D": {
       "block": "dndecor:industrial_cross_bolt",
-      "state": "dndecor:industrial_cross_bolt[facing=east,rotation=180]"
+      "state": "dndecor:industrial_cross_bolt[facing=west,rotation=180]"
     },
     "E": {
       "block": "dndecor:purple_large_metal_girder",
-      "state": "dndecor:purple_large_metal_girder[axis=z,east=false,south=false,north=false,west=false]"
+      "state": "dndecor:purple_large_metal_girder[axis=z,west=false,south=false,north=false,east=false]"
     },
     "F": {
       "block": "dndecor:purple_container",
@@ -261,7 +261,7 @@
     },
     "G": {
       "block": "dndecor:purple_sheet_metal",
-      "state": "dndecor:purple_sheet_metal[axis=z,east=false,south=false,north=false,west=false]"
+      "state": "dndecor:purple_sheet_metal[axis=z,west=false,south=false,north=false,east=false]"
     },
     "H": {
       "block": "dndecor:industrial_cross_bolt",
