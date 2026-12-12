@@ -2,6 +2,7 @@ package net.fodoth.skina.goldenparadigm.impl.common.host.item;
 
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostItem;
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.GPHostItemPart;
+import net.fodoth.skina.goldenparadigm.api.multiblock.host.GPHostItemShape;
 
 import net.minecraft.world.level.block.Block;
 
@@ -15,6 +16,8 @@ import java.util.List;
 public class GPVacuumCoolerItem extends AbstractGPHostItem {
 
     private static final String KIND = "tooltip.goldenparadigm.vacuum_cooler.kind.value";
+
+    private static final int TIER_TWO_EXTRA = 226;
 
     private static final String PART_INPUT_BUS =
             "tooltip.goldenparadigm.chemical_reactor.part.input_bus";
@@ -36,6 +39,21 @@ public class GPVacuumCoolerItem extends AbstractGPHostItem {
     }
 
     @Override
+    public int tierCount() {
+        return 2;
+    }
+
+    @Override
+    protected GPHostItemShape shapeOf(int tier) {
+        GPHostItemShape base = super.shapeOf(tier);
+        if (tier < 2) {
+            return new GPHostItemShape(1, 3, 3, 3, 2, 0, MIN_SHELLS, 0, base.parts());
+        }
+        return new GPHostItemShape(2, 9, 9, 6, 3, 0, MIN_SHELLS,
+                TIER_TWO_EXTRA, base.parts());
+    }
+
+    @Override
     protected String kindKey() {
         return KIND;
     }
@@ -51,11 +69,5 @@ public class GPVacuumCoolerItem extends AbstractGPHostItem {
                 new GPHostItemPart(0, PART_GENERAL_INPUT),
                 new GPHostItemPart(0, PART_GENERAL_OUTPUT),
                 new GPHostItemPart(0, PART_ENERGY_INPUT));
-    }
-
-    /** 本机形状没有线圈。 */
-    @Override
-    protected int coilCount() {
-        return 0;
     }
 }

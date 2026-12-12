@@ -45,5 +45,6 @@
     "c": "minecraft:purpur_block"
   },
   "master": "a",
-  "any": "o"
+  "any": "o",
+  "nbt_direct": true
 }

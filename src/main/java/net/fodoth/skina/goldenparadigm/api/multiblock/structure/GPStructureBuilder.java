@@ -11,10 +11,14 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.Property;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Set;
@@ -172,7 +176,9 @@ public final class GPStructureBuilder {
         if (declared != null) {
             state = applyDeclaredState(declared, block);
         }
-        return reorient(state, facing, mirrored);
+        return layout.nbtDirect()
+                ? reorientDirect(state, facing, mirrored)
+                : reorient(state, facing, mirrored);
     }
 
     public static BlockState applyDeclaredState(@Nullable String declared, Block block) {
@@ -232,15 +238,97 @@ public final class GPStructureBuilder {
         return reorientPreview(state, Direction.SOUTH, false);
     }
 
+    /** NBT 直出结构以主机朝北写成；预览把整机绕 Y 轴转 180°，让机器正面朝向镜头。 */
+    public static BlockState reorientForPreview(BlockState state, GPStructurePattern layout) {
+        if (layout != null && layout.nbtDirect()) {
+            return reorientDirect(state, Direction.SOUTH, false);
+        }
+        return reorientForPreview(state);
+    }
+
+    /**
+     * NBT 直出结构的状态映射：只做绕 Y 轴的纯旋转，不做任何镜像。
+     *
+     * <p>结构文件在主机朝北时直接使用 NBT 的 state；其它朝向按主机朝向顺时针旋转。
+     * 普通楼梯的 {@code shape} 在 180° 旋转下要左右互换（{@link StairBlock} 的
+     * {@code rotate} 已经处理）；雕花地毯虽然共用 {@code StairsShape}，但它的
+     * {@code rotate} 只改 {@code facing}，所以这里不能笼统地交换 {@code shape}。</p>
+     */
+    private static BlockState reorientDirect(BlockState state, Direction facing, boolean mirrored) {
+        int steps = Math.floorMod(facing.get2DDataValue() - Direction.NORTH.get2DDataValue(), 4);
+        if (steps == 2 && state.getBlock() instanceof StairBlock) {
+            // 楼梯的 180° 旋转同时改 facing 与 shape，交给方块自己处理。
+            return state.rotate(Rotation.CLOCKWISE_180);
+        }
+        BlockState result = state;
+        if (result.getBlock().getStateDefinition().getProperty("facing")
+                instanceof DirectionProperty direction) {
+            result = result.setValue(direction, rotateY(result.getValue(direction), steps));
+        }
+        if (result.getBlock().getStateDefinition().getProperty("horizontal_facing")
+                instanceof DirectionProperty horizontal) {
+            result = result.setValue(horizontal,
+                    rotateY(result.getValue(horizontal), steps));
+        }
+        if (result.hasProperty(BlockStateProperties.AXIS)) {
+            Direction.Axis authored = result.getValue(BlockStateProperties.AXIS);
+            Direction oneEnd = authored == Direction.Axis.Y ? Direction.UP
+                    : Direction.fromAxisAndDirection(authored, Direction.AxisDirection.POSITIVE);
+            result = result.setValue(BlockStateProperties.AXIS,
+                    rotateY(oneEnd, steps).getAxis());
+        }
+        return rotateConnectionsDirect(result, steps);
+    }
+
+    private static Direction rotateY(Direction direction, int steps) {
+        if (direction.getAxis() == Direction.Axis.Y) {
+            return direction;
+        }
+        Direction result = direction;
+        for (int step = 0; step < steps; step++) {
+            result = result.getClockWise();
+        }
+        return result;
+    }
+
+    private static BlockState rotateConnectionsDirect(BlockState state, int steps) {
+        boolean[] authored = new boolean[4];
+        Direction[] directions = {
+                Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST
+        };
+        for (int i = 0; i < directions.length; i++) {
+            BooleanProperty property = connectionProperty(directions[i]);
+            if (property == null || !state.hasProperty(property)) {
+                return state;
+            }
+            authored[i] = state.getValue(property);
+        }
+
+        BlockState result = state;
+        for (int i = 0; i < directions.length; i++) {
+            Direction target = rotateY(directions[i], steps);
+            result = result.setValue(connectionProperty(directions[i]),
+                    authored[indexOf(target)]);
+        }
+        return result;
+    }
+
     /**
      * 把状态里的方向属性从结构文件坐标系搬到机器坐标系。
      *
      * <p>三种属性会被重映射：{@code facing}、{@code horizontal_facing} 与 {@code axis}；
-     * 扳手/楼梯的 {@code half}、{@code shape}、{@code waterlogged} 等要么相对于已经搬过的
-     * facing，要么与轴无关，保持原样。</p>
+     * 扳手/楼梯的 {@code half}、{@code waterlogged} 保持原样。楼梯/雕花地毯的 {@code shape}
+     * 是相对于 facing 的左右形状，结构文件到机器的映射若含镜像，必须一并翻转；否则实方块
+     * 靠邻居更新会自己修正，而投影不会，就会看到地毯连接方向错误。</p>
      */
     private static BlockState reorientPreview(BlockState state, Direction facing, boolean mirrored) {
         BlockState result = state;
+        ShapeTransform shapeTransform = shapeTransform(facing, mirrored);
+        if (shapeTransform != null) {
+            BlockState transformed = state.mirror(shapeTransform.mirror())
+                    .rotate(shapeTransform.rotation());
+            result = copyShape(result, transformed);
+        }
         // 按属性名查找，而不是只认 BlockStateProperties 的静态实例：模组自建的 facing
         // 属性（铜十字螺栓就是）名字相同但不是同一个对象，用静态实例会漏掉。
         if (result.getBlock().getStateDefinition().getProperty("facing")
@@ -261,6 +349,65 @@ public final class GPStructureBuilder {
                     toWorld(oneEnd, facing, mirrored).getAxis());
         }
         return rotateConnections(result, facing, mirrored);
+    }
+
+    /**
+     * 结构文件到机器的方向映射对应的镜像/旋转组合；只有旋转时返回 {@link Rotation#NONE}。
+     *
+     * <p>用结构文件自己的轴（东、上、南）计算方向同构，再暴力匹配十六种
+     * {@link Mirror} + {@link Rotation} 组合。楼梯/地毯的 shape 必须按完整同构变换，
+     * 只翻转某一个轴在斜向镜像下不够。</p>
+     */
+    @Nullable
+    private static ShapeTransform shapeTransform(Direction facing, boolean mirrored) {
+        int index = facing.ordinal() * 2 + (mirrored ? 1 : 0);
+        ShapeTransform cached = SHAPE_TRANSFORMS[index];
+        if (cached != null) {
+            return cached == NONE_TRANSFORM ? null : cached;
+        }
+        for (Rotation rotation : Rotation.values()) {
+            for (Mirror mirror : Mirror.values()) {
+                boolean matches = true;
+                for (Direction direction : Direction.values()) {
+                    if (rotation.rotate(mirror.mirror(direction))
+                            != toWorld(direction, facing, mirrored)) {
+                        matches = false;
+                        break;
+                    }
+                }
+                if (matches) {
+                    ShapeTransform result = mirror == Mirror.NONE && rotation == Rotation.NONE
+                            ? NONE_TRANSFORM : new ShapeTransform(mirror, rotation);
+                    SHAPE_TRANSFORMS[index] = result;
+                    return result == NONE_TRANSFORM ? null : result;
+                }
+            }
+        }
+        SHAPE_TRANSFORMS[index] = NONE_TRANSFORM;
+        return null;
+    }
+
+    private record ShapeTransform(Mirror mirror, Rotation rotation) {
+    }
+
+    private static final ShapeTransform NONE_TRANSFORM =
+            new ShapeTransform(Mirror.NONE, Rotation.NONE);
+
+    private static final ShapeTransform[] SHAPE_TRANSFORMS = new ShapeTransform[12];
+
+    /** 只把楼梯/地毯的 shape 从镜像后的状态抄回来，facing 仍走统一的 toWorld 映射。 */
+    private static BlockState copyShape(BlockState target, BlockState source) {
+        Property<?> shape = target.getBlock().getStateDefinition().getProperty("shape");
+        if (shape == null || !source.hasProperty(shape)) {
+            return target;
+        }
+        return copyProperty(target, source, shape);
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static BlockState copyProperty(BlockState target, BlockState source,
+                                           Property<?> property) {
+        return target.setValue((Property) property, (Comparable) source.getValue((Property) property));
     }
 
     /**

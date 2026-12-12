@@ -78,6 +78,9 @@ JEI 不进 `compileOnly/`：它的编译版本必须和 `runClientJEI` 实际加
 | Spark | `1.10.124` | `[S]-spark-1.10.124-neoforge-1.21.1.jar` |
 | Observable | `5.4.4` | `[S]-observable-5.4.4-neoforge-1.21.1.jar` |
 | Pipez | `1.2.31` | `[S]-pipez-1.2.31-neoforge-1.21.1.jar` |
+| Ultramarine | `0.7` | `[S]-ultramarine-0.7-neoforge-1.21.1.jar`（真空冷冻机二级结构的雕花地毯） |
+| Silent's Gems | `5.1.3` | `[S]-silentgems-5.1.3-neoforge-1.21.1.jar`（结构里的蓝宝石方块） |
+| Silent Lib | `10.6.0` | `[S]-silentlib-10.6.0-neoforge-1.21.1.jar`（Silent's Gems 前置） |
 | Ponderer | `1.12.1` | `[S]-ponderer-1.12.1-neoforge-1.21.1.jar` |
 | PondererLib | `0.1.2` | `[S]-pondererlib-0.1.2-neoforge-1.21.1.jar` |
 | Kotlin for Forge | `5.13.0` | `[S]-kotlinforforge-5.13.0-neoforge-1.21.1.jar` |

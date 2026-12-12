@@ -83,11 +83,11 @@ public final class GPStructureModel {
                         continue;
                     }
                     BlockPos pos = new BlockPos(column, layer, row);
-                    // 预览的 (column, layer, row) 布局等价于 facing=SOUTH；结构文件里的方向
-                    // 必须按同一映射转过来，否则转角螺栓之类的朝向会整体反转。
+                    // NBT 直出结构的列已经换算到匹配器的右手系，交给统一映射即可；
+                    // 状态则在预览里整体转 180°（见 reorientForPreview）。
                     BlockState drawn = pattern.stateAt(symbol) == null
                             ? faceCamera(state)
-                            : GPStructureBuilder.reorientForPreview(state);
+                            : GPStructureBuilder.reorientForPreview(state, pattern);
                     cells.add(new Cell(pos, drawn, candidates(pattern.keyAt(symbol))));
                 }
             }
@@ -96,8 +96,8 @@ public final class GPStructureModel {
             return null;
         }
         GPStructureMaster master = pattern.master();
-        return new GPStructureModel(cells,
-                new BlockPos(master.column(), master.layer(), master.row()),
+        BlockPos masterPos = new BlockPos(master.column(), master.layer(), master.row());
+        return new GPStructureModel(cells, masterPos,
                 pattern.width(), pattern.height(), pattern.depth());
     }
 
@@ -210,7 +210,7 @@ public final class GPStructureModel {
                 .orElse(null);
     }
 
-    /** 没有声明朝向的方块统一面向初始镜头（南），免得读取成一面空白墙。 */
+    /** 没有声明朝向的方块统一面向镜头；预览的机器正面固定朝南。 */
     private static BlockState faceCamera(BlockState state) {
         for (Property<?> property : state.getProperties()) {
             if (property instanceof DirectionProperty facing && facing.getName().equals("facing")) {

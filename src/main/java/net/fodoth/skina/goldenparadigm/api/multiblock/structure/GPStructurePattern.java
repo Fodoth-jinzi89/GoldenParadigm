@@ -61,17 +61,27 @@ public class GPStructurePattern {
     private final Map<Character, String> states;
     private final char wildcard;
     private final GPStructureMaster master;
+    /**
+     * 布局是否直接来自 NBT。
+     *
+     * <p>层自底向上、行自北向南，状态是 NBT 原文；列已经换算到匹配器的右手系，
+     * 因此直接交给 {@link GPStructureOrientation#cell} 就能还原 NBT 的形状。
+     * 预览再把整机绕 Y 轴转 180°，让机器正面朝向镜头。</p>
+     */
+    private final boolean nbtDirect;
 
     private GPStructurePattern(List<List<String>> layers,
                              Map<Character, String> keys,
                              Map<Character, String> states,
                              char wildcard,
-                             GPStructureMaster master) {
+                             GPStructureMaster master,
+                             boolean nbtDirect) {
         this.layers = layers;
         this.keys = keys;
         this.states = states;
         this.wildcard = wildcard;
         this.master = master;
+        this.nbtDirect = nbtDirect;
     }
 
     public int width() {
@@ -88,6 +98,10 @@ public class GPStructurePattern {
 
     public GPStructureMaster master() {
         return master;
+    }
+
+    public boolean nbtDirect() {
+        return nbtDirect;
     }
 
     /** 指定格子的符号，按我们自己的坐标：列、层（自底向上）、行。 */
@@ -152,7 +166,8 @@ public class GPStructurePattern {
                     "'master' symbol '" + masterSymbol + "' is not declared in 'keys'");
         }
 
-        return new GPStructurePattern(layers, keys, states, wildcard, locate(layers, masterSymbol));
+        return new GPStructurePattern(layers, keys, states, wildcard, locate(layers, masterSymbol),
+                object.has("nbt_direct") && object.get("nbt_direct").getAsBoolean());
     }
 
     private static char singleCharacter(String value, String field) {

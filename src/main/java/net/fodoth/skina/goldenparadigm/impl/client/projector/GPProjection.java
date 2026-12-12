@@ -23,24 +23,39 @@ public final class GPProjection {
 
     private static long expiresAt;
 
+    /** 打开投影时手里的投影仪数量；切换物品后保留，避免投影自己降到一级。 */
+    private static int projectorCount = 1;
+
     private GPProjection() {
     }
 
-    public static void toggle(BlockPos pos) {
+    public static void toggle(BlockPos pos, int projectors) {
         if (pos.equals(hostPos)) {
             clear();
         } else {
-            show(pos);
+            show(pos, projectors);
         }
     }
 
     /** 打开投影，不关闭；补建之后用它把没放上的格子重新显示出来。 */
-    public static void show(BlockPos pos) {
+    public static void show(BlockPos pos, int projectors) {
         hostPos = pos.immutable();
+        projectorCount = Math.max(1, projectors);
         var level = Minecraft.getInstance().level;
         dimension = level == null ? null : level.dimension();
         long lifetime = GPMultiblockConfig.projectionDurationMs();
         expiresAt = lifetime > 0L ? System.currentTimeMillis() + lifetime : Long.MAX_VALUE;
+    }
+
+    /** 手里重新拿着投影仪时，用当前数量覆盖；空手或拿别的物品时保持原值。 */
+    public static void setProjectorCount(int projectors) {
+        if (projectors > 0) {
+            projectorCount = projectors;
+        }
+    }
+
+    public static int projectorCount() {
+        return projectorCount;
     }
 
     public static void tick() {
@@ -53,6 +68,7 @@ public final class GPProjection {
         hostPos = null;
         dimension = null;
         expiresAt = 0L;
+        projectorCount = 1;
     }
 
     @Nullable

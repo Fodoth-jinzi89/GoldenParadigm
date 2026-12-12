@@ -60,7 +60,7 @@ public final class GPProjectionClient {
         }
 
         if (event.getLevel().isClientSide) {
-            GPProjection.toggle(event.getPos());
+            GPProjection.toggle(event.getPos(), event.getItemStack().getCount());
         }
 
         // 投影仪吃掉这次右键：否则会顺手打开主机界面。
@@ -104,8 +104,9 @@ public final class GPProjectionClient {
         ResourceLocation structure;
         if (level.getBlockEntity(hostPos) instanceof AbstractGPHostBE machine) {
             int current = machine.structureTier();
-            int wanted = AbstractGPHostBE.tierForProjectorCount(
-                    minecraft.player == null ? 1 : minecraft.player.getMainHandItem().getCount());
+            int held = heldProjectorCount(minecraft);
+            GPProjection.setProjectorCount(held);
+            int wanted = AbstractGPHostBE.tierForProjectorCount(GPProjection.projectorCount());
             int tier = wanted > current && machine.hasTier(wanted) ? wanted : current;
             structure = machine.patternIdForTier(tier);
         } else {
@@ -180,5 +181,13 @@ public final class GPProjectionClient {
         }
 
         buffers.endBatch();
+    }
+
+    private static int heldProjectorCount(Minecraft minecraft) {
+        if (minecraft.player == null) {
+            return 0;
+        }
+        var held = minecraft.player.getMainHandItem();
+        return held.is(GPItems.PROJECTOR.get()) ? held.getCount() : 0;
     }
 }
