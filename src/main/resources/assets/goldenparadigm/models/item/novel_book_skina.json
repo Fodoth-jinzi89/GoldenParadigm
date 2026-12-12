@@ -1,0 +1,6 @@
+{
+  "parent": "goldenparadigm:item/novel_book",
+  "textures": {
+    "layer0": "goldenparadigm:item/novel_book_skina"
+  }
+}

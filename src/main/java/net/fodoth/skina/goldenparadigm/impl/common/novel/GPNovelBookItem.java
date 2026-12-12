@@ -33,13 +33,24 @@ public class GPNovelBookItem extends Item {
     }
 
     @Override
+    @NotNull
+    public Component getName(@NotNull ItemStack stack) {
+        GPNovelBook book = GPNovelBooks.get(this.novelId);
+        if (book == null) {
+            return super.getName(stack);
+        }
+        return Component.literal("《").append(book.title()).append(Component.literal("》"));
+    }
+
+    @Override
     public void appendHoverText(@NotNull ItemStack stack,
                                 @NotNull Item.TooltipContext context,
                                 @NotNull List<Component> tooltip,
                                 @NotNull TooltipFlag flag) {
         GPNovelBook book = GPNovelBooks.get(this.novelId);
-        if (book != null) {
-            tooltip.add(book.title().copy().withStyle(ChatFormatting.GRAY));
+        if (book != null && !book.author().getString().isBlank()) {
+            tooltip.add(Component.translatable("tooltip.goldenparadigm.novel_book.author",
+                    book.author()).withStyle(ChatFormatting.DARK_GRAY));
         }
         tooltip.add(Component.translatable("tooltip.goldenparadigm.novel_book.open")
                 .withStyle(ChatFormatting.DARK_GRAY));

@@ -110,6 +110,18 @@ python script/ctm.py seams   <omni.png> [宽] [高]
 ```
 
 模板放在本地 `arts/ctm/templates/`（该目录不入库），加一套材质就是画两张图再跑上面那条命令。
+
+## 小说书生成器
+
+`script/novel_book.py` 把 `.txt` / `.docx` / `.doc` 按固定格式转成小说书 JSON 草稿，
+自动分页并生成目录：
+
+```bash
+python script/novel_book.py input.txt -o output.json
+```
+
+输入格式与参数见 [`docs/小说书API.md`](docs/小说书API.md) 第 8 节。
+
 ## 依赖
 
 第三方模组通过 `libs/` 下的本地 jar 引入，不使用远程模组仓库，详见 `libs/README.md`。

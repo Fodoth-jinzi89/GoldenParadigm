@@ -13,6 +13,7 @@ import java.util.List;
  * <p>页面按 JSON 里的顺序一对一对开显示：下标 0 是左页，1 是右页，2 是下一张的左页。
  * 所以献词、目录这类前置页要把它们的页数算进翻页位置。</p>
  */
+@SuppressWarnings("ALL")
 public sealed interface GPNovelPage
         permits GPNovelPage.Dedicate, GPNovelPage.Contents, GPNovelPage.Chapter, GPNovelPage.Text {
 

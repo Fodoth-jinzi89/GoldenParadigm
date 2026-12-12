@@ -63,6 +63,8 @@ src/main/resources/assets/<namespace>/novels/<book>.json
 | 字段 | 必填 | 说明 |
 |---|---|---|
 | `title` | 否 | 书名，缺省为书的 id。支持第 3 节的文本写法。 |
+| `author` | 否 | 作者；会显示在物品提示里，生成器也会把它放到首页。 |
+| `accent` | 否 | 主题色 `#RRGGBB`；缺省保留原版蓝色。用于书页边框、按钮悬停和目录悬停的染色蒙版。 |
 | `pages` | 是 | 页面数组，不能为空。顺序就是阅读顺序。 |
 
 ### 2.1 页面类型
@@ -101,8 +103,11 @@ src/main/resources/assets/<namespace>/novels/<book>.json
 
 - 换行 `\n`；
 - 原版格式码，例如 `§l` 加粗、`§r` 重置、`§1` 深蓝。字体仍会解析这些字符；
-- 字体自动换行。每页正文按 0.8 倍缩放绘制，约能容纳 20 行、每行约 20 个汉字。超过页面的
-  部分会被裁掉，所以一本书的分页仍由 JSON 的页面划分决定，不会自动续页。
+- 字体自动换行。正文按窗口等比缩放，页面容量与参考排版一致；超过页面的部分会被裁掉，
+  所以一本书的分页仍由 JSON 的页面划分决定，不会自动续页。
+- 只由 `*` / `＊` / `·` / `•` 和空白组成、且至少有三个标记的行（例如 `* * *`）会作为
+  小节分隔线居中绘制。
+- 以 `# ` 开头的行会居中加粗，`# ` 标记本身不显示；生成器用它表示故事内的小节标题。
 
 ---
 
@@ -165,7 +170,7 @@ GPNovelBook book = GPNovelBooks.get(
 
 | 方法 | 说明 |
 |---|---|
-| `id()` / `title()` | 书的 id 与书名。 |
+| `id()` / `title()` / `author()` | 书的 id、书名与作者。 |
 | `pages()` / `page(int)` / `pageCount()` | 页面模型。越界时 `page` 返回 `null`。 |
 | `chapterPages()` | 所有章节页下标。 |
 | `firstChapterPage()` / `firstContentsPage()` | 第一个章节 / 目录页，找不到为 -1。 |
@@ -202,6 +207,10 @@ GUI 缩放变化。翻页按钮使用 `novel_arrows.png` 预生成的左右箭�
 阅读界面会把自己登记为 EMI / JEI 的全屏排除区，并把屏幕类名加入 FTB Library 的侧边栏
 黑名单，避免配方查看器或 FTB 按钮盖在书页上。三个模组缺失时对应兼容类不会被加载。
 
+书页边框与按钮高光通过 `bookleftdog_tint.png` / `bookrightdog_tint.png` /
+`npcbook_tint.png` / `novel_arrows_tint.png` 染色：JSON 的 `accent` 给出颜色时，
+蒙版用该颜色覆盖原来的蓝色；缺省不绘制蒙版，保留原版蓝色。
+
 ### 5.3 注册一本书物品
 
 ```java
@@ -213,16 +222,20 @@ public static final DeferredItem<Item> MY_BOOK =
 
 `GPNovelBookItem` 只保存小说 id；右键由客户端的 `GPNovelClient` 接手，查书库并开窗。
 不必注册菜单，也不需要发数据包。一个物品指向一本书；要多本书就注册多个物品，或按
-自己的规则生成不同 id 的物品。
+自己的规则生成不同 id 的物品。物品名称由书本标题动态生成，统一为 `《标题》`。
 
-物品模型沿用普通物品：
+物品模型默认继承缺省模型 `goldenparadigm:item/novel_book`（贴图
+`textures/item/novel_book.png`），具体书只覆写 `layer0`：
 
 ```json
 {
-  "parent": "minecraft:item/generated",
-  "textures": { "layer0": "goldenparadigm:item/novel_book" }
+  "parent": "goldenparadigm:item/novel_book",
+  "textures": { "layer0": "goldenparadigm:item/novel_book_dog" }
 }
 ```
+
+现有两本书的图标分别是 `novel_book_dog.png` 和 `novel_book_skina.png`；没有专门图标的书
+继续使用缺省的 `novel_book.png`。
 
 ---
 
@@ -255,6 +268,63 @@ public static final DeferredItem<Item> MY_BOOK =
 
 - 书本数据只放客户端；服务端没有 `novels` 目录，`GPNovelBooks.get` 在服务端通常返回
   `null`。不要在服务端逻辑里依赖它。
-- 每页不会自动续页。正文过长会被裁剪，分页仍需在 JSON 里手工划分。
+- 游戏本身不会自动续页；请用第 8 节的生成器，或手工划分 `pages`。
 - 献词页插画按 128×128 读取；换成其它尺寸会按 128×128 的 UV 采样，显示会错位。
 - 书的 id 只取 `novels/` 下的一层文件名；嵌套子目录会被忽略并打警告。
+
+---
+
+## 8. 从 .txt / .docx / .doc 生成草稿
+
+`script/novel_book.py` 会把一份按固定格式写的文档转换成可直接放进
+`assets/<命名空间>/novels/` 的 JSON，并自动分页、生成目录和章节跳转。
+
+### 8.1 输入格式
+
+```text
+书名
+作者
+
+（1）第一章标题
+第一章正文……
+第一章正文……
+
+（2）第二章标题
+第二章正文……
+```
+
+- 第一行非空行是书名，第二行非空行是作者。
+- 章节标题以 `（1）` / `(1)` 之类开头；标题文字保留原样。
+- 第一个章节标题之前的非空文字会作为「前言」一章；完全没有章节标题时整段作为「正文」。
+- 段落换行会保留；空行会变成页面里的空行。
+- `.docx` 的段落换行会保留；粗体、斜体、下划线、删除线和字体颜色会转换成
+  `§l`、`§o`、`§n`、`§m` 和对应的 `§0`–`§f` 颜色代码（颜色取最接近的 Minecraft 颜色）。
+  和正文默认中文字体不同的 run 会转成 `§8` 灰色，用来保留原文的引用/示例排版。
+  `.doc` 经 antiword/LibreOffice/Word 转文本时没有样式信息，仍需手工补 `§` 代码。
+
+### 8.2 用法
+
+```bash
+python script/novel_book.py input.txt -o output.json
+python script/novel_book.py input.docx -o output.json
+python script/novel_book.py input.doc -o output.json
+```
+
+- `.docx` 使用标准库直接解析，不需要安装 `python-docx`。
+- `.doc` 会依次尝试 `antiword`、LibreOffice 和 Windows 上的 Word COM；三者都没有时，
+  请先用 Word/LibreOffice 另存为 `.docx` 或导出 `.txt`。
+- 默认会把书名/作者放在第一张献词页；`--no-title-page` 可跳过它。
+- `--accent "#F09C00"` 可写入主题色；缺省保留原版蓝色。
+- `--wrap-width`、`--text-lines`、`--chapter-lines`、`--contents-links` 可调整分页估算。
+- 如果输入使用 `标题：…` / `作者：…`，以及 `故事一` / `章节一` 两级标题，加
+  `--story-chapters`：
+  - 章节名会合并成 `故事号-章节号 故事名-章节名`，例如 `1-1 不相关的-末日`；
+  - 故事标题和第一章之间的引言会单独生成 `<故事号>-0 <故事名>` 一章；
+  - 原文档中无缩进的行会作为章内小节标题，写成 `# …`，阅读时居中加粗；
+  - `＊ ＊ ＊`、`*   *   *` 等分隔线会统一成 `* * *`，阅读时居中。
+
+### 8.3 分页说明
+
+生成器按参考窗口的排版估算：正文宽度约 270 像素、行高 10 像素；默认换行宽度就是
+规则线的 270 像素，正文页 20 行、章节首页 18 行，并保留行首标点禁则。生成的是草稿；
+如果某页在游戏里仍然略长或略短，可以直接改 JSON 的页面划分，或调整上面的参数重新生成。

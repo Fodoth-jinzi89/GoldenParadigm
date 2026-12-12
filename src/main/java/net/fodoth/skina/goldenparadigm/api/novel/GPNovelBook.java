@@ -24,15 +24,23 @@ import java.util.List;
  */
 public class GPNovelBook {
 
+    /** 没有主题色时保留原版狗书贴图的蓝色。 */
+    public static final int NO_ACCENT = -1;
+
     private final ResourceLocation id;
     private final Component title;
+    private final Component author;
+    private final int accent;
     private final List<GPNovelPage> pages;
     private final List<Integer> chapterPages;
     private final int bodyStart;
 
-    private GPNovelBook(ResourceLocation id, Component title, List<GPNovelPage> pages) {
+    private GPNovelBook(ResourceLocation id, Component title, Component author,
+                        int accent, List<GPNovelPage> pages) {
         this.id = id;
         this.title = title;
+        this.author = author;
+        this.accent = accent;
         this.pages = List.copyOf(pages);
         this.chapterPages = collectChapterPages(this.pages);
         this.bodyStart = leadingFrontMatter(this.pages);
@@ -48,6 +56,10 @@ public class GPNovelBook {
         Component title = object.has("title")
                 ? GPNovelText.parse(object.get("title"), id + ".title")
                 : Component.literal(id.toString());
+        Component author = object.has("author")
+                ? GPNovelText.parse(object.get("author"), id + ".author")
+                : Component.empty();
+        int accent = parseAccent(object.get("accent"), id + ".accent");
 
         JsonElement pagesElement = object.get("pages");
         if (pagesElement == null || !pagesElement.isJsonArray()) {
@@ -71,7 +83,7 @@ public class GPNovelBook {
             }
         }
 
-        return new GPNovelBook(id, title, pages);
+        return new GPNovelBook(id, title, author, accent, pages);
     }
 
     private static GPNovelPage parsePage(JsonElement element, String where) {
@@ -114,6 +126,38 @@ public class GPNovelBook {
         };
     }
 
+    private static int parseAccent(@Nullable JsonElement element, String where) {
+        if (element == null || element.isJsonNull()) {
+            return NO_ACCENT;
+        }
+        if (!element.isJsonPrimitive()) {
+            throw new JsonParseException(where + " must be a #RRGGBB string or an RGB number");
+        }
+
+        if (element.getAsJsonPrimitive().isNumber()) {
+            int value = element.getAsInt();
+            if (value < 0 || value > 0xFFFFFF) {
+                throw new JsonParseException(where + " must be between 0x000000 and 0xFFFFFF");
+            }
+            return value;
+        }
+
+        String text = element.getAsString().trim();
+        if (text.startsWith("#")) {
+            text = text.substring(1);
+        } else if (text.startsWith("0x") || text.startsWith("0X")) {
+            text = text.substring(2);
+        }
+        if (text.length() != 6) {
+            throw new JsonParseException(where + " must be a six-digit #RRGGBB color");
+        }
+        try {
+            return Integer.parseInt(text, 16);
+        } catch (NumberFormatException error) {
+            throw new JsonParseException(where + " is not a valid hex color: " + element, error);
+        }
+    }
+
     @Nullable
     private static ResourceLocation parseImage(@Nullable JsonElement element, String where) {
         if (element == null || element.isJsonNull()) {
@@ -130,6 +174,7 @@ public class GPNovelBook {
         return image;
     }
 
+    @SuppressWarnings("SameParameterValue")
     private static @Nullable JsonElement firstPresent(JsonObject object, String first,
                                                       String second) {
         return object.has(first) ? object.get(first) : object.get(second);
@@ -209,6 +254,16 @@ public class GPNovelBook {
     @NotNull
     public Component title() {
         return title;
+    }
+
+    @NotNull
+    public Component author() {
+        return author;
+    }
+
+    /** 主题色 {@code 0xRRGGBB}；{@link #NO_ACCENT} 表示保留原版蓝色。 */
+    public int accent() {
+        return accent;
     }
 
     @NotNull

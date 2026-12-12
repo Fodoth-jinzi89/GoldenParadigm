@@ -28,6 +28,8 @@ public final class GPNovelGameTests {
         GPNovelBook book = GPNovelBook.parse(JsonParser.parseString("""
                 {
                   "title": "测试书",
+                  "author": "测试作者",
+                  "accent": "#F09C00",
                   "pages": [
                     { "type": "dedicate", "dedication": "献词", "text": "说明" },
                     {
@@ -46,6 +48,8 @@ public final class GPNovelGameTests {
                 }
                 """), ID);
 
+        helper.assertTrue(book.author().getString().equals("测试作者"), "expected author");
+        helper.assertTrue(book.accent() == 0xF09C00, "expected accent color");
         helper.assertTrue(book.pageCount() == 4, "expected 4 pages");
         helper.assertTrue(book.bodyStart() == 2, "expected body to start at index 2");
         helper.assertTrue(book.chapterPages().equals(List.of(2)), "expected one chapter at index 2");

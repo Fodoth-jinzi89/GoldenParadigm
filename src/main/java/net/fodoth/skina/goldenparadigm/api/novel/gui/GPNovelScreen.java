@@ -1,5 +1,6 @@
 package net.fodoth.skina.goldenparadigm.api.novel.gui;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fodoth.skina.goldenparadigm.api.novel.GPNovelBook;
 import net.fodoth.skina.goldenparadigm.api.novel.GPNovelLink;
@@ -43,10 +44,18 @@ public class GPNovelScreen extends Screen {
             "goldenparadigm", "textures/gui/bookleftdog.png");
     private static final ResourceLocation BOOK_RIGHT = ResourceLocation.fromNamespaceAndPath(
             "goldenparadigm", "textures/gui/bookrightdog.png");
+    private static final ResourceLocation BOOK_LEFT_TINT = ResourceLocation.fromNamespaceAndPath(
+            "goldenparadigm", "textures/gui/bookleftdog_tint.png");
+    private static final ResourceLocation BOOK_RIGHT_TINT = ResourceLocation.fromNamespaceAndPath(
+            "goldenparadigm", "textures/gui/bookrightdog_tint.png");
     private static final ResourceLocation BUTTONS = ResourceLocation.fromNamespaceAndPath(
             "goldenparadigm", "textures/gui/npcbook.png");
+    private static final ResourceLocation BUTTONS_TINT = ResourceLocation.fromNamespaceAndPath(
+            "goldenparadigm", "textures/gui/npcbook_tint.png");
     private static final ResourceLocation ARROWS = ResourceLocation.fromNamespaceAndPath(
             "goldenparadigm", "textures/gui/novel_arrows.png");
+    private static final ResourceLocation ARROWS_TINT = ResourceLocation.fromNamespaceAndPath(
+            "goldenparadigm", "textures/gui/novel_arrows_tint.png");
 
     private static final int BASE_BOOK_HEIGHT = 200;
     private static final int BASE_PAGE_WIDTH = 206;
@@ -100,7 +109,7 @@ public class GPNovelScreen extends Screen {
     private static final int INK = 0xFF2B1B10;
     private static final int PAGE_NUMBER_INK = 0xFF5A4632;
     private static final int RULE = 0xFF000000;
-    private static final int LINK_HOVER = 0x30FFAA00;
+    private static final int DEFAULT_LINK_HOVER = 0x30FFAA00;
 
     private final GPNovelBook book;
     private int page;
@@ -269,30 +278,35 @@ public class GPNovelScreen extends Screen {
                 left + margin, buttonY, arrowW, arrowH,
                 ARROWS, PAGE_ARROW_PREV_U, 0, PAGE_ARROW_PREV_HOVER_U,
                 PAGE_ARROW_SRC_W, PAGE_ARROW_SRC_H, ARROW_TEXTURE_W, ARROW_TEXTURE_H,
+                ARROWS_TINT, this.book.accent(),
                 Component.translatable("gui.goldenparadigm.novel.previous_page"),
                 button -> turn(-1)));
         this.nextPage = this.addRenderableWidget(new NovelButton(
                 left + bookWidth() - margin - arrowW, buttonY, arrowW, arrowH,
                 ARROWS, PAGE_ARROW_NEXT_U, 0, PAGE_ARROW_NEXT_HOVER_U,
                 PAGE_ARROW_SRC_W, PAGE_ARROW_SRC_H, ARROW_TEXTURE_W, ARROW_TEXTURE_H,
+                ARROWS_TINT, this.book.accent(),
                 Component.translatable("gui.goldenparadigm.novel.next_page"),
                 button -> turn(1)));
         this.previousChapter = this.addRenderableWidget(new NovelButton(
                 center - gap - chapterW / 2, buttonY, chapterW, chapterH,
                 BUTTONS, CHAPTER_U, CHAPTER_V_PREVIOUS, CHAPTER_HOVER_U,
                 CHAPTER_SRC_W, CHAPTER_SRC_H, 256, 256,
+                BUTTONS_TINT, this.book.accent(),
                 Component.translatable("gui.goldenparadigm.novel.previous_chapter"),
                 button -> jumpChapter(false)));
         this.contents = this.addRenderableWidget(new NovelButton(
                 center - chapterW / 2, buttonY, chapterW, chapterH,
                 BUTTONS, CHAPTER_U, CHAPTER_V_CONTENTS, CHAPTER_HOVER_U,
                 CHAPTER_SRC_W, CHAPTER_SRC_H, 256, 256,
+                BUTTONS_TINT, this.book.accent(),
                 Component.translatable("gui.goldenparadigm.novel.contents"),
                 button -> jumpContents()));
         this.nextChapter = this.addRenderableWidget(new NovelButton(
                 center + gap - chapterW / 2, buttonY, chapterW, chapterH,
                 BUTTONS, CHAPTER_U, CHAPTER_V_NEXT, CHAPTER_HOVER_U,
                 CHAPTER_SRC_W, CHAPTER_SRC_H, 256, 256,
+                BUTTONS_TINT, this.book.accent(),
                 Component.translatable("gui.goldenparadigm.novel.next_chapter"),
                 button -> jumpChapter(true)));
 
@@ -311,6 +325,16 @@ public class GPNovelScreen extends Screen {
                 50, 0, 206, 200, 256, 256);
         graphics.blit(BOOK_RIGHT, left + pageWidth, top, pageWidth, bookHeight,
                 0, 0, 206, 200, 256, 256);
+
+        int accent = this.book.accent();
+        if (accent != GPNovelBook.NO_ACCENT) {
+            applyAccent(accent);
+            graphics.blit(BOOK_LEFT_TINT, left, top, pageWidth, bookHeight,
+                    50, 0, 206, 200, 256, 256);
+            graphics.blit(BOOK_RIGHT_TINT, left + pageWidth, top, pageWidth, bookHeight,
+                    0, 0, 206, 200, 256, 256);
+            clearAccent();
+        }
 
         int contentY = top + pageTop();
         int numberY = top + pageNumberY();
@@ -415,22 +439,39 @@ public class GPNovelScreen extends Screen {
         }
     }
 
+    private int linkHoverColor() {
+        int accent = this.book.accent();
+        return accent == GPNovelBook.NO_ACCENT
+                ? DEFAULT_LINK_HOVER : (accent & 0xFFFFFF) | 0x30000000;
+    }
+
+    private static void applyAccent(int color) {
+        RenderSystem.setShaderColor(
+                ((color >> 16) & 0xFF) / 255.0F,
+                ((color >> 8) & 0xFF) / 255.0F,
+                (color & 0xFF) / 255.0F,
+                1.0F);
+    }
+
+    private static void clearAccent() {
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
     private void renderPage(GuiGraphics graphics, int index, int pageLeft, int contentX,
                             int contentY, int pageNumberY, int mouseX, int mouseY) {
         GPNovelPage page = book.page(index);
-        if (page == null) {
-            return;
-        }
-
-        if (page instanceof GPNovelPage.Dedicate dedicate) {
-            renderDedicate(graphics, dedicate, contentX, contentY);
-        } else if (page instanceof GPNovelPage.Contents contents) {
-            renderContents(graphics, contents, contentX, contentY, mouseX, mouseY);
-        } else if (page instanceof GPNovelPage.Chapter chapter) {
-            renderChapter(graphics, chapter, contentX, contentY);
-        } else if (page instanceof GPNovelPage.Text text) {
-            renderWrapped(graphics, text.text(), contentX, contentY, textWidth(),
+        switch (page) {
+            case null -> {
+                return;
+            }
+            case GPNovelPage.Dedicate dedicate -> renderDedicate(graphics, dedicate, contentX, contentY);
+            case GPNovelPage.Contents content ->
+                    renderContents(graphics, content, contentX, contentY, mouseX, mouseY);
+            case GPNovelPage.Chapter chapter -> renderChapter(graphics, chapter, contentX, contentY);
+            case GPNovelPage.Text text -> renderWrapped(graphics, text.text(), contentX, contentY, textWidth(),
                     contentHeight(), INK, bodyTextScale());
+            default -> {
+            }
         }
 
         int printed = book.printedPageNumber(index);
@@ -492,7 +533,7 @@ public class GPNovelScreen extends Screen {
                     && mouseY >= hit.y() && mouseY < hit.y() + rowHeight;
             if (hover) {
                 graphics.fill(hit.x(), hit.y(), hit.x() + textWidth(),
-                        hit.y() + rowHeight, LINK_HOVER);
+                        hit.y() + rowHeight, linkHoverColor());
             }
 
             int indent = hit.link().depth() * indentUnit;
@@ -547,6 +588,7 @@ public class GPNovelScreen extends Screen {
         pose.popPose();
     }
 
+    @SuppressWarnings("SameParameterValue")
     private void renderWrapped(GuiGraphics graphics, Component text, int x, int y,
                                int width, int height, int color, float scale) {
         if (height <= 0) {
@@ -557,17 +599,83 @@ public class GPNovelScreen extends Screen {
         pose.translate(x, y, 0);
         pose.scale(scale, scale, 1);
 
-        List<FormattedCharSequence> lines = this.font.split(text,
-                Math.max(1, (int) (width / scale)));
+        int scaledWidth = Math.max(1, (int) (width / scale));
+        List<FormattedCharSequence> lines = splitLines(text, scaledWidth);
         int lineHeight = this.font.lineHeight + 1;
         int maxLines = Math.max(1, (int) (height / (lineHeight * scale)));
         for (int index = 0; index < lines.size() && index < maxLines; index++) {
-            graphics.drawString(this.font, lines.get(index), 0, index * lineHeight,
-                    color, false);
+            FormattedCharSequence line = lines.get(index);
+            String plain = plainText(line);
+            if (isSectionSeparator(plain)) {
+                int lineWidth = this.font.width(line);
+                graphics.drawString(this.font, line,
+                        (scaledWidth - lineWidth) / 2, index * lineHeight, color, false);
+            } else if (plain.startsWith("# ")) {
+                Component heading = Component.literal(plain.substring(2))
+                        .withStyle(ChatFormatting.BOLD);
+                int lineWidth = this.font.width(heading);
+                graphics.drawString(this.font, heading,
+                        (scaledWidth - lineWidth) / 2, index * lineHeight, color, false);
+            } else {
+                graphics.drawString(this.font, line, 0, index * lineHeight, color, false);
+            }
         }
         pose.popPose();
     }
 
+    private List<FormattedCharSequence> splitLines(Component text, int width) {
+        String raw = text.getString();
+        if (!raw.contains("# ")) {
+            return this.font.split(text, width);
+        }
+
+        List<FormattedCharSequence> lines = new ArrayList<>();
+        for (String paragraph : raw.split("\n", -1)) {
+            if (paragraph.isEmpty()) {
+                lines.add(FormattedCharSequence.EMPTY);
+            } else if (paragraph.startsWith("# ")) {
+                List<FormattedCharSequence> heading =
+                        this.font.split(Component.literal(paragraph), Integer.MAX_VALUE);
+                lines.add(heading.isEmpty()
+                        ? FormattedCharSequence.EMPTY : heading.getFirst());
+            } else {
+                lines.addAll(this.font.split(Component.literal(paragraph), width));
+            }
+        }
+        return lines;
+    }
+
+    private static String plainText(FormattedCharSequence sequence) {
+        StringBuilder builder = new StringBuilder();
+        sequence.accept((index, style, codePoint) -> {
+            builder.appendCodePoint(codePoint);
+            return true;
+        });
+        return builder.toString();
+    }
+
+    private static boolean isSectionSeparator(String text) {
+        String trimmed = text.trim();
+        if (trimmed.length() < 3) {
+            return false;
+        }
+        int marks = 0;
+        for (int index = 0; index < trimmed.length(); index++) {
+            char character = trimmed.charAt(index);
+            if (Character.isWhitespace(character)) {
+                continue;
+            }
+            if (character == '*' || character == '＊'
+                    || character == '·' || character == '•') {
+                marks++;
+                continue;
+            }
+            return false;
+        }
+        return marks >= 3;
+    }
+
+    @SuppressWarnings("SameParameterValue")
     private void renderCenteredWrapped(GuiGraphics graphics, Component text, int x, int y,
                                        int width, int height, int color, float scale) {
         if (height <= 0) {
@@ -607,11 +715,11 @@ public class GPNovelScreen extends Screen {
 
     private boolean clickContents(double mouseX, double mouseY, int index,
                                   int contentX, int contentY) {
-        if (!(book.page(index) instanceof GPNovelPage.Contents contents)) {
+        if (!(book.page(index) instanceof GPNovelPage.Contents content)) {
             return false;
         }
         int rowHeight = rowHeight();
-        for (LinkHit hit : linkHits(contents, contentX, contentY)) {
+        for (LinkHit hit : linkHits(content, contentX, contentY)) {
             if (mouseX >= hit.x() && mouseX < hit.x() + textWidth()
                     && mouseY >= hit.y() && mouseY < hit.y() + rowHeight) {
                 setPage(hit.link().targetPage());
@@ -635,11 +743,14 @@ public class GPNovelScreen extends Screen {
         private final int sourceHeight;
         private final int textureWidth;
         private final int textureHeight;
+        private final ResourceLocation tintTexture;
+        private final int accent;
 
         private NovelButton(int x, int y, int width, int height,
                             ResourceLocation texture, int spriteU, int spriteV, int hoverU,
                             int sourceWidth, int sourceHeight,
                             int textureWidth, int textureHeight,
+                            ResourceLocation tintTexture, int accent,
                             Component tooltip, OnPress onPress) {
             super(x, y, width, height, Component.empty(), onPress, DEFAULT_NARRATION);
             this.texture = texture;
@@ -650,17 +761,27 @@ public class GPNovelScreen extends Screen {
             this.sourceHeight = sourceHeight;
             this.textureWidth = textureWidth;
             this.textureHeight = textureHeight;
+            this.tintTexture = tintTexture;
+            this.accent = accent;
             this.setTooltip(Tooltip.create(tooltip));
         }
 
         @Override
         protected void renderWidget(@NotNull GuiGraphics graphics, int mouseX, int mouseY,
                                     float partialTick) {
-            int u = this.isHoveredOrFocused() ? this.hoverU : this.spriteU;
+            int u = this.isHovered() ? this.hoverU : this.spriteU;
             graphics.blit(this.texture, this.getX(), this.getY(),
                     this.getWidth(), this.getHeight(),
                     u, this.spriteV, this.sourceWidth, this.sourceHeight,
                     this.textureWidth, this.textureHeight);
+            if (this.accent != GPNovelBook.NO_ACCENT) {
+                applyAccent(this.accent);
+                graphics.blit(this.tintTexture, this.getX(), this.getY(),
+                        this.getWidth(), this.getHeight(),
+                        u, this.spriteV, this.sourceWidth, this.sourceHeight,
+                        this.textureWidth, this.textureHeight);
+                clearAccent();
+            }
         }
     }
 }

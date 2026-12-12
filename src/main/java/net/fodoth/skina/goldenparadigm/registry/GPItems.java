@@ -71,10 +71,17 @@ public final class GPItems {
     public static final DeferredItem<Item> PROJECTOR =
             ITEMS.register("projector", () -> new GPProjectorItem(new Item.Properties()));
 
-    /** 示例小说书；内容来自 {@code assets/goldenparadigm/novels/midnight_dog.json}。 */
-    public static final DeferredItem<Item> NOVEL_BOOK =
-            ITEMS.register("novel_book", () -> new GPNovelBookItem(
+    /** 大狗故事；内容来自 {@code assets/goldenparadigm/novels/midnight_dog.json}。 */
+    public static final DeferredItem<Item> NOVEL_BOOK_DOG =
+            ITEMS.register("novel_book_dog", () -> new GPNovelBookItem(
                     ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID, "midnight_dog"),
+                    new Item.Properties().stacksTo(1)));
+
+    /** 天钟之国2；内容来自 {@code assets/goldenparadigm/novels/tianzhong_zhiguo_2.json}。 */
+    public static final DeferredItem<Item> NOVEL_BOOK_SKINA =
+            ITEMS.register("novel_book_skina", () -> new GPNovelBookItem(
+                    ResourceLocation.fromNamespaceAndPath(
+                            GoldenParadigm.MODID, "tianzhong_zhiguo_2"),
                     new Item.Properties().stacksTo(1)));
 
     public static final Map<GPPortKind, Map<GPPortMode, Map<GPPortTier, DeferredItem<BlockItem>>>> PORT_ITEMS =
