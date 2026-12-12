@@ -4,9 +4,10 @@
 CustomNPC+ 依赖 mantle 的 XML 手册：页面类型、目录跳转和正文排版都保留，但数据不再经过
 `BookPage` / `GuiManual`。
 
-当前仓库自带一本示例书《午夜大狗好奇故事》，由旧版
-`assets/customnpcs/manuals/zh_CN/curious_incident.xml` 转换而来，路径是
-`assets/goldenparadigm/novels/midnight_dog.json`。
+当前仓库自带两本示例书：《午夜大狗好奇故事》（由旧版
+`assets/customnpcs/manuals/zh_CN/curious_incident.xml` 转换而来）和《天钟之国2》。
+路径分别是 `assets/goldenparadigm/novels/midnight_dog.json` 与
+`assets/goldenparadigm/novels/tianzhong_zhiguo_2.json`。
 
 ---
 
@@ -30,6 +31,7 @@ src/main/resources/assets/<namespace>/novels/<book>.json
 ```json
 {
   "title": "午夜大狗好奇故事",
+  "author": "大骨头",
   "pages": [
     {
       "type": "dedicate",
@@ -39,15 +41,15 @@ src/main/resources/assets/<namespace>/novels/<book>.json
     },
     {
       "type": "contents",
-      "title": "§r§1§l目录§r",
+      "title": "目录",
       "links": [
-        { "text": "(4) 大骨头，午夜好奇", "jump": 5 },
-        { "text": "(6) 钱净，负负得正", "jump": 8 }
+        { "text": "(4) 大骨头，午夜好奇", "jump": 4 },
+        { "text": "(6) 钱净，负负得正", "jump": 6 }
       ]
     },
     {
       "type": "chapter",
-      "title": "§r§1§l(4) 大骨头，午夜好奇§r",
+      "title": "(4) 大骨头，午夜好奇",
       "text": "现在是午夜过后七又八分之六分钟……"
     },
     {
@@ -94,8 +96,8 @@ src/main/resources/assets/<namespace>/novels/<book>.json
 | `links` | 否 | 子条目，形成缩进层级。 |
 
 `jump` 不是“正文第几页”。这样在书前增删献词页或目录页时，目录条目不用跟着改数字。
-解析时会检查目标是否越界；指向非章节页是允许的（比如跳到后记），但示例转换出来的
-53 条目录都指向章节页。
+解析时会检查目标是否越界；指向非章节页是允许的（比如跳到后记），但生成器产出的
+目录条目都指向章节页。
 
 ### 2.3 正文
 
@@ -152,8 +154,8 @@ pages[2] | pages[3]
 - 开头的 `dedicate` / `contents` 页不显示页码；
 - 第一张 `chapter` / `text` 页显示页码 1，之后依次递增。
 
-在 JSON 里，示例书的目录页有 1 张献词 + 4 张目录，共 5 页前置页，所以第一张章节页是
-`pages[5]`，显示页码 1。
+在 JSON 里，《午夜大狗好奇故事》当前是 1 张献词 + 3 张目录，共 4 页前置页，所以第一张
+章节页是 `pages[4]`，显示页码 1。目录页数会随章节数和每页条目数变化。
 
 正文换行使用 ICU 的语义断行（按标点、单词等自然边界断行）。GoldenTweaks 已安装时
 由它的同名 `Font.split` mixin 处理，本模组会跳过，避免重复注入。
@@ -193,10 +195,10 @@ GPNovelBook book = GPNovelBooks.get(
 GPNovelScreen.open(book);
 ```
 
-界面本身是 `api.novel.gui.GPNovelScreen`，位于 API 层，只依赖书本模型，不依赖本模组的
-物品或注册表。左右页使用 `bookleftdog.png` / `bookrightdog.png`（各 206×200）；书本以
-640×360 逻辑窗口为参考等比缩放，在其它窗口尺寸下始终完整显示，物理占屏比例不随全局
-GUI 缩放变化。翻页按钮使用 `novel_arrows.png` 预生成的左右箭头，章节按钮使用
+界面本身是 `api.novel.gui.GPNovelScreen`，位于 API 层，只依赖书本模型和客户端阅读进度
+存储，不依赖本模组的物品或注册表。左右页使用 `bookleftdog.png` / `bookrightdog.png`
+（各 206×200）；书本以 640×360 逻辑窗口为参考等比缩放，在其它窗口尺寸下始终完整显示，
+物理占屏比例不随全局 GUI 缩放变化。翻页按钮使用 `novel_arrows.png` 预生成的左右箭头，章节按钮使用
 `npcbook.png` 的 11×12 精灵；所有文字与点击区域都相对书本左上角计算。操作方式：
 
 | 操作 | 行为 |
@@ -247,6 +249,9 @@ give @s goldenparadigm:novel_book[custom_data={NovelId:"goldenparadigm:midnight_
   { "predicate": { "custom_model_data": 2 }, "model": "goldenparadigm:item/novel_book_skina" }
 ]
 ```
+
+`novel_book_dog` / `novel_book_skina` 现在只是模型文件名，不再注册成独立物品；新增书只要
+写入 `NovelId`，再按需增加一个 `custom_model_data` 覆盖即可。
 
 ---
 
@@ -311,7 +316,9 @@ give @s goldenparadigm:novel_book[custom_data={NovelId:"goldenparadigm:midnight_
 - `.docx` 的段落换行会保留；粗体、斜体、下划线、删除线和字体颜色会转换成
   `§l`、`§o`、`§n`、`§m` 和对应的 `§0`–`§f` 颜色代码（颜色取最接近的 Minecraft 颜色）。
   和正文默认中文字体不同的 run 会转成 `§8` 灰色，用来保留原文的引用/示例排版。
-  `.doc` 经 antiword/LibreOffice/Word 转文本时没有样式信息，仍需手工补 `§` 代码。
+- 组合附加符号和 `Mn` / `Me` / `Cf` 字符按 0 宽度计算，颜文字、泰文附加符号等不会被
+  误判超宽而拆成两行。
+- `.doc` 经 antiword/LibreOffice/Word 转文本时没有样式信息，仍需手工补 `§` 代码。
 
 ### 8.2 用法
 
@@ -326,7 +333,9 @@ python script/novel_book.py input.doc -o output.json
   请先用 Word/LibreOffice 另存为 `.docx` 或导出 `.txt`。
 - 默认会把书名/作者放在第一张献词页；`--no-title-page` 可跳过它。
 - `--accent "#F09C00"` 可写入主题色；缺省保留原版蓝色。
-- `--wrap-width`、`--text-lines`、`--chapter-lines`、`--contents-links` 可调整分页估算。
+- 默认换行宽度 227 像素（按 8px 汉字估算，行尾标点最多到 235）、正文页 21 行、章节首页
+  19 行、每张目录 16 条；`--wrap-width`、`--text-lines`、`--chapter-lines`、
+  `--contents-links` 可覆盖这些值。
 - 如果输入使用 `标题：…` / `作者：…`，以及 `故事一` / `章节一` 两级标题，加
   `--story-chapters`：
   - 章节名会合并成 `故事号-章节号 故事名-章节名`，例如 `1-1 不相关的-末日`；
