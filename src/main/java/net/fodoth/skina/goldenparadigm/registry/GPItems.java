@@ -15,6 +15,7 @@ import net.fodoth.skina.goldenparadigm.impl.common.port.GPPortItem;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -71,18 +72,19 @@ public final class GPItems {
     public static final DeferredItem<Item> PROJECTOR =
             ITEMS.register("projector", () -> new GPProjectorItem(new Item.Properties()));
 
-    /** 大狗故事；内容来自 {@code assets/goldenparadigm/novels/midnight_dog.json}。 */
-    public static final DeferredItem<Item> NOVEL_BOOK_DOG =
-            ITEMS.register("novel_book_dog", () -> new GPNovelBookItem(
-                    ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID, "midnight_dog"),
-                    new Item.Properties().stacksTo(1)));
+    public static final ResourceLocation NOVEL_MIDNIGHT_DOG_ID =
+            ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID, "midnight_dog");
+    public static final ResourceLocation NOVEL_TIANZHONG_ID =
+            ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID, "tianzhong_zhiguo_2");
 
-    /** 天钟之国2；内容来自 {@code assets/goldenparadigm/novels/tianzhong_zhiguo_2.json}。 */
-    public static final DeferredItem<Item> NOVEL_BOOK_SKINA =
-            ITEMS.register("novel_book_skina", () -> new GPNovelBookItem(
-                    ResourceLocation.fromNamespaceAndPath(
-                            GoldenParadigm.MODID, "tianzhong_zhiguo_2"),
-                    new Item.Properties().stacksTo(1)));
+    /** 所有小说书共用一个物品 id，具体书本由 stack 上的 NovelId 数据决定。 */
+    public static final DeferredItem<Item> NOVEL_BOOK =
+            ITEMS.register("novel_book",
+                    () -> new GPNovelBookItem(new Item.Properties().stacksTo(1)));
+
+    public static ItemStack novelBook(ResourceLocation novelId, int modelData) {
+        return GPNovelBookItem.create(NOVEL_BOOK.get(), novelId, modelData);
+    }
 
     public static final Map<GPPortKind, Map<GPPortMode, Map<GPPortTier, DeferredItem<BlockItem>>>> PORT_ITEMS =
             new EnumMap<>(GPPortKind.class);

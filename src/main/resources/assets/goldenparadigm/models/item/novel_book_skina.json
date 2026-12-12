@@ -1,5 +1,5 @@
 {
-  "parent": "goldenparadigm:item/novel_book",
+  "parent": "minecraft:item/generated",
   "textures": {
     "layer0": "goldenparadigm:item/novel_book_skina"
   }

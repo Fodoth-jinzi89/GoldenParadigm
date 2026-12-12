@@ -2,5 +2,19 @@
   "parent": "minecraft:item/generated",
   "textures": {
     "layer0": "goldenparadigm:item/novel_book"
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 1
+      },
+      "model": "goldenparadigm:item/novel_book_dog"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 2
+      },
+      "model": "goldenparadigm:item/novel_book_skina"
+    }
+  ]
 }

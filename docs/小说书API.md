@@ -155,6 +155,12 @@ pages[2] | pages[3]
 在 JSON 里，示例书的目录页有 1 张献词 + 4 张目录，共 5 页前置页，所以第一张章节页是
 `pages[5]`，显示页码 1。
 
+正文换行使用 ICU 的语义断行（按标点、单词等自然边界断行）。GoldenTweaks 已安装时
+由它的同名 `Font.split` mixin 处理，本模组会跳过，避免重复注入。
+
+阅读进度按书的 id 保存在客户端 `config/goldenparadigm-novel-progress.json`：关闭阅读
+界面时写入当前对开页，下次打开同一本书时自动恢复并校验页码范围。
+
 ---
 
 ## 5. Java 侧
@@ -211,31 +217,36 @@ GUI 缩放变化。翻页按钮使用 `novel_arrows.png` 预生成的左右箭�
 `npcbook_tint.png` / `novel_arrows_tint.png` 染色：JSON 的 `accent` 给出颜色时，
 蒙版用该颜色覆盖原来的蓝色；缺省不绘制蒙版，保留原版蓝色。
 
-### 5.3 注册一本书物品
+### 5.3 单物品与书本数据
+
+所有小说书共用同一个物品 id：`goldenparadigm:novel_book`。具体读哪一本由 stack 上的
+`custom_data.NovelId` 决定，`custom_model_data` 只负责切换图标，做法与 modonomicon
+用数据组件区分书本一致。
 
 ```java
-public static final DeferredItem<Item> MY_BOOK =
-        GPItems.ITEMS.register("my_book", () -> new GPNovelBookItem(
-                ResourceLocation.fromNamespaceAndPath("mymod", "my_novel"),
-                new Item.Properties().stacksTo(1)));
+ItemStack dog = GPItems.novelBook(GPItems.NOVEL_MIDNIGHT_DOG_ID, 1);
+ItemStack skina = GPItems.novelBook(GPItems.NOVEL_TIANZHONG_ID, 2);
 ```
 
-`GPNovelBookItem` 只保存小说 id；右键由客户端的 `GPNovelClient` 接手，查书库并开窗。
-不必注册菜单，也不需要发数据包。一个物品指向一本书；要多本书就注册多个物品，或按
-自己的规则生成不同 id 的物品。物品名称由书本标题动态生成，统一为 `《标题》`。
+生成物品时写入的数据等价于：
 
-物品模型默认继承缺省模型 `goldenparadigm:item/novel_book`（贴图
-`textures/item/novel_book.png`），具体书只覆写 `layer0`：
+```mcfunction
+give @s goldenparadigm:novel_book[custom_data={NovelId:"goldenparadigm:midnight_dog"},custom_model_data=1]
+```
+
+右键由客户端的 `GPNovelClient` 接手，从 `custom_data` 读取 id、查书库并开窗；不必注册
+菜单，也不需要发数据包。物品名称由书本标题动态生成，统一为 `《标题》`；没有合法
+`NovelId` 时回退到普通物品名。
+
+`novel_book.json` 里用 `custom_model_data` 的模型覆盖切换两套图标；没有专门图标的书
+继续使用缺省的 `novel_book.png`：
 
 ```json
-{
-  "parent": "goldenparadigm:item/novel_book",
-  "textures": { "layer0": "goldenparadigm:item/novel_book_dog" }
-}
+"overrides": [
+  { "predicate": { "custom_model_data": 1 }, "model": "goldenparadigm:item/novel_book_dog" },
+  { "predicate": { "custom_model_data": 2 }, "model": "goldenparadigm:item/novel_book_skina" }
+]
 ```
-
-现有两本书的图标分别是 `novel_book_dog.png` 和 `novel_book_skina.png`；没有专门图标的书
-继续使用缺省的 `novel_book.png`。
 
 ---
 
@@ -325,6 +336,7 @@ python script/novel_book.py input.doc -o output.json
 
 ### 8.3 分页说明
 
-生成器按参考窗口的排版估算：正文宽度约 270 像素、行高 10 像素；默认换行宽度就是
-规则线的 270 像素，正文页 20 行、章节首页 18 行，并保留行首标点禁则。生成的是草稿；
+生成器按参考窗口的排版估算：正文宽度约 227 像素、行高 10 像素；按 8px 汉字宽度
+估算，行尾标点最多额外占一个汉字，实际最长 235 像素。正文页 21 行、章节首页 19 行；
+换行时会避免标点独占一行，必要时从上一行回退一个字符。生成的是草稿；
 如果某页在游戏里仍然略长或略短，可以直接改 JSON 的页面划分，或调整上面的参数重新生成。

@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.fodoth.skina.goldenparadigm.api.novel.GPNovelBook;
 import net.fodoth.skina.goldenparadigm.api.novel.GPNovelLink;
 import net.fodoth.skina.goldenparadigm.api.novel.GPNovelPage;
+import net.fodoth.skina.goldenparadigm.impl.client.novel.GPNovelProgress;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -123,6 +124,7 @@ public class GPNovelScreen extends Screen {
     public GPNovelScreen(@NotNull GPNovelBook book) {
         super(book.title());
         this.book = book;
+        this.page = GPNovelProgress.load(book);
     }
 
     public static void open(@NotNull GPNovelBook book) {
@@ -201,6 +203,22 @@ public class GPNovelScreen extends Screen {
         return scaled(BASE_RULE_Y);
     }
 
+    private int hanziWidth() {
+        return Math.max(1, Math.round(8.0F * bodyTextScale()));
+    }
+
+    private int halfHanziWidth() {
+        return Math.max(1, Math.round(4.0F * bodyTextScale()));
+    }
+
+    private int titleRuleInset() {
+        return hanziWidth();
+    }
+
+    private int leftPageShift() {
+        return hanziWidth();
+    }
+
     private int buttonY() {
         return scaled(BASE_BUTTON_Y);
     }
@@ -214,7 +232,7 @@ public class GPNovelScreen extends Screen {
     }
 
     private int rowHeight() {
-        return minimum(BASE_ROW_HEIGHT);
+        return Math.max(1, (int) (BASE_ROW_HEIGHT * geometry()));
     }
 
     private int indent() {
@@ -266,7 +284,7 @@ public class GPNovelScreen extends Screen {
         int left = bookLeft();
         int top = bookTop();
         int center = left + bookWidth() / 2;
-        int buttonY = top + buttonY();
+        int buttonY = top + buttonY() + halfHanziWidth();
         int arrowW = pageArrowWidth();
         int arrowH = pageArrowHeight();
         int chapterW = chapterWidth();
@@ -314,6 +332,12 @@ public class GPNovelScreen extends Screen {
     }
 
     @Override
+    public void removed() {
+        GPNovelProgress.save(book, this.page);
+        super.removed();
+    }
+
+    @Override
     public void render(@NotNull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         graphics.fill(0, 0, this.width, this.height, 0xB0101010);
 
@@ -336,9 +360,10 @@ public class GPNovelScreen extends Screen {
             clearAccent();
         }
 
-        int contentY = top + pageTop();
-        int numberY = top + pageNumberY();
-        renderPage(graphics, this.page, left, left + leftTextInset(),
+        int contentY = top + pageTop() + hanziWidth();
+        int numberY = top + pageNumberY() + halfHanziWidth();
+        int leftShift = leftPageShift();
+        renderPage(graphics, this.page, left + leftShift, left + leftShift + leftTextInset(),
                 contentY, numberY, mouseX, mouseY);
         renderPage(graphics, this.page + 1, left + pageWidth,
                 left + pageWidth + rightTextInset(), contentY, numberY, mouseX, mouseY);
@@ -383,9 +408,9 @@ public class GPNovelScreen extends Screen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
             int left = bookLeft();
-            int contentY = bookTop() + pageTop();
+            int contentY = bookTop() + pageTop() + hanziWidth();
             if (clickContents(mouseX, mouseY, this.page,
-                    left + leftTextInset(), contentY)
+                    left + leftPageShift() + leftTextInset(), contentY)
                     || clickContents(mouseX, mouseY, this.page + 1,
                     left + pageWidth() + rightTextInset(), contentY)) {
                 return true;
@@ -505,7 +530,8 @@ public class GPNovelScreen extends Screen {
                                int x, int y) {
         Component title = chapter.title().copy().withStyle(ChatFormatting.BOLD);
         renderCenteredLine(graphics, title, x, y, textWidth(), INK, titleTextScale());
-        graphics.fill(x, y + ruleY(), x + textWidth(), y + ruleY() + 1, RULE);
+        graphics.fill(x, y + ruleY(), x + textWidth() - titleRuleInset(),
+                y + ruleY() + 1, RULE);
         renderWrapped(graphics, chapter.text(), x, y + bodyTop(), textWidth(),
                 contentHeight() - bodyTop(), INK, bodyTextScale());
     }
@@ -514,13 +540,15 @@ public class GPNovelScreen extends Screen {
                                 int x, int y, int mouseX, int mouseY) {
         Component title = contents.title().copy().withStyle(ChatFormatting.BOLD);
         renderCenteredLine(graphics, title, x, y, textWidth(), INK, titleTextScale());
-        graphics.fill(x, y + ruleY(), x + textWidth(), y + ruleY() + 1, RULE);
+        graphics.fill(x, y + ruleY(), x + textWidth() - titleRuleInset(),
+                y + ruleY() + 1, RULE);
 
         int rowHeight = rowHeight();
         int bullet = bullet();
         int indentUnit = indent();
         int gap = linkGap();
         int numberGap = pageNumberGap();
+        int numberInset = hanziWidth();
         float textScale = bodyTextScale();
         int textOffset = Math.max(0,
                 Math.round((rowHeight - this.font.lineHeight * textScale) / 2.0F));
@@ -547,7 +575,8 @@ public class GPNovelScreen extends Screen {
             int numberWidth = number.isEmpty()
                     ? 0 : Math.round(this.font.width(number) * textScale) + numberGap;
             int maxWidth = Math.max(1,
-                    textWidth() - indent - bullet - gap - numberWidth);
+                    textWidth() - indent - bullet - gap - numberWidth
+                            - (number.isEmpty() ? 0 : numberInset));
             int maxUnscaled = Math.max(1, (int) (maxWidth / textScale));
 
             Component label = hit.link().text();
@@ -557,7 +586,7 @@ public class GPNovelScreen extends Screen {
             }
             renderLeftLine(graphics, label, labelX, hit.y() + textOffset, INK, textScale);
             if (!number.isEmpty()) {
-                int numberX = hit.x() + textWidth()
+                int numberX = hit.x() + textWidth() - numberInset
                         - Math.round(this.font.width(number) * textScale);
                 renderLeftLine(graphics, Component.literal(number), numberX,
                         hit.y() + textOffset, PAGE_NUMBER_INK, textScale);

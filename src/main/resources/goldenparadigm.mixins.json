@@ -16,6 +16,7 @@
     "requireAnnotations": true
   },
   "client": [
-    "emi.GPReactionScrollMixin"
+    "emi.GPReactionScrollMixin",
+    "client.SemanticFontWrapMixin"
   ]
 }

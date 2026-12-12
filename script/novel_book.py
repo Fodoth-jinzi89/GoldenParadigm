@@ -19,9 +19,9 @@
 如果文档使用「故事X / 章节Y」两级标题，加 ``--story-chapters``；生成器会把
 「故事一 / 章节一」合并成 ``1-1 …``，例如 ``1-1 不相关的-末日``。
 
-分页按 `GPNovelScreen` 在 640×360 参考窗口下的排版估算：正文宽度 270 像素、行高 10
-像素。默认按书页规则线宽度 270 像素、正文页 20 行、章节首页 18 行，生成的是草稿，
-进游戏后仍可手工调整。
+分页按 `GPNovelScreen` 在 640×360 参考窗口下的排版估算：正文宽度 227 像素、行高 10
+像素；按 8px 汉字宽度估算，行尾标点最多额外占一个汉字，实际最长 235 像素。默认正文页
+21 行、章节首页 19 行，生成的是草稿，进游戏后仍可手工调整。
 
 用法：
 
@@ -49,15 +49,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from xml.etree import ElementTree
 
-# 正文换行宽度；比旧版 235 放宽 15%，让正文填满书页规则线。
-DEFAULT_WRAP_WIDTH = 270.0
-DEFAULT_TEXT_LINES = 20
-DEFAULT_CHAPTER_LINES = 18
-DEFAULT_CONTENTS_LINKS = 15
+# 正文换行宽度；按 8px 汉字宽度估算，给行尾标点预留一个汉字，实际最长 235 像素。
+DEFAULT_WRAP_WIDTH = 227.0
+DEFAULT_TEXT_LINES = 21
+DEFAULT_CHAPTER_LINES = 19
+DEFAULT_CONTENTS_LINKS = 16
 # 章节标题在 1.2 倍字号下不换行；超过这个宽度的“(数字)…”更像正文列表。
-CHAPTER_TITLE_WIDTH = 195.0
+CHAPTER_TITLE_WIDTH = 173.0
 
-# 行首禁则：这些标点不要被推到下一行，宁可让当前行稍微溢出。
+# 行尾禁则：标点留在当前行，最多额外占一个汉字宽度（见 DEFAULT_WRAP_WIDTH）。
 FORBIDDEN_LINE_START = set("，。！？；：、）】》」』…%,.!?;:)")
 
 CHAPTER_RE = re.compile(r"^\s*[（(]\s*(\d+)\s*[）)]\s*(.*?)\s*$")
@@ -545,11 +545,13 @@ def char_width(character: str) -> float:
         return 4.0
     if character == "\u00a7":
         return 0.0
+    if unicodedata.combining(character) or unicodedata.category(character) in ("Mn", "Me", "Cf"):
+        return 0.0
     if ord(character) < 128:
         return 6.0
     if unicodedata.east_asian_width(character) in ("W", "F"):
-        return 9.0
-    return 9.0
+        return 8.0
+    return 8.0
 
 
 def display_width(text: str) -> float:
@@ -564,6 +566,38 @@ def display_width(text: str) -> float:
     return width
 
 
+def is_punctuation_only(text: str) -> bool:
+    visible = re.sub(r"§.", "", text).strip()
+    if not visible:
+        return False
+    return all(unicodedata.category(character).startswith("P")
+               or character in "…—" for character in visible)
+
+
+def detach_last_visible(text: str) -> tuple[str, str]:
+    """拆下最后一个可见字符，行尾的 § 格式码留在前一行。"""
+    index = len(text)
+    suffix = ""
+    while index >= 2 and text[index - 2] == "\u00a7":
+        suffix = text[index - 2:index] + suffix
+        index -= 2
+    if index <= 0:
+        return text, ""
+    return text[:index - 1] + suffix, text[index - 1]
+
+
+def avoid_punctuation_only_lines(lines: list[str]) -> list[str]:
+    """标点不能独占一行；从上一行回退字符，直到本行有正文或上一行耗尽。"""
+    for index in range(1, len(lines)):
+        while is_punctuation_only(lines[index]):
+            previous, character = detach_last_visible(lines[index - 1])
+            if not character or character == "\u00a7" or not previous.strip():
+                break
+            lines[index - 1] = previous
+            lines[index] = character + lines[index]
+    return lines
+
+
 def wrap_text(text: str, max_width: float,
               drop_empty_wrap_lines: bool = False) -> list[str]:
     lines: list[str] = []
@@ -576,6 +610,7 @@ def wrap_text(text: str, max_width: float,
             lines.append(paragraph)
             continue
 
+        paragraph_lines: list[str] = []
         current = ""
         width = 0.0
         index = 0
@@ -589,14 +624,14 @@ def wrap_text(text: str, max_width: float,
             character_width = char_width(character)
             if current and width + character_width > max_width:
                 if character in FORBIDDEN_LINE_START:
-                    # 行首禁则：把标点留在当前行，允许这一行轻微超出宽度。
+                    # 给行尾标点预留了一个汉字的宽度，这里不会超过最大行宽。
                     current += character
-                    lines.append(current.rstrip())
+                    paragraph_lines.append(current.rstrip())
                     current = ""
                     width = 0.0
                     index += 1
                     continue
-                lines.append(current.rstrip())
+                paragraph_lines.append(current.rstrip())
                 current = ""
                 width = 0.0
                 if character == " ":
@@ -611,9 +646,10 @@ def wrap_text(text: str, max_width: float,
             index += 1
 
         if current:
-            lines.append(current.rstrip())
+            paragraph_lines.append(current.rstrip())
         elif not drop_empty_wrap_lines:
-            lines.append("")
+            paragraph_lines.append("")
+        lines.extend(avoid_punctuation_only_lines(paragraph_lines))
     return lines
 
 

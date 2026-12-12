@@ -154,6 +154,9 @@ dependencies {
 
     compileOnly fileTree(dir: 'libs/compileOnly', include: ['*.jar'])
 
+    // NeoForge 运行时已经带 ICU4J，语义换行只需要编译期依赖。
+    compileOnly 'com.ibm.icu:icu4j:73.2'
+
     runtimeOnly fileTree(dir: 'libs/runtimeOnly', include: ['*.jar'])
 
     implementation fileTree(dir: 'libs/implementation', include: ['*.jar'])

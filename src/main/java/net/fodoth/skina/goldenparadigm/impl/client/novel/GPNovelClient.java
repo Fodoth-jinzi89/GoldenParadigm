@@ -33,11 +33,11 @@ public final class GPNovelClient {
         if (!event.getLevel().isClientSide) {
             return;
         }
-        if (!(event.getItemStack().getItem() instanceof GPNovelBookItem book)) {
+        if (!(event.getItemStack().getItem() instanceof GPNovelBookItem)) {
             return;
         }
         event.setCanceled(true);
-        open(event.getEntity(), book.novelId());
+        open(event.getEntity(), GPNovelBookItem.getNovelId(event.getItemStack()));
     }
 
     @SubscribeEvent
@@ -46,16 +46,22 @@ public final class GPNovelClient {
             return;
         }
         ItemStack stack = event.getItemStack();
-        if (!(stack.getItem() instanceof GPNovelBookItem book)) {
+        if (!(stack.getItem() instanceof GPNovelBookItem)) {
             return;
         }
         event.setCanceled(true);
         event.setUseBlock(TriState.FALSE);
         event.setUseItem(TriState.FALSE);
-        open(event.getEntity(), book.novelId());
+        open(event.getEntity(), GPNovelBookItem.getNovelId(stack));
     }
 
     private static void open(Player player, ResourceLocation novelId) {
+        if (novelId == null) {
+            player.displayClientMessage(Component.translatable(
+                            "message.goldenparadigm.novel.missing", "?")
+                    .withStyle(ChatFormatting.RED), true);
+            return;
+        }
         GPNovelBook book = GPNovelBooks.get(novelId);
         if (book == null) {
             player.displayClientMessage(Component.translatable(

@@ -87,8 +87,8 @@ public final class GPCreativeTabs {
                             .icon(() -> new ItemStack(GPItems.PROJECTOR.get()))
                             .displayItems((parameters, output) -> {
                                 output.accept(GPItems.PROJECTOR.get());
-                                output.accept(GPItems.NOVEL_BOOK_DOG.get());
-                                output.accept(GPItems.NOVEL_BOOK_SKINA.get());
+                                output.accept(GPItems.novelBook(GPItems.NOVEL_MIDNIGHT_DOG_ID, 1));
+                                output.accept(GPItems.novelBook(GPItems.NOVEL_TIANZHONG_ID, 2));
                             })
                             .build());
 

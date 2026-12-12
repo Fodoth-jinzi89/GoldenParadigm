@@ -44,6 +44,28 @@ $env:JAVA_HOME = "C:\Program Files\BellSoft\LibericaJDK-21"
 gradle 用 `127.0.0.1:10809`，git 用 `socks5://127.0.0.1:10808`。不要在项目里重复写代理，
 也不要用 `--offline` 绕过依赖解析。
 
+### 部署到生产客户端
+
+生产环境只有整合包客户端，没有独立服务端：
+
+```
+E:\机械动力魔法大冒险\.minecraft\versions\hkx
+```
+
+构建后运行：
+
+```
+python script/deploy.py
+```
+
+脚本会找 `build/libs/goldenparadigm-*.jar` 的最新产物；如果检测到该客户端正在运行，
+直接跳过，避免替换正在被 JVM 占用的 jar。关闭客户端后重跑即可。部署时先删除 `mods/`
+里旧的 `goldenparadigm` jar，再复制新 jar，保证不会同时加载两份。
+
+- `--dry-run`：只报告，不改文件。
+- `--force`：忽略运行检测强制部署（客户端运行中时可能因文件占用失败）。
+- `--mods <目录>`：覆盖生产 `mods` 路径。
+
 ## 依赖（本地依赖，不走远端模组仓库）
 
 第三方模组一律从 `libs/` 取，**不要**把模组写成 `maven.modrinth:` 之类的远程坐标：
