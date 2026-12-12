@@ -248,8 +248,12 @@ addInfoPage(registry, "vacuum_cooler",
 `GPStructureModel.of(structureId)`：
 
 - 结构来自 `GPStructurePatterns.layout(id)`（资源重载时扫 `multiblock/structures`）；
-- 标签格（`#...`）默认解析成 `goldenparadigm:shell_pe`（`SHELL_ID` 常量）；
-- 没有声明朝向的方块统一 `facing = SOUTH`（`faceCamera`），免得读成一面空白墙；
+- 标签格（`#...`）解析成标签里第一个非端口成员（真空冷冻机是 `shell_aluminum`，进阶釜是
+  `shell_pp`）；
+- NBT 直出结构（`nbt_direct`）的所有状态，包括没有显式 `state` 的方块，统一走
+  `reorientForPreview`：预览把规范北向的整机转 180°，主机正面朝镜头；
+- 旧手写蓝图结构里没有声明朝向的方块才用 `faceCamera` 统一 `facing = SOUTH`，免得读成一面
+  空白墙；
 - `candidatesAt(pos)` → `GPStructureCandidates.forKey(key)`，决定这一格能被换成什么；
 - `replace(pos, block)` 只接受该格候选里的方块，成功才重算 `ingredients()`；
 - `ingredients()` 排序：主机最前 → 玩家自选的仓室最后 → 其余按数量降序。

@@ -84,10 +84,11 @@ public final class GPStructureModel {
                     }
                     BlockPos pos = new BlockPos(column, layer, row);
                     // NBT 直出结构的列已经换算到匹配器的右手系，交给统一映射即可；
-                    // 状态则在预览里整体转 180°（见 reorientForPreview）。
-                    BlockState drawn = pattern.stateAt(symbol) == null
-                            ? faceCamera(state)
-                            : GPStructureBuilder.reorientForPreview(state, pattern);
+                    // 状态则在预览里整体转 180°（见 reorientForPreview）。没有声明 state
+                    // 的方块也必须走旋转，否则竖直柱子会被“面向镜头”的启发式转平。
+                    BlockState drawn = pattern.nbtDirect() || pattern.stateAt(symbol) != null
+                            ? GPStructureBuilder.reorientForPreview(state, pattern)
+                            : faceCamera(state);
                     cells.add(new Cell(pos, drawn, candidates(pattern.keyAt(symbol))));
                 }
             }

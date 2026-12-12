@@ -17,14 +17,11 @@
     ]
   ],
   "keys": {
-    "a": {
-      "block": "goldenparadigm:chemical_plant_controller"
-    },
-    "b": {
-      "block": "goldenparadigm:coil_copper"
-    },
-    "x": "#goldenparadigm:multiblock/casing"
+    "a": "goldenparadigm:chemical_plant_controller",
+    "x": "#goldenparadigm:multiblock/casing",
+    "b": "goldenparadigm:coil_copper"
   },
   "master": "a",
-  "any": "o"
+  "any": "o",
+  "nbt_direct": true
 }

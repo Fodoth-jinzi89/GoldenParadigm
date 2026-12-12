@@ -74,13 +74,20 @@ JEI 不进 `compileOnly/`：它的编译版本必须和 `runClientJEI` 实际加
 | Just Enough Characters | `4.5.29` | `[S]-jecharacters-4.5.29-neoforge-1.21.1.jar` |
 | LibIPN | `6.6.3` | `[S]-libipn-6.6.3-neoforge-1.21.1.jar` |
 | Inventory Profiles Next | `2.2.5` | `[C]-inventoryprofilesnext-2.2.5-neoforge-1.21.1.jar` |
-| Modonomicon | `1.123.1` | `[S]-modonomicon-1.123.1-neoforge-1.21.1.jar` |
+| Modonomicon | `1.123.3` | `modonomicon-1.21.1-neoforge-1.123.3.jar` |
 | Spark | `1.10.124` | `[S]-spark-1.10.124-neoforge-1.21.1.jar` |
 | Observable | `5.4.4` | `[S]-observable-5.4.4-neoforge-1.21.1.jar` |
 | Pipez | `1.2.31` | `[S]-pipez-1.2.31-neoforge-1.21.1.jar` |
 | Ultramarine | `0.7` | `[S]-ultramarine-0.7-neoforge-1.21.1.jar`（真空冷冻机二级结构的雕花地毯） |
 | Silent's Gems | `5.1.3` | `[S]-silentgems-5.1.3-neoforge-1.21.1.jar`（结构里的蓝宝石方块） |
 | Silent Lib | `10.6.0` | `[S]-silentlib-10.6.0-neoforge-1.21.1.jar`（Silent's Gems 前置） |
+| Create | `6.0.10` | `[S]-create-6.0.10-neoforge-1.21.1.jar`（基础反应釜二级结构的楼梯/栏杆/灯笼） |
+| Create Framed | `1.8.2` | `[S]-createframed-1.8.2-neoforge-1.21.1.jar`（铜窗） |
+| DnDecor | `2.2b` | `[S]-dndecor-2.2b-neoforge-1.21.1.jar`（铜/紫装饰方块、螺栓、走道） |
+| Stoneworks | `21.1.0` | `[S]-stoneworks-21.1.0-neoforge-1.21.1.jar`（进阶釜的紫珀墙） |
+| Puzzles Lib | `21.1.66` | `[S]-puzzleslib-21.1.66-neoforge-1.21.1.jar`（Stoneworks 前置） |
+| Spectrum | `1.13.1` | `spectrum-1.13.1-1.21.1-neo.jar`（进阶釜的紫水晶柱） |
+| Revelationary | `1.5.2` | `[S]-revelationary-1.5.2-neoforge-1.21.1.jar`（Spectrum 前置） |
 | Ponderer | `1.12.1` | `[S]-ponderer-1.12.1-neoforge-1.21.1.jar` |
 | PondererLib | `0.1.2` | `[S]-pondererlib-0.1.2-neoforge-1.21.1.jar` |
 | Kotlin for Forge | `5.13.0` | `[S]-kotlinforforge-5.13.0-neoforge-1.21.1.jar` |

@@ -13,10 +13,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import org.jetbrains.annotations.Nullable;
@@ -249,35 +247,28 @@ public final class GPStructureBuilder {
     /**
      * NBT 直出结构的状态映射：只做绕 Y 轴的纯旋转，不做任何镜像。
      *
-     * <p>结构文件在主机朝北时直接使用 NBT 的 state；其它朝向按主机朝向顺时针旋转。
-     * 普通楼梯的 {@code shape} 在 180° 旋转下要左右互换（{@link StairBlock} 的
-     * {@code rotate} 已经处理）；雕花地毯虽然共用 {@code StairsShape}，但它的
-     * {@code rotate} 只改 {@code facing}，所以这里不能笼统地交换 {@code shape}。</p>
+     * <p>先让方块自己 {@link BlockState#rotate}：楼梯与雕花地毯共用 {@code StairsShape}，
+     * 但前者 180° 时要交换左右、后者只改 {@code facing}，只有方块自己的实现知道该怎么做。
+     * 随后再按属性名覆盖方向类字段，覆盖模组自定义的 {@code facing}、`axis` 与四面连接位。</p>
      */
     private static BlockState reorientDirect(BlockState state, Direction facing, boolean mirrored) {
         int steps = Math.floorMod(facing.get2DDataValue() - Direction.NORTH.get2DDataValue(), 4);
-        if (steps == 2 && state.getBlock() instanceof StairBlock) {
-            // 楼梯的 180° 旋转同时改 facing 与 shape，交给方块自己处理。
-            return state.rotate(Rotation.CLOCKWISE_180);
-        }
-        BlockState result = state;
-        if (result.getBlock().getStateDefinition().getProperty("facing")
-                instanceof DirectionProperty direction) {
-            result = result.setValue(direction, rotateY(result.getValue(direction), steps));
-        }
-        if (result.getBlock().getStateDefinition().getProperty("horizontal_facing")
-                instanceof DirectionProperty horizontal) {
-            result = result.setValue(horizontal,
-                    rotateY(result.getValue(horizontal), steps));
-        }
-        if (result.hasProperty(BlockStateProperties.AXIS)) {
-            Direction.Axis authored = result.getValue(BlockStateProperties.AXIS);
-            Direction oneEnd = authored == Direction.Axis.Y ? Direction.UP
-                    : Direction.fromAxisAndDirection(authored, Direction.AxisDirection.POSITIVE);
-            result = result.setValue(BlockStateProperties.AXIS,
-                    rotateY(oneEnd, steps).getAxis());
-        }
-        return rotateConnectionsDirect(result, steps);
+        BlockState result = state.rotate(rotationFor(steps));
+        result = rotateDirection(result, state, "facing", direction -> rotateY(direction, steps));
+        result = rotateDirection(result, state, "horizontal_facing",
+                direction -> rotateY(direction, steps));
+        result = rotateAxis(result, state, steps);
+        return rotateConnectionProperties(result, state, direction -> rotateY(direction, steps));
+    }
+
+    private static Rotation rotationFor(int steps) {
+        return switch (steps % 4) {
+            case 0 -> Rotation.NONE;
+            case 1 -> Rotation.CLOCKWISE_90;
+            case 2 -> Rotation.CLOCKWISE_180;
+            case 3 -> Rotation.COUNTERCLOCKWISE_90;
+            default -> throw new IllegalStateException("steps=" + steps);
+        };
     }
 
     private static Direction rotateY(Direction direction, int steps) {
@@ -285,33 +276,84 @@ public final class GPStructureBuilder {
             return direction;
         }
         Direction result = direction;
-        for (int step = 0; step < steps; step++) {
+        for (int step = 0; step < steps % 4; step++) {
             result = result.getClockWise();
         }
         return result;
     }
 
-    private static BlockState rotateConnectionsDirect(BlockState state, int steps) {
-        boolean[] authored = new boolean[4];
+    /** 按属性名旋转一个方向属性，模组自建的 facing 也能覆盖到。 */
+    private static BlockState rotateDirection(BlockState result, BlockState original, String name,
+                                              java.util.function.Function<Direction, Direction> mapping) {
+        if (original.getBlock().getStateDefinition().getProperty(name)
+                instanceof DirectionProperty property) {
+            return result.setValue(property, mapping.apply(original.getValue(property)));
+        }
+        return result;
+    }
+
+    /** 按属性名旋转 {@code axis}；只交换水平轴，Y 不变。 */
+    private static BlockState rotateAxis(BlockState result, BlockState original, int steps) {
+        Property<?> property = original.getBlock().getStateDefinition().getProperty("axis");
+        if (property == null || !original.hasProperty(property)) {
+            return result;
+        }
+        String name = propertyName(original, property);
+        if (name == null) {
+            return result;
+        }
+        String rotated = switch (name) {
+            case "x" -> switch (steps % 2) {
+                case 0 -> "x";
+                default -> "z";
+            };
+            case "z" -> switch (steps % 2) {
+                case 0 -> "z";
+                default -> "x";
+            };
+            default -> name;
+        };
+        if (rotated.equals(name)) {
+            return result;
+        }
+        return property.getValue(rotated)
+                .map(value -> setProperty(result, property, value))
+                .orElse(result);
+    }
+
+    /** 把四个水平连接位整体搬到旋转后的方向；值类型不限（布尔、WallSide 等）。 */
+    private static BlockState rotateConnectionProperties(BlockState result, BlockState original,
+                                                         java.util.function.Function<Direction, Direction> mapping) {
         Direction[] directions = {
                 Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST
         };
+        Property<?>[] properties = new Property<?>[directions.length];
+        Object[] values = new Object[directions.length];
         for (int i = 0; i < directions.length; i++) {
-            BooleanProperty property = connectionProperty(directions[i]);
-            if (property == null || !state.hasProperty(property)) {
-                return state;
+            Property<?> property = original.getBlock().getStateDefinition()
+                    .getProperty(directions[i].getName());
+            if (property == null || !original.hasProperty(property)) {
+                return result;
             }
-            authored[i] = state.getValue(property);
+            properties[i] = property;
+            values[i] = original.getValue(property);
         }
-
-        BlockState result = state;
-        // NBT 状态是世界方向；顺时针旋转时，原来的东向连接要落到南向。
-        // 反过来按 rotateY(direction) 取值会得到逆旋转，90° 时玻璃板就会连到空气上。
         for (int i = 0; i < directions.length; i++) {
-            Direction target = rotateY(directions[i], steps);
-            result = result.setValue(connectionProperty(target), authored[i]);
+            Direction target = mapping.apply(directions[i]);
+            result = setProperty(result, properties[indexOf(target)], values[i]);
         }
         return result;
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static String propertyName(BlockState state, Property<?> property) {
+        Property raw = property;
+        return raw.getName(state.getValue(raw));
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static BlockState setProperty(BlockState state, Property<?> property, Object value) {
+        return state.setValue((Property) property, (Comparable) value);
     }
 
     /**
@@ -349,7 +391,8 @@ public final class GPStructureBuilder {
             result = result.setValue(BlockStateProperties.AXIS,
                     toWorld(oneEnd, facing, mirrored).getAxis());
         }
-        return rotateConnections(result, facing, mirrored);
+        return rotateConnectionProperties(result, state,
+                direction -> toWorld(direction, facing, mirrored));
     }
 
     /**
@@ -409,45 +452,6 @@ public final class GPStructureBuilder {
     private static BlockState copyProperty(BlockState target, BlockState source,
                                            Property<?> property) {
         return target.setValue((Property) property, (Comparable) source.getValue((Property) property));
-    }
-
-    /**
-     * 旋转方块的四个水平连接位。
-     *
-     * <p>先整体读出再写回：逐位读写会让一次九十度旋转变成四次独立移动。只处理同时拥有四个
-     * 连接位的方块（栏杆、栅栏、玻璃板、墙），单个 {@code north} 属性不是连接模式。</p>
-     */
-    private static BlockState rotateConnections(BlockState state, Direction facing, boolean mirrored) {
-        boolean[] authored = new boolean[4];
-        Direction[] directions = {
-                Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST
-        };
-        for (int i = 0; i < directions.length; i++) {
-            BooleanProperty property = connectionProperty(directions[i]);
-            if (property == null || !state.hasProperty(property)) {
-                return state;
-            }
-            authored[i] = state.getValue(property);
-        }
-
-        BlockState result = state;
-        for (int i = 0; i < directions.length; i++) {
-            Direction target = toWorld(directions[i], facing, mirrored);
-            result = result.setValue(connectionProperty(directions[i]), authored[indexOf(target)]);
-        }
-        return result;
-    }
-
-    /** 水平方向对应的连接属性；上下没有。 */
-    @Nullable
-    private static BooleanProperty connectionProperty(Direction direction) {
-        return switch (direction) {
-            case NORTH -> BlockStateProperties.NORTH;
-            case EAST -> BlockStateProperties.EAST;
-            case SOUTH -> BlockStateProperties.SOUTH;
-            case WEST -> BlockStateProperties.WEST;
-            default -> null;
-        };
     }
 
     /** NORTH / EAST / SOUTH / WEST 数组里的下标。 */

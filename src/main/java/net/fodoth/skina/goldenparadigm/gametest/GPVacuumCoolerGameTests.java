@@ -49,9 +49,9 @@ import java.util.Set;
  * 真空冷冻机二级结构的形状回归测试。
  *
  * <p>结构文件直接由 {@code structure/vc_2.nbt} 抄出，因此这里把 NBT 当基准：
- * 建造型（投影、一键建造、成型判定）必须还原 NBT，预览必须显示转 180° 后的 NBT
- * （让主机正面朝向镜头）。楼梯背靠机壳、雕花地毯闭合成环这两条从 NBT 里逐格检查，
- * 避免 JSON 行列被镜像后“看起来还是成立的”。</p>
+ * 建造型（投影、一键建造、成型判定）必须还原 NBT，预览必须把主机正面显示给镜头。
+ * 源 NBT 的主机朝南，所以预览与 NBT 同向；楼梯背靠机壳、雕花地毯闭合成环这两条
+ * 从 NBT 里逐格检查，避免 JSON 行列被镜像后“看起来还是成立的”。</p>
  */
 @GameTestHolder(GoldenParadigm.MODID)
 @PrefixGameTestTemplate(false)
@@ -64,7 +64,7 @@ public final class GPVacuumCoolerGameTests {
     private static final ResourceLocation CARPET =
             ResourceLocation.fromNamespaceAndPath("ultramarine", "blue_carved_carpet");
 
-    private static final int EXPECTED_STAIRS = 47;
+    private static final int EXPECTED_STAIRS = 48;
     private static final int EXPECTED_CARPETS = 24;
 
     private GPVacuumCoolerGameTests() {
@@ -82,7 +82,8 @@ public final class GPVacuumCoolerGameTests {
                         + " does not match source " + source.width() + "x" + source.height()
                         + "x" + source.depth());
 
-        Direction forwards = GPStructureOrientation.patternForwards(Direction.NORTH);
+        Direction authored = authoredFacing(source);
+        Direction forwards = GPStructureOrientation.patternForwards(authored);
         GPStructureMaster master = layout.master();
         BlockPos masterPos = controller(source.blocks());
         BlockPos anchor = GPStructureOrientation.frontTopLeft(masterPos, forwards, Direction.UP,
@@ -103,7 +104,7 @@ public final class GPVacuumCoolerGameTests {
                     helper.assertTrue(expected != null,
                             "no source block at " + pos + " for symbol '" + symbol + "'");
                     BlockState built = GPStructureBuilder.stateFor(layout, symbol,
-                            Direction.NORTH, false);
+                            authored, false);
                     helper.assertTrue(built != null,
                             "cannot resolve symbol '" + symbol + "' at " + pos);
                     covered.add(pos);
@@ -135,17 +136,14 @@ public final class GPVacuumCoolerGameTests {
         GPStructurePattern layout = pattern();
         Source source = source(helper);
         GPStructureMaster master = layout.master();
+        Direction authored = authoredFacing(source);
         Direction[] facings = {
                 Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST
-        };
-        Rotation[] rotations = {
-                Rotation.NONE, Rotation.CLOCKWISE_90, Rotation.CLOCKWISE_180,
-                Rotation.COUNTERCLOCKWISE_90
         };
 
         for (int index = 0; index < facings.length; index++) {
             Direction facing = facings[index];
-            Rotation rotation = rotations[index];
+            Rotation rotation = rotationFor(steps(authored, facing));
             Direction forwards = GPStructureOrientation.patternForwards(facing);
             BlockPos origin = new BlockPos(0, index * 24 + 100, 0);
             BlockPos masterPos = origin.offset(12, 2, 12);
@@ -194,8 +192,8 @@ public final class GPVacuumCoolerGameTests {
                         BlockPos pos = GPStructureOrientation.cell(anchor, forwards,
                                 Direction.UP, false, layout.height(), layout.depth(),
                                 column, layer, row);
-                        BlockPos sourcePos = new BlockPos(source.width() - 1 - column,
-                                layer, source.depth() - 1 - row);
+                        BlockPos sourcePos = sourcePosition(source, authored,
+                                column, layer, row);
                         BlockState expected = source.blocks().get(sourcePos);
                         helper.assertTrue(expected != null,
                                 "missing source block at " + sourcePos
@@ -216,27 +214,35 @@ public final class GPVacuumCoolerGameTests {
         helper.succeed();
     }
 
-    /** 预览必须等于“NBT 绕 Y 轴转 180°”，也就是主机面朝镜头、楼梯与地毯保持同一手性。 */
+    /** 预览必须把主机正面朝向镜头：把源 NBT 转到预览朝向，再逐格比对。 */
     @GameTest(template = "empty", timeoutTicks = 40)
-    public static void previewMatchesRotatedSource(GameTestHelper helper) {
+    public static void previewMatchesSourceNbt(GameTestHelper helper) {
         GPStructureModel model = model();
         Source source = source(helper);
-        helper.assertTrue(model.cells().size() == source.blocks().size(),
+        Direction authored = authoredFacing(source);
+        int previewSteps = steps(authored, Direction.SOUTH);
+        Rotation rotation = rotationFor(previewSteps);
+        int centerX = (source.width() - 1) / 2;
+        int centerZ = (source.depth() - 1) / 2;
+
+        Map<BlockPos, BlockState> expected = new HashMap<>();
+        for (Map.Entry<BlockPos, BlockState> entry : source.blocks().entrySet()) {
+            BlockPos pos = rotateHorizontal(entry.getKey(), previewSteps, centerX, centerZ);
+            expected.put(pos, entry.getValue().rotate(rotation));
+        }
+        helper.assertTrue(model.cells().size() == expected.size(),
                 "preview has " + model.cells().size() + " cells, source has "
-                        + source.blocks().size());
+                        + expected.size());
 
         int controller = 0;
         for (GPStructureModel.Cell cell : model.cells()) {
-            BlockPos pos = cell.pos();
-            BlockPos sourcePos = new BlockPos(source.width() - 1 - pos.getX(), pos.getY(),
-                    source.depth() - 1 - pos.getZ());
-            BlockState expected = source.blocks().get(sourcePos);
-            helper.assertTrue(expected != null,
-                    "preview cell " + pos + " has no source block at " + sourcePos);
+            BlockState wanted = expected.get(cell.pos());
+            helper.assertTrue(wanted != null,
+                    "preview cell " + cell.pos() + " has no rotated source block");
             if (cell.state().getBlock() == GPBlocks.VACUUM_COOLER.get()) {
                 controller++;
-                helper.assertTrue(expected.getBlock() == cell.state().getBlock(),
-                        "controller block mismatch at " + pos);
+                helper.assertTrue(wanted.getBlock() == cell.state().getBlock(),
+                        "controller block mismatch at " + cell.pos());
                 DirectionProperty facing = facing(cell.state());
                 helper.assertTrue(facing != null, "controller has no facing property");
                 helper.assertTrue(cell.state().getValue(facing) == Direction.SOUTH,
@@ -244,10 +250,9 @@ public final class GPVacuumCoolerGameTests {
                                 + cell.state().getValue(facing));
                 continue;
             }
-            BlockState rotated = expected.rotate(Rotation.CLOCKWISE_180);
-            helper.assertTrue(cell.state().equals(rotated),
-                    "preview state mismatch at " + pos + " (source " + sourcePos + "): "
-                            + cell.state() + " but expected " + rotated);
+            helper.assertTrue(cell.state().equals(wanted),
+                    "preview state mismatch at " + cell.pos() + ": "
+                            + cell.state() + " but expected " + wanted);
         }
         helper.assertTrue(controller == 1, "expected one controller in preview, found " + controller);
         helper.succeed();
@@ -369,6 +374,64 @@ public final class GPVacuumCoolerGameTests {
             throw new GameTestAssertException("source NBT has no vacuum cooler controller");
         }
         return found;
+    }
+
+    private static Direction authoredFacing(Source source) {
+        BlockState controller = source.blocks().get(controller(source.blocks()));
+        DirectionProperty facing = facing(controller);
+        if (facing == null) {
+            throw new GameTestAssertException("source controller has no facing");
+        }
+        Direction direction = controller.getValue(facing);
+        if (!direction.getAxis().isHorizontal()) {
+            throw new GameTestAssertException("source controller faces " + direction);
+        }
+        return direction;
+    }
+
+    private static int steps(Direction from, Direction to) {
+        Direction current = from;
+        for (int step = 0; step < 4; step++) {
+            if (current == to) {
+                return step;
+            }
+            current = current.getClockWise();
+        }
+        throw new GameTestAssertException("cannot rotate " + from + " to " + to);
+    }
+
+    private static Rotation rotationFor(int steps) {
+        return switch (steps % 4) {
+            case 0 -> Rotation.NONE;
+            case 1 -> Rotation.CLOCKWISE_90;
+            case 2 -> Rotation.CLOCKWISE_180;
+            case 3 -> Rotation.COUNTERCLOCKWISE_90;
+            default -> throw new IllegalStateException("steps=" + steps);
+        };
+    }
+
+    private static BlockPos rotateHorizontal(BlockPos pos, int steps, int centerX, int centerZ) {
+        int x = pos.getX() - centerX;
+        int z = pos.getZ() - centerZ;
+        for (int step = 0; step < steps % 4; step++) {
+            int previousX = x;
+            x = -z;
+            z = previousX;
+        }
+        return new BlockPos(centerX + x, pos.getY(), centerZ + z);
+    }
+
+    /**
+     * JSON 的 (column, layer, row) 对应的源 NBT 坐标。
+     *
+     * <p>JSON 总是主机朝北的规范帧：先还原成北向位置，再按源主机的实际朝向转回去。</p>
+     */
+    private static BlockPos sourcePosition(Source source, Direction authored,
+                                           int column, int layer, int row) {
+        BlockPos north = new BlockPos(source.width() - 1 - column, layer,
+                source.depth() - 1 - row);
+        return rotateHorizontal(north, steps(Direction.NORTH, authored),
+                (source.width() - 1) / 2, (source.depth() - 1) / 2);
     }
 
     private static DirectionProperty facing(BlockState state) {

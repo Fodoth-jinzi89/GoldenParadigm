@@ -37,11 +37,9 @@
     ]
   ],
   "keys": {
-    "a": {
-      "block": "goldenparadigm:advanced_chemical_plant_controller"
-    },
-    "b": "goldenparadigm:coil_copper",
+    "a": "goldenparadigm:advanced_chemical_plant_controller",
     "x": "#goldenparadigm:multiblock/advanced_casing",
+    "b": "goldenparadigm:coil_copper",
     "c": "minecraft:purpur_block"
   },
   "master": "a",

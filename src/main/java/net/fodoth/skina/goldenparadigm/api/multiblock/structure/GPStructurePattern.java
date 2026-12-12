@@ -64,9 +64,9 @@ public class GPStructurePattern {
     /**
      * 布局是否直接来自 NBT。
      *
-     * <p>层自底向上、行自北向南，状态是 NBT 原文；列已经换算到匹配器的右手系，
-     * 因此直接交给 {@link GPStructureOrientation#cell} 就能还原 NBT 的形状。
-     * 预览再把整机绕 Y 轴转 180°，让机器正面朝向镜头。</p>
+     * <p>布局以“主机朝北”为规范帧：层自底向上、行自北向南，状态已经换算到该帧；
+     * 列已经换算到匹配器的右手系，因此直接交给 {@link GPStructureOrientation#cell}
+     * 就能还原规范帧的形状。预览再把整机绕 Y 轴转 180°，让机器正面朝向镜头。</p>
      */
     private final boolean nbtDirect;
 
