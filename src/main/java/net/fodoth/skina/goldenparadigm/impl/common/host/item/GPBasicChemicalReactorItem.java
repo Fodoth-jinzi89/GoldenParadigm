@@ -32,8 +32,8 @@ public class GPBasicChemicalReactorItem extends AbstractGPHostItem {
         if (tier < 2) {
             return base;
         }
-        // 等级二尺寸变成 9×9×7，附加方块从 0 变成 204；主机、线圈与端口行保持不变。
-        return new GPHostItemShape(2, 9, 9, 7, base.controller(), base.coils(), base.shells(),
+        // 等级二尺寸变成 9×9×7，主机位于第 3 层，附加方块从 0 变成 204。
+        return new GPHostItemShape(2, 9, 9, 7, 3, base.coils(), base.shells(),
                 TIER_TWO_EXTRA_BLOCKS, base.parts());
     }
 }

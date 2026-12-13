@@ -18,7 +18,7 @@
 | 页面 | 实现类 | 类别 id | 一台机器一条？ |
 |---|---|---|---|
 | 化学反应页 | `GPReactionEmiRecipe` | `goldenparadigm:chemical_reaction` / `advanced_chemical_reaction` / `vacuum_cooling` | 否，**每个 `RecipeType` 一条类别、每份配方一页** |
-| 多方块结构/材料页 | `compat/emi/structure/GPStructureEmiRecipe` | `goldenparadigm:structure` | 是，**当前只有一条**（基础釜，硬编码） |
+| 多方块结构/材料页 | `compat/emi/structure/GPStructureEmiRecipe` | `goldenparadigm:structure` | 否，**三台机器各一页，共用一个类别**；分类图标是投影仪 |
 | 多方块说明页 | `GPMultiblockInfoEmiRecipe` | `goldenparadigm:multiblock_info` | 是，**每台机器一条** |
 | 端口窗口的查看器桥 | `GPEmiPortBridge` | 无（不是配方页） | 不适用 |
 
@@ -270,38 +270,18 @@ addInfoPage(registry, "vacuum_cooler",
 - 占位块物品按名字查：`GPItems.CASING_ITEMS.get("port_placeholder_" + kind.name().toLowerCase() + "_" + mode.name().toLowerCase())`；
 - 非端口、非占位块的候选（机壳 / 主机 / 线圈）直接作为一级条目。
 
-### 4.4 当前只有一条结构页，且 id / 标题 / 图标全是硬编码
+### 4.4 结构页的图标与催化剂
+
+结构页共用一个 `GPStructureEmiRecipe.category()`，分类图标是投影仪物品：
 
 ```java
-private static final ResourceLocation BASE =
-        ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID, "chemical_reactor");
-private static final ResourceLocation T2 =
-        ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID, "chemical_reactor_t2");
-private static final String TITLE = "gui.goldenparadigm.structure.chemical_reactor";
-
-private static ResourceLocation structureFor(int tier) { return tier <= 1 ? BASE : T2; }
-
-public static ItemStack icon()     { return new ItemStack(GPItems.BASIC_REACTOR_ITEM.get()); }
-public static ItemStack catalyst() { return new ItemStack(GPItems.BASIC_REACTOR_ITEM.get()); }
+public static ItemStack icon() { return new ItemStack(GPItems.PROJECTOR.get()); }
 ```
 
-另外两处同源硬编码：
-
-- 构造器里 `this.tierCount = GPStructurePatterns.layout(T2) != null ? 2 : 1;`
-- `getOutputs()` 返回一张改名成 `TITLE` 的纸（让这一页在配方列表里有个「结果」）；
-  `getCatalysts()` 返回 `catalyst()`；`applyReset()` 用 `scene.setModel(model, TITLE)`。
-
-注册点（`GPEmiPlugin.register`）：
-
-```java
-registry.addCategory(GPStructureEmiRecipe.category());
-registry.addWorkstation(GPStructureEmiRecipe.category(), EmiStack.of(GPStructureEmiRecipe.catalyst()));
-registry.addRecipe(new GPStructureEmiRecipe(ResourceLocation.fromNamespaceAndPath(
-        GoldenParadigm.MODID, "structure/chemical_reactor")));
-```
-
-**结论**：结构页目前**不支持任意机器**。它、它的催化剂、它的标题都写死给基础釜，连进阶釜与真空冷冻机
-都没有结构页（它们只有 §3 的说明页）。要支持新机器必须改类，见 §6.4。
+每个 `GPStructureEmiRecipe` 实例保存自己的 `baseStructure` / `t2Structure` / `titleKey` / `machine`，
+`GPEmiPlugin.addStructurePage` 为基础釜、进阶釜、真空冷冻机各注册一条；`getCatalysts()` 返回
+`this.machine`，所以对着哪台主机按 U 就翻出哪台机器的结构页。`getOutputs()` 返回一张改名成
+标题的纸；`applyReset()` 用 `scene.setModel(model, TITLE)`。
 
 ---
 
@@ -349,10 +329,10 @@ registry.addRecipe(new GPStructureEmiRecipe(ResourceLocation.fromNamespaceAndPat
 |---|---|
 | `getPluginUid()` | `ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID + "_jei", "chemical_reaction")` |
 | `registerIngredients` | `GPJeiStacks.register(registration)`——要素与 AE key 没有现成 JEI 类型，由本模组补 |
-| `registerCategories` | 三个 `GPJeiCategory`（chemical_reaction / advanced_chemical_reaction / vacuum_cooling）+ 一个 `GPStructureJeiCategory` + 每台机器一个 `GPMultiblockInfoJeiCategory` |
-| `registerRecipes` | 三个 `RecipeType` 各自 `level.getRecipeManager().getAllRecipesFor(...)`；结构页 `List.of(structureRecipe())`；每个 info recipe 一页 |
+| `registerCategories` | 三个 `GPJeiCategory`（chemical_reaction / advanced_chemical_reaction / vacuum_cooling）+ 三个 `GPStructureJeiCategory`（structure / structure_advanced / structure_vacuum）+ 每台机器一个 `GPMultiblockInfoJeiCategory` |
+| `registerRecipes` | 三个 `RecipeType` 各自 `level.getRecipeManager().getAllRecipesFor(...)`；结构页 `structureRecipes()` 三页；每个 info recipe 一页 |
 | `onRuntimeAvailable` / `onRuntimeUnavailable` | `GPStructureJeiLookup.install(runtime)` / `install(null)` |
-| `registerRecipeCatalysts` | 基础釜→基础集、进阶釜→基础集+进阶集、真空冷冻机→真空集、基础釜→结构页；每台机器→自己的说明页 |
+| `registerRecipeCatalysts` | 基础釜→基础集、进阶釜→基础集+进阶集、真空冷冻机→真空集；三台机器分别→自己的结构页；每台机器→自己的说明页 |
 
 每个回调开头都是 `if (!shouldLoad()) return;`（`onRuntimeUnavailable` 除外）。
 
@@ -394,10 +374,11 @@ registry.addRecipe(new GPStructureEmiRecipe(ResourceLocation.fromNamespaceAndPat
 | `compat/jei/structure/GPStructureJeiLookup` | 自绘物品的 R/U 跳转：按 JEI 键位映射构造 `IFocus` 调 `getRecipesGui().show(...)` |
 
 它与 EMI 结构页共用 `GPStructureModel` 与 `GPStructureSceneRenderer`，所以两边画出来的结构完全一致。
-`GPJeiPlugin.structureRecipe()` 是**单个实例**（等级、换块记录、视角都挂在它上面），
-且在回调里才创建（等级数要读结构文件，构造太早只能看到空表）。
+`GPJeiPlugin.structureRecipes()` 为三台机器各建一个 `GPStructureJeiRecipe`（等级、换块记录、
+视角都挂在各自实例上），并且在注册回调里才创建（等级数要读结构文件，构造太早只能看到空表）。
 
-`GPStructureJeiRecipe` 与 EMI 侧一样硬编码：`BASE` / `T2` / `TITLE_KEY`（`gui.goldenparadigm.structure.chemical_reactor`）。
+三个结构分类（`structure` / `structure_advanced` / `structure_vacuum`）的图标统一使用投影仪
+物品；催化剂仍按机器登记，对着哪台主机按 U 就打开哪台机器的结构页。
 
 ### 6.4 JEI 说明页
 
@@ -565,7 +546,7 @@ JEI 每台机器一个 `GPStructureJeiCategory` 的 `RecipeType`，`GPJeiPlugin.
 | 类别出现了，配方也有一页，但槽位全空 | 条目转换失败（模组缺席 / id 写错），只剩 `EmiStack.EMPTY` 占位 | `GPEmiStacks` 的 warn 日志（`reaction names unknown chemical`）；要素看 `GPAspectBridge` 是否可用 |
 | 对着机器按 U 找不到它的说明页 | 该机器没加说明页 | EMI：`addInfoPage`（§7.2 ③）；JEI：`infoRecipes()` 加一条（§6.4） |
 | 对着任意机壳按 U 就翻出所有机器说明页 | 把建材写进了说明页的 `inputs` | 说明页只允许机器本身做 catalyst / output（`GPMultiblockInfoEmiRecipe` 构造器已如此） |
-| 对机器按 U 翻出的是**基础釜**的结构页 | 结构页只有一条，`catalyst()` 硬编码为基础釜 | §7.5；当前设计如此，不是 bug |
+| 对机器按 U 翻出的结构页不是这台机器的 | 催化剂登记错位 | EMI 的 `GPStructureEmiRecipe.machine` / JEI 的 `registerRecipeCatalysts` 要与该机器对应 |
 | EMI 面板盖住主机窗口侧栏 | 屏幕子类没登记 `addScreenBoundsProvider`（EMI 按精确类匹配） | §7.2 ④ |
 | EMI 配方页里滚轮变成「下一条配方」 | 网格不是 `GPReactionPagedGrid`，或混入没生效 | `goldenparadigm.mixins.json` 的 `client` 段是否含 `emi.GPReactionScrollMixin` |
 | 结构页里滚轮/点击整体偏移一格 | 页面尺寸改了但混入仍用 `GPStructureEmiRecipe.WIDTH/HEIGHT` | §7.5 末段 |
@@ -599,7 +580,7 @@ JEI 每台机器一个 `GPStructureJeiCategory` 的 `RecipeType`，`GPJeiPlugin.
 | `compat/emi/GPMultiblockInfoEmiRecipe.java` | 每台机器一页说明（`multiblock_info` 类别） |
 | `compat/emi/GPEmiPortBridge.java` | 端口窗口接缝的 EMI 实现（`EmiApi` / `EmiFavorites` / `EmiConfig`） |
 | `compat/emi/EmiIngredientView.java` | `EmiIngredient` → `IGPStackIngredientView` 的唯一适配器 |
-| `compat/emi/structure/GPStructureEmiRecipe.java` | 结构页（**id/标题/图标硬编码**） |
+| `compat/emi/structure/GPStructureEmiRecipe.java` | 结构页（分类图标是投影仪，页面按机器参数化） |
 | `compat/emi/structure/GPStructureScene.java` | 场景组件（相机、拾取、拖拽、滚轮） |
 | `compat/emi/structure/GPStructureSceneRenderer.java` | 正交相机 + 体素绘制（两侧共用） |
 | `compat/emi/structure/GPStructureModel.java` | 结构方块表与材料统计（`SHELL_ID = goldenparadigm:shell_pe`） |
@@ -626,7 +607,7 @@ JEI 每台机器一个 `GPStructureJeiCategory` 的 `RecipeType`，`GPJeiPlugin.
 | 路径 | 内容 |
 |---|---|
 | `registry/GPRecipeTypes.java` / `registry/GPRecipeSerializers.java` | 三个配方类型与序列化器（新工艺要成对加） |
-| `registry/GPItems.java` | `BASIC_REACTOR_ITEM` / `ADVANCED_REACTOR_ITEM` / `VACUUM_COOLER_ITEM`、`CASING_ITEMS`（含 `port_placeholder_*`） |
+| `registry/GPItems.java` | `BASIC_REACTOR_ITEM` / `ADVANCED_REACTOR_ITEM` / `VACUUM_COOLER_ITEM` / `PROJECTOR`、`CASING_ITEMS`（含 `port_placeholder_*`） |
 | `registry/GPBlocks.java` | `CASING_ORDER`、`SHELL_PE` / `SHELL_PP` / `SHELL_ALUMINUM`、三台主机、`PORT_BLOCKS` |
 | `event/GPClientEvents.java` | `registerScreens`（新增屏幕必须在此登记） |
 | `impl/client/gui/GPEmiStackBinding.java` | 安装 `GPStackCell` 的转换钩子（幂等） |

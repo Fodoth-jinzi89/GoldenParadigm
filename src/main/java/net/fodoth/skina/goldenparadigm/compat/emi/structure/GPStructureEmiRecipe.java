@@ -247,7 +247,7 @@ public final class GPStructureEmiRecipe implements EmiRecipe {
     }
 
     public static ItemStack icon() {
-        return new ItemStack(GPItems.BASIC_REACTOR_ITEM.get());
+        return new ItemStack(GPItems.PROJECTOR.get());
     }
 
     public static ItemStack catalyst() {

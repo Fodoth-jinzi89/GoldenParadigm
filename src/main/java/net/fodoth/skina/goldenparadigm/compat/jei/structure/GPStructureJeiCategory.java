@@ -42,7 +42,7 @@ public final class GPStructureJeiCategory implements IRecipeCategory<GPStructure
     private final String titleKey;
 
     public GPStructureJeiCategory(IGuiHelper helper) {
-        this(helper, TYPE, new ItemStack(GPItems.BASIC_REACTOR_ITEM.get()),
+        this(helper, TYPE, new ItemStack(GPItems.PROJECTOR.get()),
                 "jei.goldenparadigm.structure");
     }
 

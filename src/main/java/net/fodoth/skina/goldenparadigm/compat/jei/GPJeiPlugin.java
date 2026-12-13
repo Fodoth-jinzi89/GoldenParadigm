@@ -156,11 +156,11 @@ public final class GPJeiPlugin implements IModPlugin {
         registration.addRecipeCategories(new GPStructureJeiCategory(helper));
         registration.addRecipeCategories(new GPStructureJeiCategory(helper,
                 GPStructureJeiCategory.ADVANCED_TYPE,
-                new ItemStack(GPItems.ADVANCED_REACTOR_ITEM.get()),
+                new ItemStack(GPItems.PROJECTOR.get()),
                 "jei.goldenparadigm.structure.advanced"));
         registration.addRecipeCategories(new GPStructureJeiCategory(helper,
                 GPStructureJeiCategory.VACUUM_TYPE,
-                new ItemStack(GPItems.VACUUM_COOLER_ITEM.get()),
+                new ItemStack(GPItems.PROJECTOR.get()),
                 "jei.goldenparadigm.structure.vacuum"));
 
         for (GPMultiblockInfoJeiRecipe info : infoRecipes()) {

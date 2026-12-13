@@ -2,24 +2,24 @@
   "layers": [
     [
       "ggggggggg",
-      "gHcccccHg",
+      "gcccccccg",
       "gcdddddcg",
       "gcdddddcg",
       "gcdddddcg",
       "gcdddddcg",
       "gcdddddcg",
-      "gHchhhcHg",
+      "gcchhhccg",
       "ggggggggg"
     ],
     [
       "ooooooooo",
-      "oellllleo",
-      "okoooooko",
-      "okoxxxoko",
-      "okoxxxoko",
-      "okoxxxoko",
-      "okoooooko",
-      "oeiooojeo",
+      "oekkkkkeo",
+      "oioooooio",
+      "oioxxxoio",
+      "oioxxxoio",
+      "oioxxxoio",
+      "oioooooio",
+      "oelooojeo",
       "ooooooooo"
     ],
     [
@@ -45,25 +45,25 @@
       "ooooooooo"
     ],
     [
-      "oroooooro",
-      "peqosopeq",
-      "onooooono",
-      "ooooooooo",
-      "osoooooso",
+      "oqoooooqo",
+      "senorosen",
+      "opooooopo",
       "ooooooooo",
       "oroooooro",
-      "peqooopeq",
-      "onooooono"
+      "ooooooooo",
+      "oqoooooqo",
+      "senooosen",
+      "opooooopo"
     ],
     [
       "ooooooooo",
-      "ocEFfFGco",
-      "oCyyyyyDo",
-      "oAyyyyyBo",
+      "ocDBfBzco",
+      "oGyyyyyvo",
+      "oFyyyyyuo",
       "ofyyyyyfo",
-      "oAyyyyyBo",
-      "owyyyyyzo",
-      "octufuvco",
+      "oFyyyyyuo",
+      "oEyyyyyto",
+      "ocCAfAwco",
       "ooooooooo"
     ],
     [
@@ -99,7 +99,7 @@
     },
     "i": {
       "block": "create:copper_bars",
-      "state": "create:copper_bars[east=true,north=false,south=false,waterlogged=false,west=false]"
+      "state": "create:copper_bars[east=false,north=true,south=true,waterlogged=false,west=false]"
     },
     "j": {
       "block": "create:copper_bars",
@@ -107,11 +107,11 @@
     },
     "k": {
       "block": "create:copper_bars",
-      "state": "create:copper_bars[east=false,north=true,south=true,waterlogged=false,west=false]"
+      "state": "create:copper_bars[east=true,north=false,south=false,waterlogged=false,west=true]"
     },
     "l": {
       "block": "create:copper_bars",
-      "state": "create:copper_bars[east=true,north=false,south=false,waterlogged=false,west=true]"
+      "state": "create:copper_bars[east=true,north=false,south=false,waterlogged=false,west=false]"
     },
     "m": {
       "block": "minecraft:lantern",
@@ -119,39 +119,39 @@
     },
     "n": {
       "block": "dndecor:copper_cross_bolt",
-      "state": "dndecor:copper_cross_bolt[facing=north,rotation=180,waterlogged=false]"
+      "state": "dndecor:copper_cross_bolt[facing=west,rotation=180,waterlogged=false]"
     },
     "p": {
       "block": "dndecor:copper_cross_bolt",
-      "state": "dndecor:copper_cross_bolt[facing=east,rotation=180,waterlogged=false]"
+      "state": "dndecor:copper_cross_bolt[facing=north,rotation=180,waterlogged=false]"
     },
     "q": {
       "block": "dndecor:copper_cross_bolt",
-      "state": "dndecor:copper_cross_bolt[facing=west,rotation=180,waterlogged=false]"
-    },
-    "r": {
-      "block": "dndecor:copper_cross_bolt",
       "state": "dndecor:copper_cross_bolt[facing=south,rotation=180,waterlogged=false]"
     },
-    "s": {
+    "r": {
       "block": "minecraft:lantern",
       "state": "minecraft:lantern[hanging=true,waterlogged=false]"
     },
+    "s": {
+      "block": "dndecor:copper_cross_bolt",
+      "state": "dndecor:copper_cross_bolt[facing=east,rotation=180,waterlogged=false]"
+    },
     "t": {
       "block": "create:waxed_copper_shingle_stairs",
-      "state": "create:waxed_copper_shingle_stairs[facing=east,half=top,shape=inner_right,waterlogged=false]"
+      "state": "create:waxed_copper_shingle_stairs[facing=north,half=top,shape=inner_right,waterlogged=false]"
     },
     "u": {
       "block": "create:waxed_copper_shingle_stairs",
-      "state": "create:waxed_copper_shingle_stairs[facing=south,half=top,shape=straight,waterlogged=false]"
+      "state": "create:waxed_copper_shingle_stairs[facing=east,half=top,shape=straight,waterlogged=false]"
     },
     "v": {
       "block": "create:waxed_copper_shingle_stairs",
-      "state": "create:waxed_copper_shingle_stairs[facing=west,half=top,shape=inner_left,waterlogged=false]"
+      "state": "create:waxed_copper_shingle_stairs[facing=south,half=top,shape=inner_left,waterlogged=false]"
     },
     "w": {
       "block": "create:waxed_copper_shingle_stairs",
-      "state": "create:waxed_copper_shingle_stairs[facing=north,half=top,shape=inner_left,waterlogged=false]"
+      "state": "create:waxed_copper_shingle_stairs[facing=west,half=top,shape=inner_left,waterlogged=false]"
     },
     "y": {
       "block": "dndecor:copper_catwalk",
@@ -159,39 +159,35 @@
     },
     "z": {
       "block": "create:waxed_copper_shingle_stairs",
-      "state": "create:waxed_copper_shingle_stairs[facing=north,half=top,shape=inner_right,waterlogged=false]"
+      "state": "create:waxed_copper_shingle_stairs[facing=west,half=top,shape=inner_right,waterlogged=false]"
     },
     "A": {
       "block": "create:waxed_copper_shingle_stairs",
-      "state": "create:waxed_copper_shingle_stairs[facing=west,half=top,shape=straight,waterlogged=false]"
+      "state": "create:waxed_copper_shingle_stairs[facing=south,half=top,shape=straight,waterlogged=false]"
     },
     "B": {
       "block": "create:waxed_copper_shingle_stairs",
-      "state": "create:waxed_copper_shingle_stairs[facing=east,half=top,shape=straight,waterlogged=false]"
+      "state": "create:waxed_copper_shingle_stairs[facing=north,half=top,shape=straight,waterlogged=false]"
     },
     "C": {
       "block": "create:waxed_copper_shingle_stairs",
-      "state": "create:waxed_copper_shingle_stairs[facing=south,half=top,shape=inner_right,waterlogged=false]"
+      "state": "create:waxed_copper_shingle_stairs[facing=east,half=top,shape=inner_right,waterlogged=false]"
     },
     "D": {
       "block": "create:waxed_copper_shingle_stairs",
-      "state": "create:waxed_copper_shingle_stairs[facing=south,half=top,shape=inner_left,waterlogged=false]"
+      "state": "create:waxed_copper_shingle_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]"
     },
     "E": {
       "block": "create:waxed_copper_shingle_stairs",
-      "state": "create:waxed_copper_shingle_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]"
+      "state": "create:waxed_copper_shingle_stairs[facing=north,half=top,shape=inner_left,waterlogged=false]"
     },
     "F": {
       "block": "create:waxed_copper_shingle_stairs",
-      "state": "create:waxed_copper_shingle_stairs[facing=north,half=top,shape=straight,waterlogged=false]"
+      "state": "create:waxed_copper_shingle_stairs[facing=west,half=top,shape=straight,waterlogged=false]"
     },
     "G": {
       "block": "create:waxed_copper_shingle_stairs",
-      "state": "create:waxed_copper_shingle_stairs[facing=west,half=top,shape=inner_right,waterlogged=false]"
-    },
-    "H": {
-      "block": "dndecor:copper_boiler",
-      "state": "dndecor:copper_boiler[axis=y,size=small]"
+      "state": "create:waxed_copper_shingle_stairs[facing=south,half=top,shape=inner_right,waterlogged=false]"
     }
   },
   "master": "a",
