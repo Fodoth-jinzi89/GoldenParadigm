@@ -57,6 +57,8 @@ public class GPStructureCandidateColumn extends Widget {
     private List<ItemStack> casings = List.of();
     private List<ItemStack> families = List.of();
     private List<ItemStack> members = List.of();
+    private List<ItemStack> flatEntries = List.of();
+    private boolean flat;
 
     @Nullable
     private String openFamily;
@@ -74,6 +76,11 @@ public class GPStructureCandidateColumn extends Widget {
         this.x = x;
         this.y = y;
         this.height = height;
+    }
+
+    /** 外部结构没有端口家族，候选栏平铺显示全部可选方块。 */
+    public void setFlat(boolean flat) {
+        this.flat = flat;
     }
 
     /** 必须在场景之后调用：第二级要盖在场景上面。 */
@@ -94,7 +101,7 @@ public class GPStructureCandidateColumn extends Widget {
         }
         // 占位块右下角的 “+”：在槽位自己的 render 里画，保证一定盖在物品栈上。
         holder.add(new Scrollbar(this.x + WIDTH - 1, this.y, this.height,
-                () -> active() ? this.families.size() : 0,
+                () -> active() ? (this.flat ? this.flatEntries.size() : this.families.size()) : 0,
                 this::firstPageRows, () -> this.scroll));
 
         holder.add(new Frame(secondLeft(), this.y, SECOND_WIDTH, this.height,
@@ -122,6 +129,19 @@ public class GPStructureCandidateColumn extends Widget {
 
     public void setCandidates(List<ItemStack> stacks) {
         this.accepted = List.copyOf(stacks);
+        if (this.flat) {
+            this.casings = List.of();
+            this.families = List.of();
+            this.flatEntries = List.copyOf(stacks);
+            this.scroll = 0;
+            this.openFamily = null;
+            this.members = List.of();
+            this.secondScroll = 0;
+            applyFirst();
+            applySecond();
+            return;
+        }
+        this.flatEntries = List.of();
         List<ItemStack> shellEntries = new ArrayList<>();
         for (ItemStack stack : stacks) {
             if (isFixed(stack)) {
@@ -172,7 +192,7 @@ public class GPStructureCandidateColumn extends Widget {
     }
 
     private int firstPageRows() {
-        return firstRowCount() - 1;
+        return this.flat ? firstRowCount() : firstRowCount() - 1;
     }
 
     private int secondPageRows() {
@@ -218,6 +238,14 @@ public class GPStructureCandidateColumn extends Widget {
     private boolean clickFirst(int row) {
         if (row < 0 || row >= firstRowCount()) {
             return false;
+        }
+        if (this.flat) {
+            int index = this.scroll + row;
+            if (index < 0 || index >= this.flatEntries.size()) {
+                return false;
+            }
+            pick(this.flatEntries.get(index));
+            return true;
         }
         ItemStack stack;
         if (row == 0) {
@@ -281,7 +309,8 @@ public class GPStructureCandidateColumn extends Widget {
         if (!getBounds().contains(mouseX, mouseY)) {
             return false;
         }
-        int max = Math.max(0, this.families.size() - (firstRowCount() - 1));
+        int max = Math.max(0, (this.flat ? this.flatEntries.size() : this.families.size())
+                - firstPageRows());
         this.scroll = Mth.clamp(this.scroll - (int) Math.signum(vertical), 0, max);
         applyFirst();
         return true;
@@ -296,13 +325,19 @@ public class GPStructureCandidateColumn extends Widget {
                 continue;
             }
             ItemStack content;
-            if (row == 0) {
+            if (this.flat) {
+                int index = this.scroll + row;
+                content = index >= 0 && index < this.flatEntries.size()
+                        ? this.flatEntries.get(index) : ItemStack.EMPTY;
+            } else if (row == 0) {
                 content = this.casings.isEmpty() ? ItemStack.EMPTY : this.casings.getFirst();
             } else {
                 int index = this.scroll + row - 1;
-                content = index < this.families.size() ? this.families.get(index) : ItemStack.EMPTY;
+                content = index < this.families.size()
+                        ? this.families.get(index) : ItemStack.EMPTY;
             }
-            slot.setMarker(row > 0 && !content.isEmpty() && isPlaceholder(content));
+            slot.setMarker(!this.flat && row > 0 && !content.isEmpty()
+                    && isPlaceholder(content));
             slot.setVisible(!content.isEmpty());
             slot.setContent(content.isEmpty() ? EmiStack.EMPTY : EmiStack.of(content));
         }

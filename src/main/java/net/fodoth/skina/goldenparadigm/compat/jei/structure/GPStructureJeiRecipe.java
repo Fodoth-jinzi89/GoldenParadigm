@@ -1,7 +1,8 @@
 package net.fodoth.skina.goldenparadigm.compat.jei.structure;
 
-import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePatterns;
+import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPJsonStructurePageSource;
 import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureModel;
+import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructurePageSource;
 import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureSceneRenderer;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
@@ -57,10 +58,8 @@ public final class GPStructureJeiRecipe {
     public static final int MATERIAL_SLOT = 18;
     public static final int MATERIAL_SCROLLBAR_WIDTH = 10;
 
+    private final GPStructurePageSource source;
     private final ResourceLocation id;
-    private final ResourceLocation baseStructure;
-    private final ResourceLocation t2Structure;
-    private final String titleKey;
     private final GPStructureSceneRenderer.Camera camera =
             new GPStructureSceneRenderer.Camera();
 
@@ -77,10 +76,12 @@ public final class GPStructureJeiRecipe {
 
     public GPStructureJeiRecipe(ResourceLocation id, ResourceLocation baseStructure,
                                 ResourceLocation t2Structure, String titleKey) {
-        this.id = id;
-        this.baseStructure = baseStructure;
-        this.t2Structure = t2Structure;
-        this.titleKey = titleKey;
+        this(new GPJsonStructurePageSource(id, baseStructure, t2Structure, titleKey, List.of()));
+    }
+
+    public GPStructureJeiRecipe(GPStructurePageSource source) {
+        this.source = source;
+        this.id = source.id();
     }
 
     public ResourceLocation id() {
@@ -90,9 +91,18 @@ public final class GPStructureJeiRecipe {
     /** 结构文件已经加载时才创建页面，所以等级数在这里才定得下来。 */
     public int tierCount() {
         if (this.tierCount <= 1) {
-            this.tierCount = GPStructurePatterns.layout(this.t2Structure) != null ? 2 : 1;
+            this.tierCount = this.source.tierCount();
         }
         return this.tierCount;
+    }
+
+    public List<ItemStack> catalysts() {
+        return this.source.catalysts();
+    }
+
+    /** 外部结构没有本模组的端口家族，候选栏平铺显示全部可选方块。 */
+    public boolean flatCandidates() {
+        return this.source.flatCandidates();
     }
 
     public int tier() {
@@ -126,7 +136,7 @@ public final class GPStructureJeiRecipe {
     }
 
     public Component title() {
-        return Component.translatable(this.titleKey);
+        return Component.translatable(this.source.titleKey());
     }
 
     @Nullable
@@ -175,8 +185,7 @@ public final class GPStructureJeiRecipe {
     }
 
     private GPStructureModel buildModel(int tier) {
-        GPStructureModel built = GPStructureModel.of(tier <= 1
-                ? this.baseStructure : this.t2Structure);
+        GPStructureModel built = this.source.model(tier);
         Map<BlockPos, Block> edits = this.casingEdits.get(tier);
         if (built != null && edits != null) {
             edits.forEach(built::replace);

@@ -32,7 +32,7 @@ public final class GPStructureJeiCategory implements IRecipeCategory<GPStructure
     public static final RecipeType<GPStructureJeiRecipe> VACUUM_TYPE =
             type("structure_vacuum");
 
-    private static RecipeType<GPStructureJeiRecipe> type(String path) {
+    public static RecipeType<GPStructureJeiRecipe> type(String path) {
         return RecipeType.create(GoldenParadigm.MODID, path,
                 GPStructureJeiRecipe.class);
     }

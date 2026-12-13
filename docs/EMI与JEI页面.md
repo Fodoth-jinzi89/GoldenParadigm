@@ -18,7 +18,7 @@
 | 页面 | 实现类 | 类别 id | 一台机器一条？ |
 |---|---|---|---|
 | 化学反应页 | `GPReactionEmiRecipe` | `goldenparadigm:chemical_reaction` / `advanced_chemical_reaction` / `vacuum_cooling` | 否，**每个 `RecipeType` 一条类别、每份配方一页** |
-| 多方块结构/材料页 | `compat/emi/structure/GPStructureEmiRecipe` | `goldenparadigm:structure` | 否，**三台机器各一页，共用一个类别**；分类图标是投影仪 |
+| 多方块结构/材料页 | `compat/emi/structure/GPStructureEmiRecipe` | `goldenparadigm:structure` | 否，**本模组三台机器 + 虚空采矿机 8 级 + 月亮能阵列 6 级各一页，共用一个类别**；分类图标是投影仪 |
 | 多方块说明页 | `GPMultiblockInfoEmiRecipe` | `goldenparadigm:multiblock_info` | 是，**每台机器一条** |
 | 端口窗口的查看器桥 | `GPEmiPortBridge` | 无（不是配方页） | 不适用 |
 
@@ -283,6 +283,15 @@ public static ItemStack icon() { return new ItemStack(GPItems.PROJECTOR.get()); 
 `this.machine`，所以对着哪台主机按 U 就翻出哪台机器的结构页。`getOutputs()` 返回一张改名成
 标题的纸；`applyReset()` 用 `scene.setModel(model, TITLE)`。
 
+结构页的数据来源抽象成 `GPStructurePageSource`：JSON 结构页用
+`GPJsonStructurePageSource`，ValkyrieLib 的虚空采矿机与月亮能阵列用
+`GPValkyrieBridge.pageSources()` 提供的运行时模型。外部页仍共用同一套场景与材料表；
+虚空采矿机 8 级、月亮能阵列 6 级各自一页，页面标题使用本模组的
+`gui.goldenparadigm.structure.void_miner_N` / `lunar_array_N` 汉化键，不再用等级滑条。
+虚空采矿机页按控制器朝上摆放，结构向地下伸，预览里地板在下面。外部页的候选栏使用
+`flatCandidates()` 平铺，每个位置通过遍历方块注册表并调用 `Component.isValid(ItemStack)`
+列出该部件接受的全部可用方块，不再只显示默认摆放物。
+
 ---
 
 ## 5. 端口窗口的查看器桥
@@ -329,10 +338,10 @@ public static ItemStack icon() { return new ItemStack(GPItems.PROJECTOR.get()); 
 |---|---|
 | `getPluginUid()` | `ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID + "_jei", "chemical_reaction")` |
 | `registerIngredients` | `GPJeiStacks.register(registration)`——要素与 AE key 没有现成 JEI 类型，由本模组补 |
-| `registerCategories` | 三个 `GPJeiCategory`（chemical_reaction / advanced_chemical_reaction / vacuum_cooling）+ 三个 `GPStructureJeiCategory`（structure / structure_advanced / structure_vacuum）+ 每台机器一个 `GPMultiblockInfoJeiCategory` |
-| `registerRecipes` | 三个 `RecipeType` 各自 `level.getRecipeManager().getAllRecipesFor(...)`；结构页 `structureRecipes()` 三页；每个 info recipe 一页 |
+| `registerCategories` | 三个 `GPJeiCategory`（chemical_reaction / advanced_chemical_reaction / vacuum_cooling）+ 三个 `GPStructureJeiCategory`（structure / structure_advanced / structure_vacuum）+ 外部 ValkyrieLib 结构分类 + 每台机器一个 `GPMultiblockInfoJeiCategory` |
+| `registerRecipes` | 三个 `RecipeType` 各自 `level.getRecipeManager().getAllRecipesFor(...)`；结构页 `structureRecipes()` 三页 + 外部 ValkyrieLib 页；每个 info recipe 一页 |
 | `onRuntimeAvailable` / `onRuntimeUnavailable` | `GPStructureJeiLookup.install(runtime)` / `install(null)` |
-| `registerRecipeCatalysts` | 基础釜→基础集、进阶釜→基础集+进阶集、真空冷冻机→真空集；三台机器分别→自己的结构页；每台机器→自己的说明页 |
+| `registerRecipeCatalysts` | 基础釜→基础集、进阶釜→基础集+进阶集、真空冷冻机→真空集；基础釜、进阶釜、真空冷冻机分别→自己的结构页；外部页→各自等级的控制器；每台机器→自己的说明页 |
 
 每个回调开头都是 `if (!shouldLoad()) return;`（`onRuntimeUnavailable` 除外）。
 
@@ -378,7 +387,8 @@ public static ItemStack icon() { return new ItemStack(GPItems.PROJECTOR.get()); 
 视角都挂在各自实例上），并且在注册回调里才创建（等级数要读结构文件，构造太早只能看到空表）。
 
 三个结构分类（`structure` / `structure_advanced` / `structure_vacuum`）的图标统一使用投影仪
-物品；催化剂仍按机器登记，对着哪台主机按 U 就打开哪台机器的结构页。
+物品；催化剂仍按机器登记，对着哪台主机按 U 就打开哪台机器的结构页。装了 ValkyrieLib 时，
+虚空采矿机 8 级、月亮能阵列 6 级各注册一个分类，催化剂是对应等级的控制器物品。
 
 ### 6.4 JEI 说明页
 

@@ -198,7 +198,11 @@ final class GPStructureJeiWidgets {
         }
 
         private int firstPageRows() {
-            return this.firstRows() - 1;
+            return this.recipe.flatCandidates() ? firstRows() : firstRows() - 1;
+        }
+
+        private int firstTotal() {
+            return this.recipe.flatCandidates() ? this.accepted.size() : this.families.size();
         }
 
         @Override
@@ -226,7 +230,7 @@ final class GPStructureJeiWidgets {
                 }
             }
             scrollbar(graphics, GPStructureJeiRecipe.CANDIDATE_WIDTH - 1, 0,
-                    GPStructureJeiRecipe.SCENE_HEIGHT, this.families.size(),
+                    GPStructureJeiRecipe.SCENE_HEIGHT, firstTotal(),
                     firstPageRows(), this.scroll, 10);
 
             if (this.openFamily == null) {
@@ -341,7 +345,7 @@ final class GPStructureJeiWidgets {
                     || y < 0 || y >= GPStructureJeiRecipe.SCENE_HEIGHT) {
                 return false;
             }
-            int max = Math.max(0, this.families.size() - firstPageRows());
+            int max = Math.max(0, firstTotal() - firstPageRows());
             this.scroll = Mth.clamp(this.scroll - (int) Math.signum(amount), 0, max);
             return true;
         }
@@ -371,6 +375,11 @@ final class GPStructureJeiWidgets {
         }
 
         private ItemStack firstContent(int row) {
+            if (this.recipe.flatCandidates()) {
+                int index = this.scroll + row;
+                return index >= 0 && index < this.accepted.size()
+                        ? this.accepted.get(index) : ItemStack.EMPTY;
+            }
             if (row == 0) {
                 return this.casings.isEmpty() ? ItemStack.EMPTY : this.casings.getFirst();
             }

@@ -5,6 +5,8 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBlock;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureOrientation;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePattern;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePatterns;
+import net.fodoth.skina.goldenparadigm.compat.mioicif.GPMioIcifBridge;
+import net.fodoth.skina.goldenparadigm.compat.valkyrie.GPValkyrieBridge;
 import net.fodoth.skina.goldenparadigm.registry.GPItems;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
@@ -46,14 +48,25 @@ public final class GPCommonEvents {
             return;
         }
         BlockState state = event.getLevel().getBlockState(event.getPos());
-        if (!(state.getBlock() instanceof AbstractGPHostBlock)) {
+        boolean ours = state.getBlock() instanceof AbstractGPHostBlock;
+        boolean valkyrie = !ours
+                && GPValkyrieBridge.isController(event.getLevel(), event.getPos());
+        boolean mio = !ours && !valkyrie
+                && GPMioIcifBridge.isController(event.getLevel(), event.getPos());
+        if (!ours && !valkyrie && !mio) {
             return;
         }
 
         if (player.isShiftKeyDown()) {
             // 潜行右键是建造手势；只在服务端真正动手，客户端只需别让界面打开。
             if (!event.getLevel().isClientSide) {
-                build(event.getLevel(), event.getPos(), player);
+                if (ours) {
+                    build(event.getLevel(), event.getPos(), player);
+                } else if (valkyrie) {
+                    GPValkyrieBridge.build(event.getLevel(), player, event.getPos());
+                } else {
+                    GPMioIcifBridge.build(event.getLevel(), player, event.getPos());
+                }
             }
             event.setCanceled(true);
             event.setUseBlock(TriState.FALSE);
@@ -80,6 +93,17 @@ public final class GPCommonEvents {
         BlockPos pos = event.getPos();
         BlockState state = level.getBlockState(pos);
         if (!(state.getBlock() instanceof AbstractGPHostBlock)) {
+            // 外部主机不参与本模组的镜像/roll，但投影仪左键也不能把它挖掉。
+            boolean external = GPValkyrieBridge.isController(level, pos)
+                    || GPMioIcifBridge.isController(level, pos);
+            if (external) {
+                if (!level.isClientSide) {
+                    GPMioIcifBridge.rotate(level, pos, event.getFace());
+                }
+                event.setCanceled(true);
+                event.setUseBlock(TriState.FALSE);
+                event.setUseItem(TriState.FALSE);
+            }
             return;
         }
 

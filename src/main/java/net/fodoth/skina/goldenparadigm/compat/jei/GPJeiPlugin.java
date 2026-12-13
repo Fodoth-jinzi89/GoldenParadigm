@@ -16,6 +16,9 @@ import net.fodoth.skina.goldenparadigm.compat.jei.info.GPMultiblockInfoJeiRecipe
 import net.fodoth.skina.goldenparadigm.compat.jei.structure.GPStructureJeiCategory;
 import net.fodoth.skina.goldenparadigm.compat.jei.structure.GPStructureJeiLookup;
 import net.fodoth.skina.goldenparadigm.compat.jei.structure.GPStructureJeiRecipe;
+import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructurePageSource;
+import net.fodoth.skina.goldenparadigm.compat.mioicif.GPMioIcifBridge;
+import net.fodoth.skina.goldenparadigm.compat.valkyrie.GPValkyrieBridge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -23,6 +26,7 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -70,6 +74,33 @@ public final class GPJeiPlugin implements IModPlugin {
         return new GPStructureJeiRecipe(
                 ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID,
                         "structure/" + structure), base, expanded, titleKey);
+    }
+
+    private record ExternalStructurePage(RecipeType<GPStructureJeiRecipe> type,
+                                         GPStructureJeiRecipe recipe,
+                                         GPStructurePageSource source) {
+    }
+
+    @Nullable
+    private List<ExternalStructurePage> externalPages;
+
+    /** ValkyrieLib 机器的结构页；虚空采矿机与月亮能数组各一页，页内滑条切等级。 */
+    private List<ExternalStructurePage> externalPages() {
+        if (this.externalPages == null) {
+            List<ExternalStructurePage> pages = new ArrayList<>();
+            for (GPStructurePageSource source : GPValkyrieBridge.pageSources()) {
+                pages.add(new ExternalStructurePage(
+                        GPStructureJeiCategory.type(source.id().getPath()),
+                        new GPStructureJeiRecipe(source), source));
+            }
+            for (GPStructurePageSource source : GPMioIcifBridge.pageSources()) {
+                pages.add(new ExternalStructurePage(
+                        GPStructureJeiCategory.type(source.id().getPath()),
+                        new GPStructureJeiRecipe(source), source));
+            }
+            this.externalPages = List.copyOf(pages);
+        }
+        return this.externalPages;
     }
 
     @Nullable
@@ -162,6 +193,10 @@ public final class GPJeiPlugin implements IModPlugin {
                 GPStructureJeiCategory.VACUUM_TYPE,
                 new ItemStack(GPItems.PROJECTOR.get()),
                 "jei.goldenparadigm.structure.vacuum"));
+        for (ExternalStructurePage page : externalPages()) {
+            registration.addRecipeCategories(new GPStructureJeiCategory(helper, page.type(),
+                    new ItemStack(GPItems.PROJECTOR.get()), page.source().titleKey()));
+        }
 
         for (GPMultiblockInfoJeiRecipe info : infoRecipes()) {
             registration.addRecipeCategories(new GPMultiblockInfoJeiCategory(helper, info));
@@ -187,6 +222,9 @@ public final class GPJeiPlugin implements IModPlugin {
         registration.addRecipes(GPStructureJeiCategory.TYPE, List.of(structures.get(0)));
         registration.addRecipes(GPStructureJeiCategory.ADVANCED_TYPE, List.of(structures.get(1)));
         registration.addRecipes(GPStructureJeiCategory.VACUUM_TYPE, List.of(structures.get(2)));
+        for (ExternalStructurePage page : externalPages()) {
+            registration.addRecipes(page.type(), List.of(page.recipe()));
+        }
         for (GPMultiblockInfoJeiRecipe info : infoRecipes()) {
             registration.addRecipes(info.type(), List.of(info));
         }
@@ -233,6 +271,11 @@ public final class GPJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(
                 new ItemStack(GPItems.VACUUM_COOLER_ITEM.get()),
                 GPStructureJeiCategory.VACUUM_TYPE);
+        for (ExternalStructurePage page : externalPages()) {
+            for (ItemStack catalyst : page.source().catalysts()) {
+                registration.addRecipeCatalyst(catalyst, page.type());
+            }
+        }
         // 每台机器一个说明分类，U 因而只翻出自己那一页。
         for (GPMultiblockInfoJeiRecipe info : infoRecipes()) {
             registration.addRecipeCatalyst(info.machine(), info.type());

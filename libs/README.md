@@ -50,6 +50,12 @@ JEI 不进 `compileOnly/`：它的编译版本必须和 `runClientJEI` 实际加
 | Mekanism | `1.21.1-10.7.19.85` | `[核心]Mekanism-1.21.1-10.7.19.85.jar` | 化学品端口的 `IChemicalHandler`、配方页化学栈 |
 | Thaumcraft | `0.3.0-port.281-scex...` | `thaumcraft-...jar` | 要素端口的 `IEssentiaTransport`、配方页要素栈 |
 | ThaumicEnergistics | `2.6.10-scex.1` | `ThaumicEnergistics-1.21.1-neoforge-2.6.10-scex.1.jar` | 要素端点 `IEssentiaEndpointProvider` |
+| ValkyrieLib | `3.2.2` | `[S]-valkyrielib-3.2.2-neoforge-1.21.1.jar` | `IController`/`Structure`：投影与结构页的通用外部多方块接口 |
+| Environmental Core | `3.2.2` | `[S]-envirocore-3.2.2-neoforge-1.21.1.jar` | 结构框架、面板、激光部件 |
+| Environmental Tech | `3.3.2` | `[S]-envirotech-3.3.2-neoforge-1.21.1.jar` | 虚空采矿机 CCU |
+| Environmental Materials | `2.2.1` | `[S]-enviromats-2.2.1-neoforge-1.21.1.jar` | 虚空采矿机材料与掉落 |
+| Environmental Lunar Tech | `2.2.0` | `[S]-etlunar-2.2.0-neoforge-1.21.1.jar` | 月亮能数组控制器与电池 |
+| Singularity Iteration | `0.1.11.362` | `mio_icif-0.1.11.362.jar` | 多方块结构的投影/建造与 EMI/JEI 结构页（高炉、发酵机除外） |
 
 `runtimeOnly/`：客户端 run 共用的模组，从整合包
 `E:\机械动力魔法大冒险\.minecraft\versions\hkx\mods` 取，版本与实例一致：

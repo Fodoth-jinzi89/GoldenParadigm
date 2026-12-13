@@ -64,6 +64,16 @@ public final class GPStructureModel {
         this.ingredients = tally(cells, controller, this.chosen);
     }
 
+    /** 从外部多方块（如 ValkyrieLib）的格子直接建模型；控制器必须也在格子里。 */
+    @Nullable
+    public static GPStructureModel fromCells(List<Cell> cells, BlockPos controller,
+                                             int width, int height, int depth) {
+        if (cells.isEmpty()) {
+            return null;
+        }
+        return new GPStructureModel(cells, controller, width, height, depth);
+    }
+
     @Nullable
     public static GPStructureModel of(ResourceLocation structureId) {
         GPStructurePattern pattern = GPStructurePatterns.layout(structureId);

@@ -14,6 +14,9 @@ import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPAdvancedReactorScr
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPBasicChemicalReactorScreen;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPVacuumCoolerScreen;
 import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureEmiRecipe;
+import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructurePageSource;
+import net.fodoth.skina.goldenparadigm.compat.mioicif.GPMioIcifBridge;
+import net.fodoth.skina.goldenparadigm.compat.valkyrie.GPValkyrieBridge;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.GPEmiStackBinding;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipe;
 import net.minecraft.core.HolderLookup;
@@ -68,6 +71,12 @@ public final class GPEmiPlugin implements EmiPlugin {
         addStructurePage(registry, "vacuum_cooler",
                 "gui.goldenparadigm.structure.vacuum_cooler",
                 GPItems.VACUUM_COOLER_ITEM.get());
+        for (GPStructurePageSource source : GPValkyrieBridge.pageSources()) {
+            registry.addRecipe(new GPStructureEmiRecipe(source));
+        }
+        for (GPStructurePageSource source : GPMioIcifBridge.pageSources()) {
+            registry.addRecipe(new GPStructureEmiRecipe(source));
+        }
 
         // 每台机器一页说明。催化剂按页登记，所以对某一台主机按 U 只会翻出它自己那一页。
         registry.addCategory(GPMultiblockInfoEmiRecipe.category());

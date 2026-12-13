@@ -2,6 +2,8 @@ package net.fodoth.skina.goldenparadigm.impl.client.projector;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureMaster;
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBE;
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBlock;
+import net.fodoth.skina.goldenparadigm.compat.mioicif.GPMioIcifBridge;
+import net.fodoth.skina.goldenparadigm.compat.valkyrie.GPValkyrieBridge;
 import net.fodoth.skina.goldenparadigm.registry.GPItems;
 
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -55,7 +57,12 @@ public final class GPProjectionClient {
             return;
         }
         BlockState state = event.getLevel().getBlockState(event.getPos());
-        if (!(state.getBlock() instanceof AbstractGPHostBlock)) {
+        boolean ours = state.getBlock() instanceof AbstractGPHostBlock;
+        boolean valkyrie = !ours
+                && GPValkyrieBridge.isController(event.getLevel(), event.getPos());
+        boolean mio = !ours && !valkyrie
+                && GPMioIcifBridge.isController(event.getLevel(), event.getPos());
+        if (!ours && !valkyrie && !mio) {
             return;
         }
 
@@ -97,10 +104,41 @@ public final class GPProjectionClient {
         }
 
         BlockState hostState = level.getBlockState(hostPos);
+        Vec3 camera = event.getCamera().getPosition();
+        if (camera.distanceToSqr(hostPos.getX() + 0.5D, hostPos.getY() + 0.5D,
+                hostPos.getZ() + 0.5D) > VISIBLE_RANGE_SQR) {
+            return;
+        }
+
+        MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
+        PoseStack pose = event.getPoseStack();
+        BlockRenderDispatcher blockRenderer = minecraft.getBlockRenderer();
+
         if (!(hostState.getBlock() instanceof AbstractGPHostBlock host)) {
+            if (GPValkyrieBridge.isController(level, hostPos)) {
+                for (GPValkyrieBridge.GPGhostCell cell : GPValkyrieBridge.ghostCells(level, hostPos)) {
+                    if (level.isLoaded(cell.pos())) {
+                        renderGhost(level, pose, buffers, blockRenderer, camera,
+                                cell.pos(), cell.state());
+                    }
+                }
+                buffers.endBatch();
+                return;
+            }
+            if (GPMioIcifBridge.isController(level, hostPos)) {
+                for (GPMioIcifBridge.GPGhostCell cell : GPMioIcifBridge.ghostCells(level, hostPos)) {
+                    if (level.isLoaded(cell.pos())) {
+                        renderGhost(level, pose, buffers, blockRenderer, camera,
+                                cell.pos(), cell.state());
+                    }
+                }
+                buffers.endBatch();
+                return;
+            }
             GPProjection.clear();
             return;
         }
+
         ResourceLocation structure;
         if (level.getBlockEntity(hostPos) instanceof AbstractGPHostBE machine) {
             int current = machine.structureTier();
@@ -117,12 +155,6 @@ public final class GPProjectionClient {
             return;
         }
 
-        Vec3 camera = event.getCamera().getPosition();
-        if (camera.distanceToSqr(hostPos.getX() + 0.5D, hostPos.getY() + 0.5D,
-                hostPos.getZ() + 0.5D) > VISIBLE_RANGE_SQR) {
-            return;
-        }
-
         Direction facing = hostState.getValue(AbstractGPHostBlock.FACING);
         Direction forwards = GPStructureOrientation.patternForwards(facing);
         Direction up = GPStructureOrientation.up(facing, hostState.getValue(AbstractGPHostBlock.ROLL));
@@ -132,10 +164,6 @@ public final class GPProjectionClient {
         BlockPos anchor = GPStructureOrientation.frontTopLeft(hostPos, forwards, up, mirrored,
                 master.column(), layout.height() - 1 - master.layer(),
                 layout.depth() - 1 - master.row());
-
-        MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
-        PoseStack pose = event.getPoseStack();
-        BlockRenderDispatcher blockRenderer = minecraft.getBlockRenderer();
 
         for (int layer = 0; layer < layout.height(); layer++) {
             for (int row = 0; row < layout.depth(); row++) {
@@ -162,25 +190,31 @@ public final class GPProjectionClient {
                     if (layout.matches(symbol, level.getBlockState(pos))) {
                         continue;
                     }
-
-                    pose.pushPose();
-                    pose.translate(pos.getX() + 0.5D - camera.x,
-                            pos.getY() + 0.5D - camera.y,
-                            pos.getZ() + 0.5D - camera.z);
-                    pose.scale(PROJECTION_SCALE, PROJECTION_SCALE, PROJECTION_SCALE);
-                    // 方块模型以 0..1 为坐标，上面已经移到格心；再退半格才是以格心缩放。
-                    pose.translate(-0.5D, -0.5D, -0.5D);
-                    int light = LevelRenderer.getLightColor(level, pos);
-                    var blockModel = blockRenderer.getBlockModel(ghost);
-                    var data = blockModel.getModelData(level, pos, ghost, ModelData.EMPTY);
-                    blockRenderer.renderSingleBlock(ghost, pose, buffers, light,
-                            OverlayTexture.NO_OVERLAY, data, null);
-                    pose.popPose();
+                    renderGhost(level, pose, buffers, blockRenderer, camera, pos, ghost);
                 }
             }
         }
 
         buffers.endBatch();
+    }
+
+    private static void renderGhost(ClientLevel level, PoseStack pose,
+                                    MultiBufferSource buffers,
+                                    BlockRenderDispatcher blockRenderer,
+                                    Vec3 camera, BlockPos pos, BlockState ghost) {
+        pose.pushPose();
+        pose.translate(pos.getX() + 0.5D - camera.x,
+                pos.getY() + 0.5D - camera.y,
+                pos.getZ() + 0.5D - camera.z);
+        pose.scale(PROJECTION_SCALE, PROJECTION_SCALE, PROJECTION_SCALE);
+        // 方块模型以 0..1 为坐标，上面已经移到格心；再退半格才是以格心缩放。
+        pose.translate(-0.5D, -0.5D, -0.5D);
+        int light = LevelRenderer.getLightColor(level, pos);
+        var blockModel = blockRenderer.getBlockModel(ghost);
+        var data = blockModel.getModelData(level, pos, ghost, ModelData.EMPTY);
+        blockRenderer.renderSingleBlock(ghost, pose, buffers, light,
+                OverlayTexture.NO_OVERLAY, data, null);
+        pose.popPose();
     }
 
     private static int heldProjectorCount(Minecraft minecraft) {

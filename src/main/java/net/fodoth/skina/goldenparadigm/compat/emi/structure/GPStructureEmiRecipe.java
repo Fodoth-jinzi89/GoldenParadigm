@@ -10,7 +10,6 @@ import dev.emi.emi.api.widget.Widget;
 import dev.emi.emi.api.widget.WidgetHolder;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.fodoth.skina.goldenparadigm.compat.emi.GPReactionPagedGrid;
-import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePatterns;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
@@ -58,11 +57,8 @@ public final class GPStructureEmiRecipe implements EmiRecipe {
         return category;
     }
 
+    private final GPStructurePageSource source;
     private final ResourceLocation id;
-    private final ResourceLocation baseStructure;
-    private final ResourceLocation t2Structure;
-    private final String titleKey;
-    private final ItemStack machine;
     private final int tierCount;
     private final GPStructureScene scene;
     private final GPStructureCandidateColumn candidates;
@@ -80,14 +76,17 @@ public final class GPStructureEmiRecipe implements EmiRecipe {
     public GPStructureEmiRecipe(ResourceLocation id, ResourceLocation baseStructure,
                                 ResourceLocation t2Structure, String titleKey,
                                 ItemStack machine) {
-        this.id = id;
-        this.baseStructure = baseStructure;
-        this.t2Structure = t2Structure;
-        this.titleKey = titleKey;
-        this.machine = machine.copy();
-        this.tierCount = GPStructurePatterns.layout(t2Structure) != null ? 2 : 1;
+        this(new GPJsonStructurePageSource(id, baseStructure, t2Structure, titleKey,
+                List.of(machine)));
+    }
+
+    public GPStructureEmiRecipe(GPStructurePageSource source) {
+        this.source = source;
+        this.id = source.id();
+        this.tierCount = source.tierCount();
         this.scene = new GPStructureScene(0, TITLE_HEIGHT, SCENE_WIDTH, SCENE_HEIGHT);
         this.candidates = new GPStructureCandidateColumn(SCENE_WIDTH, TITLE_HEIGHT, SCENE_HEIGHT);
+        this.candidates.setFlat(source.flatCandidates());
         int sliderX = 3 * 18 + 2 + 10 + SLIDER_GAP;
         // 轨道顶端和左侧材料格的滑条顶端对齐：控件本身只有一条轨道那么高。
         this.slider = new GPStructureTierSlider(sliderX, GRID_Y,
@@ -130,14 +129,15 @@ public final class GPStructureEmiRecipe implements EmiRecipe {
     @Override
     public List<EmiStack> getOutputs() {
         ItemStack paper = new ItemStack(Items.PAPER);
-        paper.set(DataComponents.CUSTOM_NAME, Component.translatable(this.titleKey));
+        paper.set(DataComponents.CUSTOM_NAME, Component.translatable(this.source.titleKey()));
         return List.of(EmiStack.of(paper));
     }
 
     @Override
     public List<EmiIngredient> getCatalysts() {
         // 对着主机按 U 应当打开这张结构页；EMI 用催化剂索引这个查找。
-        return List.of(EmiStack.of(this.machine));
+        return this.source.catalysts().stream()
+                .map(stack -> (EmiIngredient) EmiStack.of(stack)).toList();
     }
 
     @Override
@@ -189,7 +189,7 @@ public final class GPStructureEmiRecipe implements EmiRecipe {
     /** 和切页同一个入口：重建模型、重置视角/选中/候选栏。 */
     private void applyReset() {
         this.model = buildModel(this.tier);
-        this.scene.setModel(this.model, this.titleKey);
+        this.scene.setModel(this.model, this.source.titleKey());
         this.selectedPos = null;
         this.candidates.clear();
     }
@@ -202,7 +202,7 @@ public final class GPStructureEmiRecipe implements EmiRecipe {
 
     /** 重新生成结构并套上该等级保存过的机壳/仓室改动。 */
     private GPStructureModel buildModel(int tier) {
-        GPStructureModel built = GPStructureModel.of(structureFor(tier));
+        GPStructureModel built = this.source.model(tier);
         Map<BlockPos, Block> edits = this.casingEdits.get(tier);
         if (edits != null) {
             if (built != null) {
@@ -217,10 +217,6 @@ public final class GPStructureEmiRecipe implements EmiRecipe {
             this.model = buildModel(this.tier);
         }
         return this.model;
-    }
-
-    private ResourceLocation structureFor(int tier) {
-        return tier <= 1 ? this.baseStructure : this.t2Structure;
     }
 
     private List<EmiIngredient> ingredientsNow() {
