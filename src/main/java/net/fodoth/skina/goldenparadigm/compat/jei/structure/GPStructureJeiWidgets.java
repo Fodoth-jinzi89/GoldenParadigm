@@ -5,6 +5,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
 import mezz.jei.api.gui.inputs.IJeiGuiEventListener;
 import mezz.jei.api.gui.widgets.IRecipeWidget;
+import net.fodoth.skina.goldenparadigm.api.multiblock.gui.widget.GPStackCell;
 import net.fodoth.skina.goldenparadigm.api.multiblock.gui.widget.GPStackGrid;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.AbstractGPPortBlock;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortKind;
@@ -57,7 +58,13 @@ final class GPStructureJeiWidgets {
         // 场景渲染会临时关闭剔除；JEI 原生槽位同样是在剔除开启的 GUI 状态下画物品栈的。
         RenderSystem.enableCull();
         graphics.renderItem(stack, x, y);
-        graphics.renderItemDecorations(Minecraft.getInstance().font, stack, x, y);
+        // 数量由统一角标绘制，避免 JEI 自带的四位数字伸出槽位。
+        graphics.renderItemDecorations(Minecraft.getInstance().font,
+                stack.copyWithCount(1), x, y);
+        if (stack.getCount() > 1) {
+            GPStackCell.drawItemAmount(graphics, Minecraft.getInstance().font,
+                    stack.getCount(), x, y);
+        }
     }
 
     static void itemTooltip(ITooltipBuilder tooltip, ItemStack stack) {

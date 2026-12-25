@@ -7,6 +7,8 @@ import net.fodoth.skina.goldenparadigm.network.packet.C2SMachineParallelPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SMachineStructureTierPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SPortTextPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SPortTogglePacket;
+import net.fodoth.skina.goldenparadigm.network.packet.C2SSetToolMarkPacket;
+import net.fodoth.skina.goldenparadigm.network.packet.C2SSetToolModePacket;
 import net.fodoth.skina.goldenparadigm.network.packet.S2CReactionProductsPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.S2CRecipeLockPacket;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -37,6 +39,10 @@ public final class GPNetwork {
                 C2SMachineParallelPacket::handle);
         registrar.playToServer(C2SMachineStructureTierPacket.TYPE,
                 C2SMachineStructureTierPacket.STREAM_CODEC, C2SMachineStructureTierPacket::handle);
+        registrar.playToServer(C2SSetToolMarkPacket.TYPE, C2SSetToolMarkPacket.STREAM_CODEC,
+                C2SSetToolMarkPacket::handle);
+        registrar.playToServer(C2SSetToolModePacket.TYPE, C2SSetToolModePacket.STREAM_CODEC,
+                C2SSetToolModePacket::handle);
 
         registrar.playToClient(S2CReactionProductsPacket.TYPE, S2CReactionProductsPacket.STREAM_CODEC,
                 S2CReactionProductsPacket::handle);

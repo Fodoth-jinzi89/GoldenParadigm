@@ -15,6 +15,7 @@ import mezz.jei.api.ingredients.IIngredientType;
 import mezz.jei.api.ingredients.rendering.IIngredientRenderContext;
 import mezz.jei.api.ingredients.subtypes.UidContext;
 import mezz.jei.api.registration.IModIngredientRegistration;
+import net.fodoth.skina.goldenparadigm.api.multiblock.gui.widget.GPStackCell;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortAmounts;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
 import net.fodoth.skina.goldenparadigm.compat.thaumcraft.GPAspectName;
@@ -158,13 +159,8 @@ public final class GPJeiStacks {
     /** 右下角数量，画法与 {@code GPStackCell.drawAmount} 一致。 */
     private static void drawAmount(GuiGraphics graphics, long amount, boolean counted,
                                    int x, int y) {
-        Font font = Minecraft.getInstance().font;
-        Component text = Component.literal(GPPortAmounts.number(amount, counted));
-        int width = font.width(text);
-        graphics.pose().pushPose();
-        graphics.pose().translate(0.0F, 0.0F, 200.0F);
-        graphics.drawString(font, text, x + 17 - width, y + 9, 0xFFFFFFFF, true);
-        graphics.pose().popPose();
+        GPStackCell.drawTextAmount(graphics, Minecraft.getInstance().font,
+                Component.literal(GPPortAmounts.number(amount, counted)), x, y);
     }
 
     private static final class EssentiaHelper implements IIngredientHelper<EssentiaStack> {

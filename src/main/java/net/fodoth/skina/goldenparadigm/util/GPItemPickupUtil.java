@@ -10,6 +10,9 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.EventHooks;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public final class GPItemPickupUtil {
 
     public static boolean canPickup(ItemEntity item) {
@@ -59,6 +62,43 @@ public final class GPItemPickupUtil {
     }
 
     /**
+     * 把同种物品归并成若干栈，每栈不超过该物品的堆叠上限。
+     * <p>
+     * 物品与组件完全相同的条目才算同种；超出一栈上限的数量会拆成多栈。
+     */
+    public static List<ItemStack> mergeForPickup(List<ItemStack> stacks) {
+        List<ItemStack> merged = new ArrayList<>();
+        for (ItemStack stack : stacks) {
+            if (stack.isEmpty()) {
+                continue;
+            }
+            int remaining = stack.getCount();
+            for (ItemStack existing : merged) {
+                if (remaining <= 0) {
+                    break;
+                }
+                if (!ItemStack.isSameItemSameComponents(existing, stack)) {
+                    continue;
+                }
+                int room = existing.getMaxStackSize() - existing.getCount();
+                if (room <= 0) {
+                    continue;
+                }
+                int moved = Math.min(room, remaining);
+                existing.grow(moved);
+                remaining -= moved;
+            }
+            int max = Math.max(1, stack.getMaxStackSize());
+            while (remaining > 0) {
+                int count = Math.min(max, remaining);
+                merged.add(stack.copyWithCount(count));
+                remaining -= count;
+            }
+        }
+        return merged;
+    }
+
+    /**
      * 把一份物品作为 {@link ItemEntity} 生成到指定位置，并立即走统一的拾取流程。
      * <p>
      * 主机拆下来的部件走这条路：物品先作为掉落物生成，再交给 {@link #pickup}，从而与普通掉落物
@@ -66,11 +106,21 @@ public final class GPItemPickupUtil {
      * {@link #pullToPlayer} 让余量飞向玩家。
      */
     public static void collect(Player player, ItemStack stack, Level level, Vec3 pos) {
-
-        if (stack.isEmpty()) {
-            return;
+        for (ItemStack part : mergeForPickup(List.of(stack))) {
+            deliver(player, part, level, pos);
         }
+    }
 
+    /**
+     * 归并同种掉落后再逐栈交付，避免同一种物品生成多个掉落物实体。
+     */
+    public static void collect(Player player, List<ItemStack> stacks, Level level, Vec3 pos) {
+        for (ItemStack stack : mergeForPickup(stacks)) {
+            deliver(player, stack, level, pos);
+        }
+    }
+
+    private static void deliver(Player player, ItemStack stack, Level level, Vec3 pos) {
         ItemEntity item = new ItemEntity(level, pos.x, pos.y, pos.z, stack);
 
         level.addFreshEntity(item);

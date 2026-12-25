@@ -5,7 +5,9 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureReloa
 import com.mojang.logging.LogUtils;
 import net.fodoth.skina.goldenparadigm.config.GPConfigScreen;
 import net.fodoth.skina.goldenparadigm.config.GPConfigState;
+import net.fodoth.skina.goldenparadigm.config.GPClientConfig;
 import net.fodoth.skina.goldenparadigm.config.GPMultiblockConfig;
+import net.fodoth.skina.goldenparadigm.config.GPServerConfig;
 import net.fodoth.skina.goldenparadigm.registry.GPBlocks;
 import net.fodoth.skina.goldenparadigm.registry.GPBlockEntities;
 import net.fodoth.skina.goldenparadigm.registry.GPCreativeTabs;
@@ -47,6 +49,8 @@ public class GoldenParadigm {
         GPPortAmounts.installFormatter(new GPAe2AmountFormatter());
 
         container.registerConfig(ModConfig.Type.COMMON, GPMultiblockConfig.SPEC);
+        container.registerConfig(ModConfig.Type.CLIENT, GPClientConfig.SPEC);
+        container.registerConfig(ModConfig.Type.SERVER, GPServerConfig.SPEC);
         if (FMLEnvironment.dist.isClient()
                 && ModList.get().isLoaded("cloth_config")) {
             IConfigScreenFactory factory =

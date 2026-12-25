@@ -11,6 +11,7 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortKind;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortMode;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortTier;
 import net.fodoth.skina.goldenparadigm.impl.common.projector.GPProjectorItem;
+import net.fodoth.skina.goldenparadigm.impl.common.tool.GPJizhiStaffItem;
 import net.fodoth.skina.goldenparadigm.impl.common.port.GPPortItem;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
@@ -60,6 +61,19 @@ public final class GPItems {
     public static final DeferredItem<BlockItem> COIL_COPPER_ITEM =
             ITEMS.registerSimpleBlockItem("coil_copper", GPBlocks.COIL_COPPER);
 
+    public static final DeferredItem<BlockItem> AIRSTONE_FIRM_ITEM =
+            ITEMS.registerSimpleBlockItem("airstone_firm", GPBlocks.AIRSTONE_FIRM);
+    public static final DeferredItem<BlockItem> AIRSTONE_ITEM =
+            ITEMS.registerSimpleBlockItem("airstone", GPBlocks.AIRSTONE);
+    public static final DeferredItem<BlockItem> AIRSTONE_FRAGILE_ITEM =
+            ITEMS.registerSimpleBlockItem("airstone_fragile", GPBlocks.AIRSTONE_FRAGILE);
+    public static final DeferredItem<BlockItem> STEPSTONE_FIRM_ITEM =
+            ITEMS.registerSimpleBlockItem("stepstone_firm", GPBlocks.STEPSTONE_FIRM);
+    public static final DeferredItem<BlockItem> STEPSTONE_ITEM =
+            ITEMS.registerSimpleBlockItem("stepstone", GPBlocks.STEPSTONE);
+    public static final DeferredItem<BlockItem> STEPSTONE_FRAGILE_ITEM =
+            ITEMS.registerSimpleBlockItem("stepstone_fragile", GPBlocks.STEPSTONE_FRAGILE);
+
     public static final DeferredItem<Item> CONTROL_CIRCUIT_BASE =
             ITEMS.registerSimpleItem("control_circuit_base");
     public static final DeferredItem<Item> CONTROL_CIRCUIT_OVERCLOCK_4_2 =
@@ -71,6 +85,10 @@ public final class GPItems {
 
     public static final DeferredItem<Item> PROJECTOR =
             ITEMS.register("projector", () -> new GPProjectorItem(new Item.Properties()));
+
+    public static final DeferredItem<Item> JIZHI_STAFF =
+            ITEMS.register("jizhi_staff",
+                    () -> new GPJizhiStaffItem(GPJizhiStaffItem.createProperties()));
 
     public static final ResourceLocation NOVEL_MIDNIGHT_DOG_ID =
             ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID, "midnight_dog");

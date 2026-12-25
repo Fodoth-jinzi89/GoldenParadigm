@@ -3,6 +3,7 @@ package net.fodoth.skina.goldenparadigm.config;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.common.ModConfigSpec;
+import org.jetbrains.annotations.Nullable;
 
 import java.lang.reflect.Method;
 import java.util.Optional;
@@ -34,15 +35,8 @@ public final class GPConfigScreenHelper {
         try {
             Object builder = entryBuilder.getClass()
                     .getMethod("startDoubleField", Component.class, double.class)
-                    .invoke(entryBuilder, Component.translatable(key), config.get());
-            invoke(builder, "setDefaultValue", def);
-            invoke(builder, "setMin", min);
-            invoke(builder, "setMax", max);
-            comment(builder, key);
-            save(builder, config::set);
-            Object entry = invoke(builder, "build");
-            bind(entry, config);
-            addEntry(category, entry);
+                    .invoke(entryBuilder, Component.translatable(key), current(config, def));
+            invokeConfig(category, builder, key, config, def, new Range(min, max));
         } catch (Exception ignored) {
         }
     }
@@ -52,15 +46,8 @@ public final class GPConfigScreenHelper {
         try {
             Object builder = entryBuilder.getClass()
                     .getMethod("startIntField", Component.class, int.class)
-                    .invoke(entryBuilder, Component.translatable(key), config.get());
-            invoke(builder, "setDefaultValue", def);
-            invoke(builder, "setMin", min);
-            invoke(builder, "setMax", max);
-            comment(builder, key);
-            save(builder, config::set);
-            Object entry = invoke(builder, "build");
-            bind(entry, config);
-            addEntry(category, entry);
+                    .invoke(entryBuilder, Component.translatable(key), current(config, def));
+            invokeConfig(category, builder, key, config, def, new Range(min, max));
         } catch (Exception ignored) {
         }
     }
@@ -70,15 +57,8 @@ public final class GPConfigScreenHelper {
         try {
             Object builder = entryBuilder.getClass()
                     .getMethod("startLongField", Component.class, long.class)
-                    .invoke(entryBuilder, Component.translatable(key), config.get());
-            invoke(builder, "setDefaultValue", def);
-            invoke(builder, "setMin", min);
-            invoke(builder, "setMax", max);
-            comment(builder, key);
-            save(builder, config::set);
-            Object entry = invoke(builder, "build");
-            bind(entry, config);
-            addEntry(category, entry);
+                    .invoke(entryBuilder, Component.translatable(key), current(config, def));
+            invokeConfig(category, builder, key, config, def, new Range(min, max));
         } catch (Exception ignored) {
         }
     }
@@ -88,13 +68,8 @@ public final class GPConfigScreenHelper {
         try {
             Object builder = entryBuilder.getClass()
                     .getMethod("startBooleanToggle", Component.class, boolean.class)
-                    .invoke(entryBuilder, Component.translatable(key), config.get());
-            invoke(builder, "setDefaultValue", def);
-            comment(builder, key);
-            save(builder, config::set);
-            Object entry = invoke(builder, "build");
-            bind(entry, config);
-            addEntry(category, entry);
+                    .invoke(entryBuilder, Component.translatable(key), current(config, def));
+            invokeConfig(category, builder, key, config, def);
         } catch (Exception ignored) {
         }
     }
@@ -105,8 +80,34 @@ public final class GPConfigScreenHelper {
         try {
             Object builder = entryBuilder.getClass()
                     .getMethod("startSelector", Component.class, Object[].class, Object.class)
-                    .invoke(entryBuilder, Component.translatable(key), values, config.get());
+                    .invoke(entryBuilder, Component.translatable(key), values, current(config, def));
+            invokeConfig(category, builder, key, config, def);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static <T> T current(ModConfigSpec.ConfigValue<T> config, T fallback) {
+        try {
+            return config.get();
+        } catch (Throwable unavailable) {
+            return fallback;
+        }
+    }
+
+    private static <T> void invokeConfig(Object category, Object builder, String key,
+                                         ModConfigSpec.ConfigValue<T> config, T def) {
+        invokeConfig(category, builder, key, config, def, null);
+    }
+
+    private static <T> void invokeConfig(Object category, Object builder, String key,
+                                         ModConfigSpec.ConfigValue<T> config, T def,
+                                         @Nullable Range range) {
+        try {
             invoke(builder, "setDefaultValue", def);
+            if (range != null) {
+                invoke(builder, "setMin", range.min());
+                invoke(builder, "setMax", range.max());
+            }
             comment(builder, key);
             save(builder, config::set);
             Object entry = invoke(builder, "build");
@@ -116,9 +117,17 @@ public final class GPConfigScreenHelper {
         }
     }
 
+    private record Range(Number min, Number max) {
+    }
+
     private static <T> void save(Object builder, Consumer<T> consumer) {
         try {
-            invoke(builder, "setSaveConsumer", consumer);
+            invoke(builder, "setSaveConsumer", (Consumer<T>) value -> {
+                try {
+                    consumer.accept(value);
+                } catch (Exception ignored) {
+                }
+            });
         } catch (Exception ignored) {
         }
     }

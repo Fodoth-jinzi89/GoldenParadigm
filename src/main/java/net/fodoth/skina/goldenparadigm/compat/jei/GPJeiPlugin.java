@@ -9,6 +9,7 @@ import mezz.jei.api.registration.IModIngredientRegistration;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
+import mezz.jei.api.registration.IGuiHandlerRegistration;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipe;
 import net.fodoth.skina.goldenparadigm.compat.jei.info.GPMultiblockInfoJeiCategory;
@@ -19,6 +20,7 @@ import net.fodoth.skina.goldenparadigm.compat.jei.structure.GPStructureJeiRecipe
 import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructurePageSource;
 import net.fodoth.skina.goldenparadigm.compat.mioicif.GPMioIcifBridge;
 import net.fodoth.skina.goldenparadigm.compat.valkyrie.GPValkyrieBridge;
+import net.fodoth.skina.goldenparadigm.impl.client.gui.tool.GPJizhiStaffScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -242,6 +244,17 @@ public final class GPJeiPlugin implements IModPlugin {
     @Override
     public void onRuntimeUnavailable() {
         GPStructureJeiLookup.install(null);
+    }
+
+    @Override
+    public void registerGuiHandlers(@NotNull IGuiHandlerRegistration registration) {
+        if (!shouldLoad()) {
+            return;
+        }
+        registration.addGhostIngredientHandler(GPJizhiStaffScreen.class,
+                new GPJizhiStaffJeiGhostHandler());
+        registration.addGuiScreenHandler(GPJizhiStaffScreen.class,
+                new GPJizhiStaffJeiScreenHandler());
     }
 
     @Override

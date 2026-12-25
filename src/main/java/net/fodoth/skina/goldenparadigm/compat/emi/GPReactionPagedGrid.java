@@ -14,6 +14,7 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.gui.widget.GPStackGrid;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -263,8 +264,28 @@ public class GPReactionPagedGrid extends Widget {
             return this.content;
         }
 
+        /** 物品图标自己画，数量留给统一的缩放角标，避免 EMI 的原生数字伸出槽位。 */
+        @Override
+        public void drawStack(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+            if (!this.present || this.entry == null
+                    || this.entry.kind() != GPRecipeStackKind.ITEM) {
+                super.drawStack(graphics, mouseX, mouseY, delta);
+                return;
+            }
+            ItemStack item = this.entry.toItemStack();
+            if (item.isEmpty()) {
+                return;
+            }
+            var bounds = getBounds();
+            int x = bounds.x() + Math.max(0, (bounds.width() - 16) / 2);
+            int y = bounds.y() + Math.max(0, (bounds.height() - 16) / 2);
+            graphics.renderItem(item, x, y);
+            graphics.renderItemDecorations(Minecraft.getInstance().font,
+                    item.copyWithCount(1), x, y);
+        }
+
         /**
-         * 给 EMI 自己不标数量的种类补上数量。
+         * 给 EMI 自己不标数量的种类补上数量；物品也改走这里，以便四位以上时缩小。
          *
          * <p>EMI 只给物品画数量；流体、化学品与 AE 只画图标。要素是本模组自己的栈，也不标。
          * 文本走端口共用的格式化器，所以同一个数量在配方页与端口窗口里长得一样。</p>
@@ -277,18 +298,14 @@ public class GPReactionPagedGrid extends Widget {
             super.drawOverlay(graphics, mouseX, mouseY, delta);
 
             GPRecipeStack stack = this.entry;
-            if (stack == null || stack.kind() == GPRecipeStackKind.ITEM) {
-                return;
-            }
-
-            long amount = stack.amount();
-            if (amount <= 1) {
+            if (stack == null || stack.amount() <= 1) {
                 return;
             }
 
             GPStackCell.drawAmount(
-                    graphics, Minecraft.getInstance().font,
-                    stack, getBounds().x(), getBounds().y());
+                    graphics, Minecraft.getInstance().font, stack,
+                    getBounds().x() + Math.max(0, (getBounds().width() - 16) / 2),
+                    getBounds().y() + Math.max(0, (getBounds().height() - 16) / 2));
         }
     }
 }

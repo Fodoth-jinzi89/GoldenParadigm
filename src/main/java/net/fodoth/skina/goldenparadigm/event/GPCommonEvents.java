@@ -7,6 +7,7 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePatte
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePatterns;
 import net.fodoth.skina.goldenparadigm.compat.mioicif.GPMioIcifBridge;
 import net.fodoth.skina.goldenparadigm.compat.valkyrie.GPValkyrieBridge;
+import net.fodoth.skina.goldenparadigm.impl.common.tool.GPJizhiStaffItem;
 import net.fodoth.skina.goldenparadigm.registry.GPItems;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
@@ -44,6 +45,12 @@ public final class GPCommonEvents {
     @SubscribeEvent
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
         Player player = event.getEntity();
+        ItemStack held = event.getItemStack();
+        if (held.is(GPItems.JIZHI_STAFF.get())
+                && GPJizhiStaffItem.isEnabled(held, GPJizhiStaffItem.Toggle.SNEAK_INVERT)) {
+            event.setUseBlock(player.isSecondaryUseActive() ? TriState.TRUE : TriState.FALSE);
+            return;
+        }
         if (!isProjector(player.getMainHandItem())) {
             return;
         }

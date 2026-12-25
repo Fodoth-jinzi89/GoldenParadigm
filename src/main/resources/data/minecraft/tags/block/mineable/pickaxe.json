@@ -202,6 +202,10 @@
     "goldenparadigm:gt_port_general_output_uxv",
     "goldenparadigm:gt_port_general_output_max",
     "goldenparadigm:advanced_chemical_plant_controller",
-    "goldenparadigm:vacuum_cooler_controller"
+    "goldenparadigm:vacuum_cooler_controller",
+    "goldenparadigm:airstone_firm",
+    "goldenparadigm:airstone",
+    "goldenparadigm:stepstone_firm",
+    "goldenparadigm:stepstone"
   ]
 }

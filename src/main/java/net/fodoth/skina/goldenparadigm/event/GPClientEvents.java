@@ -1,6 +1,10 @@
 package net.fodoth.skina.goldenparadigm.event;
 import net.fodoth.skina.goldenparadigm.compat.ftblibrary.client.GPNovelFtbCompat;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.port.GPPortScreens;
+import net.fodoth.skina.goldenparadigm.impl.client.gui.tool.GPJizhiStaffScreen;
+import net.fodoth.skina.goldenparadigm.impl.client.keybind.GPKeyMappings;
+import net.fodoth.skina.goldenparadigm.impl.client.tool.GPJizhiStaffPreview;
+import net.fodoth.skina.goldenparadigm.impl.common.tool.GPJizhiStaffItem;
 import net.fodoth.skina.goldenparadigm.registry.GPBlocks;
 import net.fodoth.skina.goldenparadigm.registry.GPItems;
 import net.fodoth.skina.goldenparadigm.registry.GPMenus;
@@ -13,18 +17,25 @@ import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPAdvancedReactorScr
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPBasicChemicalReactorScreen;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPVacuumCoolerScreen;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortTier;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.TextureAtlasStitchedEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -50,6 +61,49 @@ public final class GPClientEvents {
     @SubscribeEvent
     public static void clientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(GPNovelFtbCompat::install);
+    }
+
+    @SubscribeEvent
+    public static void onRenderStaffPreview(RenderLevelStageEvent event) {
+        GPJizhiStaffPreview.render(event);
+    }
+
+    @SubscribeEvent
+    public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
+        event.register(GPKeyMappings.TOGGLE_TOOL_MODE);
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft minecraft = Minecraft.getInstance();
+        while (GPKeyMappings.TOGGLE_TOOL_MODE.consumeClick()) {
+            if (minecraft.player == null || minecraft.screen != null) {
+                continue;
+            }
+            ItemStack mainHand = minecraft.player.getMainHandItem();
+            if (mainHand.is(GPItems.JIZHI_STAFF.get())) {
+                minecraft.setScreen(new GPJizhiStaffScreen(InteractionHand.MAIN_HAND));
+                continue;
+            }
+            ItemStack offHand = minecraft.player.getOffhandItem();
+            if (offHand.is(GPItems.JIZHI_STAFF.get())) {
+                minecraft.setScreen(new GPJizhiStaffScreen(InteractionHand.OFF_HAND));
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
+        if (!event.getLevel().isClientSide) {
+            return;
+        }
+        ItemStack staff = event.getItemStack();
+        if (!staff.is(GPItems.JIZHI_STAFF.get())
+                || !GPJizhiStaffItem.effectiveSecondaryUse(event.getEntity(), staff)) {
+            return;
+        }
+        event.setCanceled(true);
+        Minecraft.getInstance().setScreen(new GPJizhiStaffScreen(event.getHand()));
     }
 
     @SubscribeEvent

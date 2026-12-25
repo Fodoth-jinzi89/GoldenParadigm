@@ -198,7 +198,7 @@ public final class GPProjectionClient {
         buffers.endBatch();
     }
 
-    private static void renderGhost(ClientLevel level, PoseStack pose,
+    public static void renderGhost(ClientLevel level, PoseStack pose,
                                     MultiBufferSource buffers,
                                     BlockRenderDispatcher blockRenderer,
                                     Vec3 camera, BlockPos pos, BlockState ghost) {

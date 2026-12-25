@@ -46,6 +46,7 @@ public final class GPMioIcifGameTests {
         boolean nuclear = false;
         boolean fusion = false;
         boolean steamTunnel = false;
+        boolean gesu = false;
         for (GPStructurePageSource source : sources) {
             helper.assertTrue(!source.catalysts().isEmpty(), source.id() + " has no catalysts");
             helper.assertTrue(source.flatCandidates(),
@@ -88,10 +89,19 @@ public final class GPMioIcifGameTests {
                 helper.assertTrue(facing(controller) == Direction.SOUTH,
                         "steam tunnel controller should face south in preview");
             }
+            if (source.id().getPath().contains("gesu")) {
+                gesu = true;
+                BlockState controller = model.cells().stream()
+                        .filter(cell -> cell.pos().equals(model.controller()))
+                        .findFirst().orElseThrow().state();
+                helper.assertTrue(facing(controller) == Direction.SOUTH,
+                        "gesu controller should face south in preview");
+            }
         }
         helper.assertTrue(nuclear, "missing nuclear reactor page");
         helper.assertTrue(fusion, "missing fusion reactor page");
         helper.assertTrue(steamTunnel, "missing steam tunnel page");
+        helper.assertTrue(gesu, "missing gesu page");
         helper.succeed();
     }
 

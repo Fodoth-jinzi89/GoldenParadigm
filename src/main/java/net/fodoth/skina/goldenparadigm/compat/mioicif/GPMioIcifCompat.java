@@ -57,6 +57,8 @@ final class GPMioIcifCompat {
             ResourceLocation.fromNamespaceAndPath(MODID, "steam_reactor");
     private static final ResourceLocation STEAM_TUNNEL =
             ResourceLocation.fromNamespaceAndPath(MODID, "steam_tunnel");
+    private static final ResourceLocation GESU =
+            ResourceLocation.fromNamespaceAndPath(MODID, "gesu");
     private static final String[] FACING_PROPERTIES = {"facing", "horizontal_facing"};
 
     private static volatile List<StructureBlueprint> blueprints = List.of();
@@ -257,9 +259,15 @@ final class GPMioIcifCompat {
                 maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1);
     }
 
-    /** 预览页专用的朝向修正：蒸汽隧道的主机要朝向左下，而不是蓝图里的右下。 */
+    /** 预览页专用的朝向修正：蒸汽隧道转 90°，GESU 再转 180° 让主机面向左下。 */
     private static Rotation previewRotation(StructureBlueprint blueprint) {
-        return blueprint.id().equals(STEAM_TUNNEL) ? Rotation.CLOCKWISE_90 : Rotation.NONE;
+        if (blueprint.id().equals(STEAM_TUNNEL)) {
+            return Rotation.CLOCKWISE_90;
+        }
+        if (blueprint.id().equals(GESU)) {
+            return Rotation.CLOCKWISE_180;
+        }
+        return Rotation.NONE;
     }
 
     /**

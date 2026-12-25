@@ -24,7 +24,12 @@ record GPStackItemView(ItemStack item) implements IGPStackIngredientView {
     @Override
     public void render(GuiGraphics graphics, int x, int y, float delta) {
         graphics.renderItem(this.item, x, y);
-        graphics.renderItemDecorations(Minecraft.getInstance().font, this.item, x, y);
+        graphics.renderItemDecorations(Minecraft.getInstance().font,
+                this.item.copyWithCount(1), x, y);
+        if (this.item.getCount() > 1) {
+            GPStackCell.drawItemAmount(graphics, Minecraft.getInstance().font,
+                    this.item.getCount(), x, y);
+        }
     }
 
     @Override

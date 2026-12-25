@@ -31,6 +31,12 @@ public final class GPCreativeTabs {
                             }
                         });
                         output.accept(GPItems.COIL_COPPER_ITEM.get());
+                        output.accept(GPItems.AIRSTONE_FIRM_ITEM.get());
+                        output.accept(GPItems.AIRSTONE_ITEM.get());
+                        output.accept(GPItems.AIRSTONE_FRAGILE_ITEM.get());
+                        output.accept(GPItems.STEPSTONE_FIRM_ITEM.get());
+                        output.accept(GPItems.STEPSTONE_ITEM.get());
+                        output.accept(GPItems.STEPSTONE_FRAGILE_ITEM.get());
                     })
                     .build());
 
@@ -87,6 +93,7 @@ public final class GPCreativeTabs {
                             .icon(() -> new ItemStack(GPItems.PROJECTOR.get()))
                             .displayItems((parameters, output) -> {
                                 output.accept(GPItems.PROJECTOR.get());
+                                output.accept(GPItems.JIZHI_STAFF.get());
                                 output.accept(GPItems.novelBook(GPItems.NOVEL_MIDNIGHT_DOG_ID, 1));
                                 output.accept(GPItems.novelBook(GPItems.NOVEL_TIANZHONG_ID, 2));
                             })

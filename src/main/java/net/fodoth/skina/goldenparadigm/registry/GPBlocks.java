@@ -8,6 +8,7 @@ import net.fodoth.skina.goldenparadigm.api.util.GPColorTier;
 import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPBasicChemicalReactorBE;
 import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPAdvancedChemicalReactorBlockBE;
 import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPVacuumCoolerBlockBE;
+import net.fodoth.skina.goldenparadigm.impl.common.block.GPFragileBlock;
 import net.fodoth.skina.goldenparadigm.impl.common.shell.block.GPCoilBlock;
 import net.fodoth.skina.goldenparadigm.impl.common.shell.block.GPShellBlock;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortKind;
@@ -18,6 +19,7 @@ import net.fodoth.skina.goldenparadigm.impl.common.port.GPPortBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -154,6 +156,20 @@ public final class GPBlocks {
                     CTTypes.OMNIDIRECTIONAL,
                     COIL_COPPER_UNLIT.get(), COIL_COPPER_LIT.get()));
 
+    /** 浮空方块与垫脚方块：坚固=黑曜石，普通=石头，易碎=瞬间破坏；均无掉落且空手可采。 */
+    public static final DeferredBlock<Block> AIRSTONE_FIRM =
+            BLOCKS.register("airstone_firm", () -> new Block(firmBlockProperties()));
+    public static final DeferredBlock<Block> AIRSTONE =
+            BLOCKS.register("airstone", () -> new Block(normalBlockProperties()));
+    public static final DeferredBlock<GPFragileBlock> AIRSTONE_FRAGILE =
+            BLOCKS.register("airstone_fragile", () -> new GPFragileBlock(fragileBlockProperties()));
+    public static final DeferredBlock<Block> STEPSTONE_FIRM =
+            BLOCKS.register("stepstone_firm", () -> new Block(firmBlockProperties()));
+    public static final DeferredBlock<Block> STEPSTONE =
+            BLOCKS.register("stepstone", () -> new Block(normalBlockProperties()));
+    public static final DeferredBlock<GPFragileBlock> STEPSTONE_FRAGILE =
+            BLOCKS.register("stepstone_fragile", () -> new GPFragileBlock(fragileBlockProperties()));
+
     public static final Map<GPPortKind, Map<GPPortMode, Map<GPPortTier, DeferredBlock<AbstractGPPortBlock>>>> PORT_BLOCKS =
             new EnumMap<>(GPPortKind.class);
 
@@ -191,6 +207,32 @@ public final class GPBlocks {
                 .strength(3.0F, 6.0F)
                 .requiresCorrectToolForDrops()
                 .sound(SoundType.STONE);
+    }
+
+    private static BlockBehaviour.Properties firmBlockProperties() {
+        return BlockBehaviour.Properties.of()
+                .mapColor(MapColor.COLOR_BLACK)
+                .instrument(NoteBlockInstrument.BASEDRUM)
+                .strength(50.0F, 1200.0F)
+                .noLootTable();
+    }
+
+    private static BlockBehaviour.Properties normalBlockProperties() {
+        return BlockBehaviour.Properties.of()
+                .mapColor(MapColor.STONE)
+                .instrument(NoteBlockInstrument.BASEDRUM)
+                .strength(1.5F, 6.0F)
+                .noLootTable();
+    }
+
+    private static BlockBehaviour.Properties fragileBlockProperties() {
+        return BlockBehaviour.Properties.of()
+                .mapColor(MapColor.FIRE)
+                .instabreak()
+                .sound(SoundType.GRASS)
+                .ignitedByLava()
+                .isRedstoneConductor((state, level, pos) -> false)
+                .noLootTable();
     }
 
     public static BlockBehaviour.Properties properties() {

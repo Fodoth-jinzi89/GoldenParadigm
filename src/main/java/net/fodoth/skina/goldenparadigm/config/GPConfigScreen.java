@@ -40,8 +40,29 @@ public final class GPConfigScreen {
                     "config.goldenparadigm.projection.duration_ms",
                     GPMultiblockConfig.PROJECTION_DURATION_MS, 10000, 0, 600000);
 
+            Object jizhiStaff = categoryMethod.invoke(builder,
+                    Component.translatable("config.goldenparadigm.category.jizhi_staff"));
+            GPConfigScreenHelper.addInt(jizhiStaff, entryBuilder,
+                    "config.goldenparadigm.jizhi_staff.extension_limit",
+                    GPClientConfig.JIZHI_STAFF_EXTENSION_LIMIT,
+                    GPClientConfig.DEFAULT_EXTENSION_LIMIT,
+                    GPClientConfig.MIN_EXTENSION_LIMIT,
+                    GPClientConfig.MAX_EXTENSION_LIMIT);
+            GPConfigScreenHelper.addInt(jizhiStaff, entryBuilder,
+                    "config.goldenparadigm.jizhi_staff.server_extension_limit",
+                    GPServerConfig.JIZHI_STAFF_EXTENSION_LIMIT,
+                    GPServerConfig.DEFAULT_EXTENSION_LIMIT,
+                    GPServerConfig.MIN_EXTENSION_LIMIT,
+                    GPServerConfig.MAX_EXTENSION_LIMIT);
+
             builderClass.getMethod("setSavingRunnable", Runnable.class)
-                    .invoke(builder, (Runnable) GPMultiblockConfig.SPEC::save);
+                    .invoke(builder, (Runnable) () -> {
+                        GPMultiblockConfig.SPEC.save();
+                        GPClientConfig.SPEC.save();
+                        if (GPServerConfig.SPEC.isLoaded()) {
+                            GPServerConfig.SPEC.save();
+                        }
+                    });
 
             return (Screen) builderClass.getMethod("build").invoke(builder);
         } catch (Exception exception) {

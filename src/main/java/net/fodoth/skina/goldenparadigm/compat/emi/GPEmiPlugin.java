@@ -18,6 +18,7 @@ import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructurePageSourc
 import net.fodoth.skina.goldenparadigm.compat.mioicif.GPMioIcifBridge;
 import net.fodoth.skina.goldenparadigm.compat.valkyrie.GPValkyrieBridge;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.GPEmiStackBinding;
+import net.fodoth.skina.goldenparadigm.impl.client.gui.tool.GPJizhiStaffScreen;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipe;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.ResourceLocation;
@@ -61,6 +62,10 @@ public final class GPEmiPlugin implements EmiPlugin {
                 GPItems.VACUUM_COOLER_ITEM.get());
 
         // 结构预览页：侧栏独立分类，催化剂仍是各自主机。
+        registry.addDragDropHandler(GPJizhiStaffScreen.class,
+                new GPJizhiStaffEmiDragHandler());
+        registry.addStackProvider(GPJizhiStaffScreen.class,
+                new GPJizhiStaffEmiStackProvider());
         registry.addCategory(GPStructureEmiRecipe.category());
         addStructurePage(registry, "chemical_reactor",
                 "gui.goldenparadigm.structure.chemical_reactor",
@@ -94,6 +99,9 @@ public final class GPEmiPlugin implements EmiPlugin {
         registry.addScreenBoundsProvider(GPBasicChemicalReactorScreen.class, GPEmiPlugin::kettleBounds);
         registry.addScreenBoundsProvider(GPAdvancedReactorScreen.class, GPEmiPlugin::kettleBounds);
         registry.addScreenBoundsProvider(GPVacuumCoolerScreen.class, GPEmiPlugin::kettleBounds);
+        registry.addScreenBoundsProvider(GPJizhiStaffScreen.class, screen -> new Bounds(
+                screen.panelLeft(), screen.panelTop(),
+                screen.panelWidth(), screen.panelHeight()));
     }
 
     private static void addStructurePage(EmiRegistry registry, String structure,

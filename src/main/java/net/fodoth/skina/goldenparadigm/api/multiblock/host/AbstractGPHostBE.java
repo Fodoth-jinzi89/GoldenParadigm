@@ -43,6 +43,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPMatchedRecipe;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeInput;
+import net.fodoth.skina.goldenparadigm.util.GPItemPickupUtil;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.energy.IEnergyStorage;
@@ -3819,15 +3820,16 @@ public abstract class AbstractGPHostBE extends BlockEntity
         }
 
         Vec3 origin = Vec3.atCenterOf(this.worldPosition);
+        List<ItemStack> merged = GPItemPickupUtil.mergeForPickup(stacks);
         if (player != null) {
-            for (ItemStack stack : stacks) {
+            for (ItemStack stack : merged) {
                 collectForPlayer(player, stack, origin);
             }
             return;
         }
 
         // 没有玩家可给：留在机器处的世界里，而不是销毁。
-        for (ItemStack stack : stacks) {
+        for (ItemStack stack : merged) {
             Block.popResource(this.level, this.worldPosition, stack);
         }
     }

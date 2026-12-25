@@ -47,6 +47,9 @@ public final class GPStackCell {
         return ingredientResolver != null;
     }
 
+    /** 数量角标的最大宽度，按三位数预留。 */
+    private static final String MAX_AMOUNT_TEXT = "999";
+
     public static void draw(GuiGraphics graphics, Font font, GPRecipeStack stack,
                             int x, int y, boolean showAmount) {
         drawIcon(graphics, stack, x, y);
@@ -61,8 +64,9 @@ public final class GPStackCell {
             var item = stack.toItemStack();
             if (!item.isEmpty()) {
                 graphics.renderItem(item, x, y);
-                graphics.renderItemDecorations(
-                        Minecraft.getInstance().font, item, x, y);
+                // 数量由 drawAmount 统一画；这里改成 1 件只为保留耐久条等非数量装饰。
+                graphics.renderItemDecorations(Minecraft.getInstance().font,
+                        item.copyWithCount(1), x, y);
             }
             return;
         }
@@ -75,12 +79,32 @@ public final class GPStackCell {
     /** 右下角数量文本；查看器自己只给物品画数量，其余种类由这里补。 */
     public static void drawAmount(GuiGraphics graphics, Font font, GPRecipeStack stack,
                                   int x, int y) {
-        Component text = Component.literal(GPPortAmounts.number(stack.amount(), counted(stack)));
+        drawTextAmount(graphics, font,
+                Component.literal(GPPortAmounts.number(stack.amount(), counted(stack))), x, y);
+    }
+
+    /** 物品数量角标；四位以上会缩到三位数的宽度。 */
+    public static void drawItemAmount(GuiGraphics graphics, Font font, long amount,
+                                      int x, int y) {
+        drawTextAmount(graphics, font, Component.literal(Long.toString(amount)), x, y);
+    }
+
+    /**
+     * 右下角数量文本的统一画法。
+     *
+     * <p>以格子右下角为锚点；文本超过三位数宽度时整体缩小，保证角标不会伸出槽位。
+     * 未缩放时与原来的 {@code x + 17 - width, y + 9} 完全重合。</p>
+     */
+    public static void drawTextAmount(GuiGraphics graphics, Font font, Component text,
+                                      int x, int y) {
         int width = font.width(text);
+        float scale = Math.min(1.0F,
+                font.width(MAX_AMOUNT_TEXT) / (float) Math.max(1, width));
         // 查看器的图标可能走延迟批次，文本抬高 z 才能始终压在图标与相邻格子上面。
         graphics.pose().pushPose();
-        graphics.pose().translate(0.0F, 0.0F, 200.0F);
-        graphics.drawString(font, text, x + 17 - width, y + 9, 0xFFFFFFFF, true);
+        graphics.pose().translate(x + 17.0F, y + 17.0F, 200.0F);
+        graphics.pose().scale(scale, scale, 1.0F);
+        graphics.drawString(font, text, -width, -8, 0xFFFFFFFF, true);
         graphics.pose().popPose();
     }
 
