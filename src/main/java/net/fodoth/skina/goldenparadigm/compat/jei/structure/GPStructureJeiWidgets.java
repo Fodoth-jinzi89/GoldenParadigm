@@ -170,6 +170,11 @@ final class GPStructureJeiWidgets {
                 this.casings = List.copyOf(shells);
 
                 List<ItemStack> groups = new ArrayList<>();
+                // 固定候选第一条占着最上面一行（不滚动），其余候选（例如楼梯/台阶变种）
+                // 并入一级滚动列表，玩家才能从中挑选。
+                if (shells.size() > 1) {
+                    groups.addAll(shells.subList(1, shells.size()));
+                }
                 for (GPPortKind kind : FAMILY_KINDS) {
                     for (GPPortMode mode : GPPortMode.values()) {
                         if (!acceptsFamily(kind, mode)) {

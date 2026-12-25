@@ -15,6 +15,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import org.jetbrains.annotations.Nullable;
@@ -157,7 +158,8 @@ public final class GPStructureModel {
             if (!allowed) {
                 return false;
             }
-            this.cells.set(index, new Cell(pos, faceCamera(block.defaultBlockState()),
+            this.cells.set(index, new Cell(pos,
+                    replacedState(cell.state(), block.defaultBlockState()),
                     cell.candidates()));
             this.chosen.add(pos);
             this.ingredients = tally(this.cells, this.controller, this.chosen);
@@ -230,6 +232,36 @@ public final class GPStructureModel {
             }
         }
         return state;
+    }
+
+    /**
+     * 预览里换方块时保留原格上同名的方块状态（朝向、半砖、形状、含水等）。
+     *
+     * <p>例如把普通铜楼梯换成氧化变种，朝向不能退回默认再被镜头发词覆盖；只有原格
+     * 本来就没有朝向属性（如机壳换成端口）时，才交给 {@link #faceCamera} 统一面向镜头。</p>
+     */
+    private static BlockState replacedState(BlockState previous, BlockState target) {
+        StateDefinition<Block, BlockState> definition = target.getBlock().getStateDefinition();
+        StateDefinition<Block, BlockState> oldDefinition = previous.getBlock().getStateDefinition();
+        BlockState result = target;
+        for (Property<?> property : definition.getProperties()) {
+            Property<?> old = oldDefinition.getProperty(property.getName());
+            if (old != null && previous.hasProperty(old)) {
+                result = copyProperty(result, previous, property, old);
+            }
+        }
+        boolean hadFacing = oldDefinition.getProperty("facing") != null;
+        return hadFacing ? result : faceCamera(result);
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static BlockState copyProperty(BlockState target, BlockState source,
+                                           Property<?> property, Property<?> old) {
+        Object value = source.getValue((Property) old);
+        if (property.getPossibleValues().contains(value)) {
+            return target.setValue((Property) property, (Comparable) value);
+        }
+        return target;
     }
 
     @Nullable

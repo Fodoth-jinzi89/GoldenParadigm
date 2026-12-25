@@ -151,6 +151,11 @@ public class GPStructureCandidateColumn extends Widget {
         this.casings = List.copyOf(shellEntries);
 
         List<ItemStack> familyEntries = new ArrayList<>();
+        // 固定候选里的第一条占着最上面那一行（不滚动），其余候选（例如铜楼梯/台阶的变种）
+        // 并入一级滚动列表，玩家才能从中挑选别的变种。
+        if (shellEntries.size() > 1) {
+            familyEntries.addAll(shellEntries.subList(1, shellEntries.size()));
+        }
         for (GPPortKind kind : FAMILY_KINDS) {
             for (GPPortMode mode : GPPortMode.values()) {
                 if (!acceptsFamily(kind, mode)) {

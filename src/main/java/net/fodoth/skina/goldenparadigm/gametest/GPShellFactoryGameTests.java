@@ -9,6 +9,7 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortKind;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortMode;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortTier;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureBuilder;
+import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureCandidates;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureMaster;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureOrientation;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePattern;
@@ -91,6 +92,10 @@ public final class GPShellFactoryGameTests {
             helper.assertTrue(!pattern.matches('d', state),
                     "stair wrongly accepted as slab: " + id);
         }
+        helper.assertTrue(GPStructureCandidates.forKey(pattern.keyAt('b')).size() == 8,
+                "structure page should list all 8 stair variants");
+        helper.assertTrue(GPStructureCandidates.forKey(pattern.keyAt('d')).size() == 8,
+                "structure page should list all 8 slab variants");
         for (String id : SLAB_VARIANTS) {
             Block block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id));
             helper.assertTrue(block != Blocks.AIR, "missing slab variant " + id);
