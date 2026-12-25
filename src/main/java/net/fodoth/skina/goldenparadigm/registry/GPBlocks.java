@@ -7,6 +7,7 @@ import net.fodoth.skina.goldenparadigm.api.ctm.CTTypes;
 import net.fodoth.skina.goldenparadigm.api.util.GPColorTier;
 import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPBasicChemicalReactorBE;
 import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPAdvancedChemicalReactorBlockBE;
+import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPPortAssemblyBlockBE;
 import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPShellFactoryBlockBE;
 import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPVacuumCoolerBlockBE;
 import net.fodoth.skina.goldenparadigm.impl.common.block.GPFragileBlock;
@@ -111,6 +112,12 @@ public final class GPBlocks {
                             "shell_factory", GPShellFactoryBlockBE::new,
                             GPBlocks.SHELL_ULV));
 
+    public static final DeferredBlock<AbstractGPHostBlock> PORT_ASSEMBLY =
+            BLOCKS.register("port_assembly_controller",
+                    () -> new AbstractGPHostBlock(properties(),
+                            "port_assembly", GPPortAssemblyBlockBE::new,
+                            GPBlocks.SHELL_LV));
+
     /** 电压机壳的 id 到等级；旧材质与通用仓不在其中，它们没有电压。 */
     static final Map<String, GPColorTier> TIER_BY_ID = buildTierIds();
 
@@ -127,6 +134,7 @@ public final class GPBlocks {
     public static final DeferredBlock<GPShellBlock> SHELL_PP = CASINGS.get("shell_pp");
     public static final DeferredBlock<GPShellBlock> SHELL_ALUMINUM = CASINGS.get("shell_aluminum");
     public static final DeferredBlock<GPShellBlock> SHELL_ULV = CASINGS.get("shell_ulv");
+    public static final DeferredBlock<GPShellBlock> SHELL_LV = CASINGS.get("shell_lv");
 
     /** 端口机壳索引顺序：PE、PP、铝，然后十五级机壳。必须与端口 blockstate 的 casing 索引一致。 */
     public static final List<DeferredBlock<GPShellBlock>> PORT_CASINGS;

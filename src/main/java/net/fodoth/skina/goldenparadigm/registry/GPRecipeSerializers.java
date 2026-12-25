@@ -30,6 +30,10 @@ public final class GPRecipeSerializers {
             SERIALIZERS.register("shell_factory",
                     () -> new GPRecipeSerializer(GPRecipeTypes.SHELL_FACTORY.get()));
 
+    public static final DeferredHolder<RecipeSerializer<?>, GPRecipeSerializer> PORT_ASSEMBLY =
+            SERIALIZERS.register("port_assembly",
+                    () -> new GPRecipeSerializer(GPRecipeTypes.PORT_ASSEMBLY.get()));
+
     private GPRecipeSerializers() {
     }
 

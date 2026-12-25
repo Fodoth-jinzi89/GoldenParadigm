@@ -51,6 +51,7 @@ public final class GPCreativeTabs {
                                 output.accept(GPItems.ADVANCED_REACTOR_ITEM.get());
                                 output.accept(GPItems.VACUUM_COOLER_ITEM.get());
                                 output.accept(GPItems.SHELL_FACTORY_ITEM.get());
+                                output.accept(GPItems.PORT_ASSEMBLY_ITEM.get());
                             })
                             .build());
 

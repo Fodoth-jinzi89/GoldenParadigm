@@ -32,6 +32,10 @@ public final class GPRecipeTypes {
             TYPES.register("shell_factory", () -> RecipeType.simple(
                     ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID, "shell_factory")));
 
+    public static final DeferredHolder<RecipeType<?>, RecipeType<GPRecipe>> PORT_ASSEMBLY =
+            TYPES.register("port_assembly", () -> RecipeType.simple(
+                    ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID, "port_assembly")));
+
     private GPRecipeTypes() {
     }
 

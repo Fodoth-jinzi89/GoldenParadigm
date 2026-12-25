@@ -5,6 +5,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPBasicChemicalReactorBE;
 import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPAdvancedChemicalReactorBlockBE;
+import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPPortAssemblyBlockBE;
 import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPShellFactoryBlockBE;
 import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPVacuumCoolerBlockBE;
 import net.fodoth.skina.goldenparadigm.impl.common.port.GPPortBlockEntity;
@@ -41,6 +42,12 @@ public final class GPBlockEntities {
             SHELL_FACTORY = BLOCK_ENTITIES.register("shell_factory_controller",
                     () -> BlockEntityType.Builder.of(GPShellFactoryBlockBE::new,
                             GPBlocks.SHELL_FACTORY.get()).build(null));
+
+    @SuppressWarnings("ConstantConditions")
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<GPPortAssemblyBlockBE>>
+            PORT_ASSEMBLY = BLOCK_ENTITIES.register("port_assembly_controller",
+                    () -> BlockEntityType.Builder.of(GPPortAssemblyBlockBE::new,
+                            GPBlocks.PORT_ASSEMBLY.get()).build(null));
 
     @SuppressWarnings("ConstantConditions")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<GPPortBlockEntity>>

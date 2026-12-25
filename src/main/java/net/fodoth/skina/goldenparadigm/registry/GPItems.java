@@ -4,6 +4,7 @@ import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.fodoth.skina.goldenparadigm.api.util.GPColorTier;
 import net.fodoth.skina.goldenparadigm.impl.common.host.item.GPBasicChemicalReactorItem;
 import net.fodoth.skina.goldenparadigm.impl.common.host.item.GPAdvancedChemicalReactorItem;
+import net.fodoth.skina.goldenparadigm.impl.common.host.item.GPPortAssemblyItem;
 import net.fodoth.skina.goldenparadigm.impl.common.host.item.GPShellFactoryItem;
 import net.fodoth.skina.goldenparadigm.impl.common.host.item.GPVacuumCoolerItem;
 import net.fodoth.skina.goldenparadigm.impl.common.novel.GPNovelBookItem;
@@ -52,6 +53,11 @@ public final class GPItems {
             ITEMS.register("shell_factory_controller",
                     () -> new GPShellFactoryItem(GPBlocks.SHELL_FACTORY.get(), new Item.Properties(),
                             "block.goldenparadigm.shell_ulv"));
+
+    public static final DeferredItem<BlockItem> PORT_ASSEMBLY_ITEM =
+            ITEMS.register("port_assembly_controller",
+                    () -> new GPPortAssemblyItem(GPBlocks.PORT_ASSEMBLY.get(), new Item.Properties(),
+                            "block.goldenparadigm.shell_lv"));
 
     static {
         Map<String, DeferredItem<BlockItem>> items = new LinkedHashMap<>();

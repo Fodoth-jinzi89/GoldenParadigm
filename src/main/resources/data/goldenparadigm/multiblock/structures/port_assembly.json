@@ -1,0 +1,66 @@
+{
+  "layers": [
+    [
+      "xxx",
+      "bxc",
+      "dxd",
+      "efe",
+      "dxd",
+      "bxc",
+      "xxx"
+    ],
+    [
+      "xxx",
+      "xox",
+      "xox",
+      "gog",
+      "xox",
+      "xox",
+      "xax"
+    ],
+    [
+      "xxx",
+      "hxi",
+      "dxd",
+      "efe",
+      "dxd",
+      "hxi",
+      "xxx"
+    ]
+  ],
+  "keys": {
+    "a": {
+      "block": "goldenparadigm:port_assembly_controller"
+    },
+    "x": "#goldenparadigm:multiblock/port_assembly_casing",
+    "b": {
+      "block": "minecraft:diorite_wall",
+      "state": "minecraft:diorite_wall[east=none,waterlogged=false,south=tall,north=tall,west=tall,up=true]"
+    },
+    "c": {
+      "block": "minecraft:diorite_wall",
+      "state": "minecraft:diorite_wall[east=tall,waterlogged=false,south=tall,north=tall,west=none,up=true]"
+    },
+    "d": "minecraft:polished_diorite",
+    "e": "minecraft:iron_block",
+    "f": {
+      "block": "minecraft:iron_bars",
+      "state": "minecraft:iron_bars[east=true,waterlogged=false,south=true,north=true,west=true]"
+    },
+    "g": {
+      "block": "minecraft:iron_bars",
+      "state": "minecraft:iron_bars[east=false,waterlogged=false,south=true,north=true,west=false]"
+    },
+    "h": {
+      "block": "minecraft:diorite_wall",
+      "state": "minecraft:diorite_wall[east=none,waterlogged=false,south=low,north=low,west=low,up=true]"
+    },
+    "i": {
+      "block": "minecraft:diorite_wall",
+      "state": "minecraft:diorite_wall[east=low,waterlogged=false,south=low,north=low,west=none,up=true]"
+    }
+  },
+  "master": "a",
+  "any": "o",
+  "nbt_direct": true
+}
