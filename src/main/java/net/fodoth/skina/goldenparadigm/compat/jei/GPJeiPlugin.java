@@ -63,7 +63,9 @@ public final class GPJeiPlugin implements IModPlugin {
                     structureRecipe("advanced_chemical_reactor",
                             "gui.goldenparadigm.structure.advanced_chemical_reactor"),
                     structureRecipe("vacuum_cooler",
-                            "gui.goldenparadigm.structure.vacuum_cooler"));
+                            "gui.goldenparadigm.structure.vacuum_cooler"),
+                    structureRecipe("shell_factory",
+                            "gui.goldenparadigm.structure.shell_factory"));
         }
         return this.structureRecipes;
     }
@@ -129,7 +131,13 @@ public final class GPJeiPlugin implements IModPlugin {
                                     "multiblock_info/vacuum_cooler"),
                             new ItemStack(GPItems.VACUUM_COOLER_ITEM.get()),
                             "block.goldenparadigm.vacuum_cooler_controller",
-                            "gui.goldenparadigm.multiblock_info.vacuum_cooler"));
+                            "gui.goldenparadigm.multiblock_info.vacuum_cooler"),
+                    new GPMultiblockInfoJeiRecipe(
+                            ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID,
+                                    "multiblock_info/shell_factory"),
+                            new ItemStack(GPItems.SHELL_FACTORY_ITEM.get()),
+                            "block.goldenparadigm.shell_factory_controller",
+                            "gui.goldenparadigm.multiblock_info.shell_factory"));
         }
         return this.infoRecipes;
     }
@@ -185,7 +193,10 @@ public final class GPJeiPlugin implements IModPlugin {
                         "jei.goldenparadigm.advanced_chemical_reaction"),
                 new GPJeiCategory(helper, GPRecipeTypes.VACUUM_COOLING.get(),
                         GPItems.VACUUM_COOLER_ITEM.get(),
-                        "jei.goldenparadigm.vacuum_cooling"));
+                        "jei.goldenparadigm.vacuum_cooling"),
+                new GPJeiCategory(helper, GPRecipeTypes.SHELL_FACTORY.get(),
+                        GPItems.SHELL_FACTORY_ITEM.get(),
+                        "jei.goldenparadigm.shell_factory"));
         registration.addRecipeCategories(new GPStructureJeiCategory(helper));
         registration.addRecipeCategories(new GPStructureJeiCategory(helper,
                 GPStructureJeiCategory.ADVANCED_TYPE,
@@ -195,6 +206,10 @@ public final class GPJeiPlugin implements IModPlugin {
                 GPStructureJeiCategory.VACUUM_TYPE,
                 new ItemStack(GPItems.PROJECTOR.get()),
                 "jei.goldenparadigm.structure.vacuum"));
+        registration.addRecipeCategories(new GPStructureJeiCategory(helper,
+                GPStructureJeiCategory.SHELL_FACTORY_TYPE,
+                new ItemStack(GPItems.PROJECTOR.get()),
+                "jei.goldenparadigm.structure.shell_factory"));
         for (ExternalStructurePage page : externalPages()) {
             registration.addRecipeCategories(new GPStructureJeiCategory(helper, page.type(),
                     new ItemStack(GPItems.PROJECTOR.get()), page.source().titleKey()));
@@ -220,10 +235,14 @@ public final class GPJeiPlugin implements IModPlugin {
                 level.getRecipeManager().getAllRecipesFor(GPRecipeTypes.ADVANCED_REACTION.get()));
         registration.addRecipes(type(GPRecipeTypes.VACUUM_COOLING.get()),
                 level.getRecipeManager().getAllRecipesFor(GPRecipeTypes.VACUUM_COOLING.get()));
+        registration.addRecipes(type(GPRecipeTypes.SHELL_FACTORY.get()),
+                level.getRecipeManager().getAllRecipesFor(GPRecipeTypes.SHELL_FACTORY.get()));
         List<GPStructureJeiRecipe> structures = structureRecipes();
         registration.addRecipes(GPStructureJeiCategory.TYPE, List.of(structures.get(0)));
         registration.addRecipes(GPStructureJeiCategory.ADVANCED_TYPE, List.of(structures.get(1)));
         registration.addRecipes(GPStructureJeiCategory.VACUUM_TYPE, List.of(structures.get(2)));
+        registration.addRecipes(GPStructureJeiCategory.SHELL_FACTORY_TYPE,
+                List.of(structures.get(3)));
         for (ExternalStructurePage page : externalPages()) {
             registration.addRecipes(page.type(), List.of(page.recipe()));
         }
@@ -274,6 +293,9 @@ public final class GPJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(
                 new ItemStack(GPItems.VACUUM_COOLER_ITEM.get()),
                 type(GPRecipeTypes.VACUUM_COOLING.get()));
+        registration.addRecipeCatalyst(
+                new ItemStack(GPItems.SHELL_FACTORY_ITEM.get()),
+                type(GPRecipeTypes.SHELL_FACTORY.get()));
         // 对着主机按 U 打开对应机器的结构页。
         registration.addRecipeCatalyst(
                 new ItemStack(GPItems.BASIC_REACTOR_ITEM.get()),
@@ -284,6 +306,9 @@ public final class GPJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(
                 new ItemStack(GPItems.VACUUM_COOLER_ITEM.get()),
                 GPStructureJeiCategory.VACUUM_TYPE);
+        registration.addRecipeCatalyst(
+                new ItemStack(GPItems.SHELL_FACTORY_ITEM.get()),
+                GPStructureJeiCategory.SHELL_FACTORY_TYPE);
         for (ExternalStructurePage page : externalPages()) {
             for (ItemStack catalyst : page.source().catalysts()) {
                 registration.addRecipeCatalyst(catalyst, page.type());

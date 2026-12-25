@@ -5,6 +5,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPBasicChemicalReactorBE;
 import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPAdvancedChemicalReactorBlockBE;
+import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPShellFactoryBlockBE;
 import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPVacuumCoolerBlockBE;
 import net.fodoth.skina.goldenparadigm.impl.common.port.GPPortBlockEntity;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -34,6 +35,12 @@ public final class GPBlockEntities {
             VACUUM_COOLER = BLOCK_ENTITIES.register("vacuum_cooler_controller",
                     () -> BlockEntityType.Builder.of(GPVacuumCoolerBlockBE::new,
                             GPBlocks.VACUUM_COOLER.get()).build(null));
+
+    @SuppressWarnings("ConstantConditions")
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<GPShellFactoryBlockBE>>
+            SHELL_FACTORY = BLOCK_ENTITIES.register("shell_factory_controller",
+                    () -> BlockEntityType.Builder.of(GPShellFactoryBlockBE::new,
+                            GPBlocks.SHELL_FACTORY.get()).build(null));
 
     @SuppressWarnings("ConstantConditions")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<GPPortBlockEntity>>

@@ -210,7 +210,8 @@ public final class GPStructureModel {
         }
         if (key.startsWith("#")) {
             // 标签里同时有端口与真正机壳；取第一个非端口成员，AP/VC 才能分别显示 PP/铝。
-            return firstTagMember(key);
+            BlockState base = firstTagMember(key);
+            return base == null ? null : GPStructureBuilder.applyDeclaredState(declared, base.getBlock());
         }
         ResourceLocation id = ResourceLocation.tryParse(key);
         if (id == null) {

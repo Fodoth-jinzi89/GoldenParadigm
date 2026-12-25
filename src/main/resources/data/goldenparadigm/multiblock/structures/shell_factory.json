@@ -1,0 +1,45 @@
+{
+  "layers": [
+    [
+      "bxxxc",
+      "oxxxo",
+      "bxxxc"
+    ],
+    [
+      "oxxxo",
+      "oxoxo",
+      "oxaxo"
+    ],
+    [
+      "oxxxo",
+      "oxxxo",
+      "oxxxo"
+    ],
+    [
+      "ododo",
+      "ooooo",
+      "ododo"
+    ]
+  ],
+  "keys": {
+    "a": {
+      "block": "goldenparadigm:shell_factory_controller"
+    },
+    "x": "#goldenparadigm:multiblock/shell_factory_casing",
+    "b": {
+      "block": "#goldenparadigm:multiblock/shell_factory_stairs",
+      "state": "minecraft:cut_copper_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]"
+    },
+    "c": {
+      "block": "#goldenparadigm:multiblock/shell_factory_stairs",
+      "state": "minecraft:cut_copper_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]"
+    },
+    "d": {
+      "block": "#goldenparadigm:multiblock/shell_factory_slab",
+      "state": "minecraft:cut_copper_slab[type=bottom,waterlogged=false]"
+    }
+  },
+  "master": "a",
+  "any": "o",
+  "nbt_direct": true
+}

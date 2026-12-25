@@ -26,6 +26,10 @@ public final class GPRecipeSerializers {
             SERIALIZERS.register("vacuum_cooling",
                     () -> new GPRecipeSerializer(GPRecipeTypes.VACUUM_COOLING.get()));
 
+    public static final DeferredHolder<RecipeSerializer<?>, GPRecipeSerializer> SHELL_FACTORY =
+            SERIALIZERS.register("shell_factory",
+                    () -> new GPRecipeSerializer(GPRecipeTypes.SHELL_FACTORY.get()));
+
     private GPRecipeSerializers() {
     }
 

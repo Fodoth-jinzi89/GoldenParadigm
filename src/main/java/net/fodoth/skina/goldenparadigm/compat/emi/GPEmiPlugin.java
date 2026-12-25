@@ -12,6 +12,7 @@ import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.fodoth.skina.goldenparadigm.api.multiblock.gui.AbstractGPHostScreen;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPAdvancedReactorScreen;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPBasicChemicalReactorScreen;
+import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPShellFactoryScreen;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPVacuumCoolerScreen;
 import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureEmiRecipe;
 import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructurePageSource;
@@ -37,6 +38,8 @@ public final class GPEmiPlugin implements EmiPlugin {
             GPItems.ADVANCED_REACTOR_ITEM.get());
     public static final EmiRecipeCategory VACUUM_CATEGORY = category("vacuum_cooling",
             GPItems.VACUUM_COOLER_ITEM.get());
+    public static final EmiRecipeCategory SHELL_FACTORY_CATEGORY = category("shell_factory",
+            GPItems.SHELL_FACTORY_ITEM.get());
 
     private static EmiRecipeCategory category(String path, Item icon) {
         return new EmiRecipeCategory(
@@ -60,6 +63,8 @@ public final class GPEmiPlugin implements EmiPlugin {
                 GPItems.ADVANCED_REACTOR_ITEM.get());
         addPage(registry, VACUUM_CATEGORY, GPRecipeTypes.VACUUM_COOLING.get(), registries,
                 GPItems.VACUUM_COOLER_ITEM.get());
+        addPage(registry, SHELL_FACTORY_CATEGORY, GPRecipeTypes.SHELL_FACTORY.get(), registries,
+                GPItems.SHELL_FACTORY_ITEM.get());
 
         // 结构预览页：侧栏独立分类，催化剂仍是各自主机。
         registry.addDragDropHandler(GPJizhiStaffScreen.class,
@@ -76,6 +81,9 @@ public final class GPEmiPlugin implements EmiPlugin {
         addStructurePage(registry, "vacuum_cooler",
                 "gui.goldenparadigm.structure.vacuum_cooler",
                 GPItems.VACUUM_COOLER_ITEM.get());
+        addStructurePage(registry, "shell_factory",
+                "gui.goldenparadigm.structure.shell_factory",
+                GPItems.SHELL_FACTORY_ITEM.get());
         for (GPStructurePageSource source : GPValkyrieBridge.pageSources()) {
             registry.addRecipe(new GPStructureEmiRecipe(source));
         }
@@ -94,11 +102,15 @@ public final class GPEmiPlugin implements EmiPlugin {
         addInfoPage(registry, "vacuum_cooler",
                 GPItems.VACUUM_COOLER_ITEM.get(),
                 "block.goldenparadigm.vacuum_cooler_controller");
+        addInfoPage(registry, "shell_factory",
+                GPItems.SHELL_FACTORY_ITEM.get(),
+                "block.goldenparadigm.shell_factory_controller");
 
         // EMI 按屏幕类精确匹配 bounds provider，三个窗口各登记一次。
         registry.addScreenBoundsProvider(GPBasicChemicalReactorScreen.class, GPEmiPlugin::kettleBounds);
         registry.addScreenBoundsProvider(GPAdvancedReactorScreen.class, GPEmiPlugin::kettleBounds);
         registry.addScreenBoundsProvider(GPVacuumCoolerScreen.class, GPEmiPlugin::kettleBounds);
+        registry.addScreenBoundsProvider(GPShellFactoryScreen.class, GPEmiPlugin::kettleBounds);
         registry.addScreenBoundsProvider(GPJizhiStaffScreen.class, screen -> new Bounds(
                 screen.panelLeft(), screen.panelTop(),
                 screen.panelWidth(), screen.panelHeight()));

@@ -28,6 +28,10 @@ public final class GPRecipeTypes {
             TYPES.register("vacuum_cooling", () -> RecipeType.simple(
                     ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID, "vacuum_cooling")));
 
+    public static final DeferredHolder<RecipeType<?>, RecipeType<GPRecipe>> SHELL_FACTORY =
+            TYPES.register("shell_factory", () -> RecipeType.simple(
+                    ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID, "shell_factory")));
+
     private GPRecipeTypes() {
     }
 

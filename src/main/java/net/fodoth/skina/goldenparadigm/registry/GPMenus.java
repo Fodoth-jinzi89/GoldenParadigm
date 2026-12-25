@@ -35,6 +35,12 @@ public final class GPMenus {
                             GPMultiblockMenu.create(vacuumMenuType(), containerId, inventory,
                                     data.readBlockPos())));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<GPMultiblockMenu>> SHELL_FACTORY =
+            MENU_TYPES.register("shell_factory", () -> IMenuTypeExtension.create(
+                    (containerId, inventory, data) ->
+                            GPMultiblockMenu.create(shellFactoryMenuType(), containerId, inventory,
+                                    data.readBlockPos())));
+
     public static final DeferredHolder<MenuType<?>, MenuType<AbstractGPPortMenu>> PORT =
             MENU_TYPES.register("gt_port", () -> IMenuTypeExtension.create(
                     (id, inventory, data) -> new GPPortMenu(id, inventory,
@@ -46,6 +52,10 @@ public final class GPMenus {
 
     private static MenuType<?> vacuumMenuType() {
         return VACUUM_COOLER.get();
+    }
+
+    private static MenuType<?> shellFactoryMenuType() {
+        return SHELL_FACTORY.get();
     }
 
     private GPMenus() {

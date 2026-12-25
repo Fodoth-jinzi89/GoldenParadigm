@@ -1,0 +1,17 @@
+{
+  "type": "goldenparadigm:shell_factory",
+  "inputs": [
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 8
+    }
+  ],
+  "outputs": [
+    {
+      "item": "goldenparadigm:shell_lv",
+      "count": 1
+    }
+  ],
+  "processing_time": 16,
+  "energy_per_tick": 32
+}
