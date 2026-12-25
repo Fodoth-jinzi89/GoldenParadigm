@@ -502,7 +502,8 @@ public final class GPStructureSceneRenderer {
         private LevelLightEngine lightEngine;
 
         private PreviewLevel(GPStructureModel model) {
-            for (Cell cell : model.cells()) {
+            // 切片预览只画一层，但 CTM 仍要按整机判断邻居，贴图连接才不会跳变。
+            for (Cell cell : model.allCells()) {
                 this.cells.put(cell.pos(), cell.state());
             }
         }

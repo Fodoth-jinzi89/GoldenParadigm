@@ -8,7 +8,7 @@ import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureCandidate
 import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureEmiRecipe;
 import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureResetButton;
 import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureScene;
-import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureTierSlider;
+import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureSlider;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -91,7 +91,7 @@ public abstract class GPReactionScrollMixin {
                 }
             }
             for (Widget widget : group.widgets) {
-                if (widget instanceof GPStructureTierSlider slider
+                if (widget instanceof GPStructureSlider slider
                         && slider.mouseScrolled((int) structural[0], (int) structural[1],
                         amount)) {
                     cir.setReturnValue(true);
@@ -162,7 +162,7 @@ public abstract class GPReactionScrollMixin {
                     cir.setReturnValue(true);
                     return;
                 }
-                if (widget instanceof GPStructureTierSlider slider
+                if (widget instanceof GPStructureSlider slider
                         && slider.pickAt(localX, localY)) {
                     cir.setReturnValue(true);
                     return;
@@ -190,7 +190,7 @@ public abstract class GPReactionScrollMixin {
                     cir.setReturnValue(true);
                     return;
                 }
-                if (widget instanceof GPStructureTierSlider slider
+                if (widget instanceof GPStructureSlider slider
                         && slider.pickAt((int) localX, (int) localY)) {
                     cir.setReturnValue(true);
                     return;

@@ -652,30 +652,63 @@ final class GPStructureJeiWidgets {
         }
     }
 
-    /** 底部等级滑条；只有两级结构时才出现。 */
+    /** 底部滑条：层数（含最左「全部」）与等级（多等级才出现）共用。 */
     static final class Slider implements IRecipeWidget {
 
         private static final int TRACK_HEIGHT = 9;
         private static final int BORDER = 1;
         private static final int MIN_THUMB = 8;
         private static final int LABEL_GAP = 3;
-        private static final int TEXT_COLOUR = 0xFF404040;
+        private static final int LABEL_COLOUR = 0xFF404040;
+        private static final int CENTER_COLOUR = 0xFFFFFFFF;
 
         private final GPStructureJeiRecipe recipe;
+        private final boolean layer;
 
-        Slider(GPStructureJeiRecipe recipe) {
+        Slider(GPStructureJeiRecipe recipe, boolean layer) {
             this.recipe = recipe;
+            this.layer = layer;
         }
 
         @Override
         public @NotNull ScreenPosition getPosition() {
-            return new ScreenPosition(GPStructureJeiRecipe.SLIDER_X,
-                    GPStructureJeiRecipe.SLIDER_Y);
+            return new ScreenPosition(GPStructureJeiRecipe.SLIDER_X, rowY());
+        }
+
+        private int rowY() {
+            return this.layer ? GPStructureJeiRecipe.SLIDER_Y
+                    : GPStructureJeiRecipe.TIER_SLIDER_Y;
+        }
+
+        private int value() {
+            return this.layer ? this.recipe.layer() : this.recipe.tier();
+        }
+
+        private int count() {
+            int count = this.layer ? this.recipe.layerCount() : this.recipe.tierCount();
+            return Math.max(1, count);
+        }
+
+        private int minValue() {
+            return this.layer ? 0 : 1;
+        }
+
+        private int maxValue() {
+            return count();
         }
 
         private Component label() {
-            return Component.translatable("gui.goldenparadigm.structure.tier",
-                    this.recipe.tier(), this.recipe.tierCount());
+            return Component.translatable(this.layer
+                    ? "gui.goldenparadigm.structure.layer"
+                    : "gui.goldenparadigm.structure.tier");
+        }
+
+        private Component valueLabel() {
+            if (this.layer && value() == 0) {
+                return Component.translatable("gui.goldenparadigm.structure.layer.all");
+            }
+            return Component.translatable("gui.goldenparadigm.structure.value",
+                    value(), count());
         }
 
         private int labelWidth() {
@@ -715,21 +748,28 @@ final class GPStructureJeiWidgets {
 
             int innerLeft = left + BORDER;
             int innerWidth = trackWidth() - BORDER * 2;
-            int tiers = Math.max(1, this.recipe.tierCount());
-            int thumb = Math.max(MIN_THUMB, innerWidth / tiers);
+            int options = maxValue() - minValue() + 1;
+            int thumb = Math.max(MIN_THUMB, innerWidth / Math.max(1, options));
             int travel = innerWidth - thumb;
-            int steps = Math.max(1, tiers - 1);
-            int offset = Math.round(travel * (this.recipe.tier() - 1) / (float) steps);
+            int span = Math.max(1, maxValue() - minValue());
+            int offset = Math.round(travel * (value() - minValue()) / (float) span);
             graphics.fill(innerLeft + offset, top + BORDER + 1,
                     innerLeft + offset + thumb, bottom - BORDER - 1, 0xFFC6C6C6);
 
-            graphics.drawString(Minecraft.getInstance().font, label(), 0,
-                    top + (TRACK_HEIGHT - 8) / 2, TEXT_COLOUR, false);
+            var font = Minecraft.getInstance().font;
+            graphics.drawString(font, label(), 0,
+                    top + (TRACK_HEIGHT - 8) / 2, LABEL_COLOUR, false);
+            Component center = valueLabel();
+            graphics.drawString(font, center, left + (trackWidth() - font.width(center)) / 2,
+                    top + (TRACK_HEIGHT - 8) / 2, CENTER_COLOUR, true);
         }
 
         boolean clicked(int pageX, int pageY) {
-            return pickAt(pageX - GPStructureJeiRecipe.SLIDER_X,
-                    pageY - GPStructureJeiRecipe.SLIDER_Y);
+            return pickAtPage(pageX, pageY);
+        }
+
+        boolean pickAtPage(int pageX, int pageY) {
+            return pickAt(pageX - GPStructureJeiRecipe.SLIDER_X, pageY - rowY());
         }
 
         boolean pickAt(int x, int y) {
@@ -739,12 +779,11 @@ final class GPStructureJeiWidgets {
             int innerLeft = trackLeft() + BORDER;
             int innerWidth = Math.max(1, trackWidth() - BORDER * 2);
             double progress = (x - innerLeft) / (double) innerWidth;
-            int steps = Math.max(1, this.recipe.tierCount() - 1);
-            int wanted = 1 + (int) Math.round(Math.clamp(progress, 0.0, 1.0) * steps);
-            wanted = Mth.clamp(wanted, 1, this.recipe.tierCount());
-            if (wanted != this.recipe.tier()) {
-                this.recipe.setTier(wanted);
-            }
+            int span = Math.max(1, maxValue() - minValue());
+            int wanted = minValue()
+                    + (int) Math.round(Math.clamp(progress, 0.0, 1.0) * span);
+            wanted = Mth.clamp(wanted, minValue(), maxValue());
+            apply(wanted);
             return true;
         }
 
@@ -753,16 +792,25 @@ final class GPStructureJeiWidgets {
                 return false;
             }
             int x = pageX - GPStructureJeiRecipe.SLIDER_X;
-            int y = pageY - GPStructureJeiRecipe.SLIDER_Y;
+            int y = pageY - rowY();
             if (!trackContains(x, y)) {
                 return false;
             }
-            int wanted = Mth.clamp(this.recipe.tier() - (int) Math.signum(amount),
-                    1, this.recipe.tierCount());
-            if (wanted != this.recipe.tier()) {
+            int wanted = Mth.clamp(value() - (int) Math.signum(amount),
+                    minValue(), maxValue());
+            apply(wanted);
+            return true;
+        }
+
+        private void apply(int wanted) {
+            if (wanted == value()) {
+                return;
+            }
+            if (this.layer) {
+                this.recipe.setLayer(wanted);
+            } else {
                 this.recipe.setTier(wanted);
             }
-            return true;
         }
     }
 
@@ -830,16 +878,18 @@ final class GPStructureJeiWidgets {
         private final Scene scene;
         private final Candidates candidates;
         private final Materials materials;
+        private final Slider layerSlider;
         @Nullable
-        private final Slider slider;
+        private final Slider tierSlider;
         private final Reset reset;
 
         Input(Scene scene, Candidates candidates, Materials materials,
-              @Nullable Slider slider, Reset reset) {
+              Slider layerSlider, @Nullable Slider tierSlider, Reset reset) {
             this.scene = scene;
             this.candidates = candidates;
             this.materials = materials;
-            this.slider = slider;
+            this.layerSlider = layerSlider;
+            this.tierSlider = tierSlider;
             this.reset = reset;
         }
 
@@ -863,7 +913,10 @@ final class GPStructureJeiWidgets {
             if (sceneClicked(x, y, button)) {
                 return true;
             }
-            return this.slider != null && this.slider.clicked(x, y);
+            if (this.layerSlider.clicked(x, y)) {
+                return true;
+            }
+            return this.tierSlider != null && this.tierSlider.clicked(x, y);
         }
 
         @Override
@@ -874,9 +927,10 @@ final class GPStructureJeiWidgets {
             if (sceneDragged(x, y, button, dragX, dragY)) {
                 return true;
             }
-            if (this.slider != null && this.slider.pickAt(
-                    x - GPStructureJeiRecipe.SLIDER_X,
-                    y - GPStructureJeiRecipe.SLIDER_Y)) {
+            if (this.layerSlider.pickAtPage(x, y)) {
+                return true;
+            }
+            if (this.tierSlider != null && this.tierSlider.pickAtPage(x, y)) {
                 return true;
             }
             return this.materials.dragged(x, y);
@@ -893,7 +947,10 @@ final class GPStructureJeiWidgets {
             if (this.candidates.scrolled(x, y, scrollY)) {
                 return true;
             }
-            if (this.slider != null && this.slider.scrolled(x, y, scrollY)) {
+            if (this.layerSlider.scrolled(x, y, scrollY)) {
+                return true;
+            }
+            if (this.tierSlider != null && this.tierSlider.scrolled(x, y, scrollY)) {
                 return true;
             }
             if (sceneScrolled(x, y, scrollY)) {

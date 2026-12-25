@@ -44,6 +44,8 @@ public final class GPStructureEmiRecipe implements EmiRecipe {
     public static final int GRID_Y = TITLE_HEIGHT + SCENE_HEIGHT + GAP;
     public static final int HEIGHT = GRID_Y + GRID_HEIGHT;
     private static final int SLIDER_GAP = 4;
+    private static final int SLIDER_HEIGHT = 9;
+    private static final int SLIDER_ROW_HEIGHT = 12;
 
     @Nullable
     private static EmiRecipeCategory category;
@@ -62,10 +64,13 @@ public final class GPStructureEmiRecipe implements EmiRecipe {
     private final int tierCount;
     private final GPStructureScene scene;
     private final GPStructureCandidateColumn candidates;
-    private final GPStructureTierSlider slider;
+    private final GPStructureSlider layerSlider;
+    private final GPStructureSlider tierSlider;
     private GPReactionPagedGrid grid;
 
     private int tier = 1;
+    /** 0 表示显示整个结构；1 起为从下往上的层号。 */
+    private int layer;
     /** 每个等级下玩家换过的机壳/仓室，页面复用后要重新套上。 */
     private final Map<Integer, Map<BlockPos, Block>> casingEdits = new HashMap<>();
     @Nullable
@@ -88,9 +93,13 @@ public final class GPStructureEmiRecipe implements EmiRecipe {
         this.candidates = new GPStructureCandidateColumn(SCENE_WIDTH, TITLE_HEIGHT, SCENE_HEIGHT);
         this.candidates.setFlat(source.flatCandidates());
         int sliderX = 3 * 18 + 2 + 10 + SLIDER_GAP;
+        int sliderWidth = WIDTH - sliderX - 4;
         // 轨道顶端和左侧材料格的滑条顶端对齐：控件本身只有一条轨道那么高。
-        this.slider = new GPStructureTierSlider(sliderX, GRID_Y,
-                WIDTH - sliderX - 4, 9, this.tierCount);
+        this.layerSlider = new GPStructureSlider(sliderX, GRID_Y, sliderWidth, SLIDER_HEIGHT,
+                "gui.goldenparadigm.structure.layer", 1, true);
+        this.tierSlider = new GPStructureSlider(sliderX, GRID_Y + SLIDER_ROW_HEIGHT,
+                sliderWidth, SLIDER_HEIGHT,
+                "gui.goldenparadigm.structure.tier", this.tierCount, false);
     }
 
     @Override
@@ -169,14 +178,23 @@ public final class GPStructureEmiRecipe implements EmiRecipe {
                 widgets);
         widgets.add(this.grid);
 
+        this.layerSlider.setCount(layerCount());
+        this.layerSlider.setValue(this.layer);
+        this.layerSlider.onChanged(value -> {
+            this.layer = value;
+            applyLayerFilter();
+            refreshGrid();
+        });
+        widgets.add(this.layerSlider);
+
         if (this.tierCount > 1) {
-            this.slider.setTier(this.tier);
-            this.slider.onChanged(value -> {
+            this.tierSlider.setValue(this.tier);
+            this.tierSlider.onChanged(value -> {
                 this.tier = value;
                 applyReset();
                 refreshGrid();
             });
-            widgets.add(this.slider);
+            widgets.add(this.tierSlider);
         }
 
         widgets.add(new GPStructureResetButton(WIDTH - 16, HEIGHT - 15, () -> {
@@ -189,7 +207,20 @@ public final class GPStructureEmiRecipe implements EmiRecipe {
     /** 和切页同一个入口：重建模型、重置视角/选中/候选栏。 */
     private void applyReset() {
         this.model = buildModel(this.tier);
+        this.layerSlider.setCount(layerCount());
+        this.layerSlider.setValue(this.layer);
         this.scene.setModel(this.model, this.source.titleKey());
+        this.selectedPos = null;
+        this.candidates.clear();
+    }
+
+    /** 切层只过滤可见格子，不重建模型，也不复位相机。 */
+    private void applyLayerFilter() {
+        GPStructureModel current = this.scene.model();
+        if (current != null) {
+            current.setVisibleLayer(this.layer == 0 ? null : this.layer);
+        }
+        this.scene.clearSelection();
         this.selectedPos = null;
         this.candidates.clear();
     }
@@ -209,7 +240,16 @@ public final class GPStructureEmiRecipe implements EmiRecipe {
                 edits.forEach(built::replace);
             }
         }
+        if (built != null) {
+            this.layer = Math.max(0, Math.min(this.layer, built.height()));
+            built.setVisibleLayer(this.layer == 0 ? null : this.layer);
+        }
         return built;
+    }
+
+    private int layerCount() {
+        GPStructureModel current = model();
+        return current == null ? 0 : current.height();
     }
 
     private GPStructureModel model() {

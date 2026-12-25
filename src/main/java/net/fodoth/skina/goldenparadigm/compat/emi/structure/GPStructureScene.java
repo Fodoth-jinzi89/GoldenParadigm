@@ -70,6 +70,10 @@ public class GPStructureScene extends Widget {
         return this.model != null && this.model.replace(pos, block);
     }
 
+    public void clearSelection() {
+        this.selected = null;
+    }
+
     @Override
     public Bounds getBounds() {
         return new Bounds(this.x, this.y, this.width, this.height);

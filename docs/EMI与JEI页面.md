@@ -232,16 +232,23 @@ addInfoPage(registry, "vacuum_cooler",
 
 | 类 | 作用 |
 |---|---|
-| `compat/emi/structure/GPStructureEmiRecipe` | 整页：标题 + 场景 + 材料网格 + 候选栏 + 等级滑条 + 重设按钮 |
+| `compat/emi/structure/GPStructureEmiRecipe` | 整页：标题 + 场景 + 材料网格 + 候选栏 + 层数/等级滑条 + 重设按钮 |
 | `compat/emi/structure/GPStructureScene` | 场景组件：相机、悬停/选中、点击拾取；绘制与拾取委托给渲染器 |
 | `compat/emi/structure/GPStructureSceneRenderer` | 正交相机 + 离屏 framebuffer 的体素绘制（EMI 与 JEI **共用**） |
 | `compat/emi/structure/GPStructureModel` | 结构在世界坐标里的方块表 + 材料统计（两侧共用） |
 | `compat/emi/structure/GPStructureCandidateColumn` | 右侧两级候选栏（机壳 / 端口家族 → 具体端口） |
-| `compat/emi/structure/GPStructureTierSlider` | 底部等级滑条（`gui.goldenparadigm.structure.tier`） |
+| `compat/emi/structure/GPStructureSlider` | 底部滑条（`gui.goldenparadigm.structure.layer` 层数与 `gui.goldenparadigm.structure.tier` 等级共用） |
 | `compat/emi/structure/GPStructureResetButton` | 右下角 12×12「R」按钮（`gui.goldenparadigm.structure.reset`） |
 
 页面几何（与 JEI 结构页**逐项相同**）：`WIDTH=180`、`TITLE_HEIGHT=12`、`SCENE_WIDTH=160`、
 `SCENE_HEIGHT=128`、`GAP=2`、`GRID_HEIGHT=54`、`GRID_Y=142`、`HEIGHT=196`。
+
+滑条布局：
+
+- 第一行是“层数”（每个多方块都有；最左档为「全部」，往右依次为从下往上的第 1、2、3… 层，
+  显示一个水平切片，左侧材料表随之只统计这一层）。
+- 第二行是“等级”（仅 `tierCount() > 1` 时出现）。
+- 两行都是左侧标签、右侧轨道占满剩余宽度；当前值（`1/2`、`1/5` 或「全部」）居中画在轨道上。
 
 ### 4.2 数据从哪来
 
@@ -256,10 +263,12 @@ addInfoPage(registry, "vacuum_cooler",
   空白墙；
 - `candidatesAt(pos)` → `GPStructureCandidates.forKey(key)`，决定这一格能被换成什么；
 - `replace(pos, block)` 只接受该格候选里的方块，成功才重算 `ingredients()`；
+- `setVisibleLayer(layer)` 只过滤 `cells()` 与材料统计的输入，`width/height/depth` 保持不变，
+  所以切层时相机取景不跳；外部 `allCells()` 仍供 CTM 邻居判定使用；
 - `ingredients()` 排序：主机最前 → 玩家自选的仓室最后 → 其余按数量降序。
 
 页面用 `GPReactionPagedGrid` 摆材料（`ingredientsNow()` + `entries()`，后者把每项包成
-`GPRecipeStack.item(...)`），`setContents` 在换块/换等级/重设时刷新。
+`GPRecipeStack.item(...)`），`setContents` 在换块/换层/换等级/重设时刷新。
 
 ### 4.3 候选栏的两级行为
 
@@ -378,8 +387,8 @@ public static ItemStack icon() { return new ItemStack(GPItems.PROJECTOR.get()); 
 | 类 | 作用 |
 |---|---|
 | `compat/jei/structure/GPStructureJeiCategory` | `IRecipeCategory<GPStructureJeiRecipe>`，`TYPE = RecipeType.create(GoldenParadigm.MODID, "structure", GPStructureJeiRecipe.class)` |
-| `compat/jei/structure/GPStructureJeiRecipe` | 页面状态：等级、`casingEdits`、选中格、相机；几何常量与 EMI 页逐项相同 |
-| `compat/jei/structure/GPStructureJeiWidgets` | `Scene` / `Candidates` / `Materials` / `Slider` / `Reset` / `Input`（页级 `IJeiGuiEventListener`） |
+| `compat/jei/structure/GPStructureJeiRecipe` | 页面状态：层数、等级、`casingEdits`、选中格、相机；几何常量与 EMI 页逐项相同 |
+| `compat/jei/structure/GPStructureJeiWidgets` | `Scene` / `Candidates` / `Materials` / `Slider`（层数与等级共用） / `Reset` / `Input`（页级 `IJeiGuiEventListener`） |
 | `compat/jei/structure/GPStructureJeiLookup` | 自绘物品的 R/U 跳转：按 JEI 键位映射构造 `IFocus` 调 `getRecipesGui().show(...)` |
 
 它与 EMI 结构页共用 `GPStructureModel` 与 `GPStructureSceneRenderer`，所以两边画出来的结构完全一致。
@@ -595,7 +604,7 @@ JEI 每台机器一个 `GPStructureJeiCategory` 的 `RecipeType`，`GPJeiPlugin.
 | `compat/emi/structure/GPStructureSceneRenderer.java` | 正交相机 + 体素绘制（两侧共用） |
 | `compat/emi/structure/GPStructureModel.java` | 结构方块表与材料统计（`SHELL_ID = goldenparadigm:shell_pe`） |
 | `compat/emi/structure/GPStructureCandidateColumn.java` | 两级候选栏（`FAMILY_KINDS` 写死家族顺序） |
-| `compat/emi/structure/GPStructureTierSlider.java` | 等级滑条 |
+| `compat/emi/structure/GPStructureSlider.java` | 层数与等级共用的滑条（标签在左、数值居中） |
 | `compat/emi/structure/GPStructureResetButton.java` | 重设按钮 |
 
 ### JEI

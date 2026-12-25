@@ -26,6 +26,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -47,9 +48,13 @@ public final class GPStructureModel {
     private final int width;
     private final int height;
     private final int depth;
+    private List<Cell> visibleCells;
     private List<Ingredient> ingredients;
     /** 玩家在预览里换过的位置；它们的方块在材料表里排最后。 */
     private final Set<BlockPos> chosen = new HashSet<>();
+    /** 预览只看某一层时为 1 起始的层号；null 表示显示整个结构。 */
+    @Nullable
+    private Integer visibleLayer;
 
     /** 标签格默认画的机壳；具体选哪个由标签里第一个非端口成员决定。 */
     private static final TagKey<Block> PORTS = TagKey.create(Registries.BLOCK,
@@ -62,7 +67,7 @@ public final class GPStructureModel {
         this.width = width;
         this.height = height;
         this.depth = depth;
-        this.ingredients = tally(cells, controller, this.chosen);
+        refreshVisible();
     }
 
     /** 从外部多方块（如 ValkyrieLib）的格子直接建模型；控制器必须也在格子里。 */
@@ -162,13 +167,50 @@ public final class GPStructureModel {
                     replacedState(cell.state(), block.defaultBlockState()),
                     cell.candidates()));
             this.chosen.add(pos);
-            this.ingredients = tally(this.cells, this.controller, this.chosen);
+            refreshVisible();
             return true;
         }
         return false;
     }
 
+    /** 预览只显示从下往上第 {@code layer} 层（1 起始）；null 恢复整个结构。 */
+    public void setVisibleLayer(@Nullable Integer layer) {
+        Integer next = layer == null || layer < 1 || layer > this.height ? null : layer;
+        if (Objects.equals(next, this.visibleLayer)) {
+            return;
+        }
+        this.visibleLayer = next;
+        refreshVisible();
+    }
+
+    @Nullable
+    public Integer visibleLayer() {
+        return this.visibleLayer;
+    }
+
+    private void refreshVisible() {
+        if (this.visibleLayer == null) {
+            this.visibleCells = this.cells;
+        } else {
+            int layerY = this.visibleLayer - 1;
+            List<Cell> filtered = new ArrayList<>();
+            for (Cell cell : this.cells) {
+                if (cell.pos().getY() == layerY) {
+                    filtered.add(cell);
+                }
+            }
+            this.visibleCells = filtered;
+        }
+        this.ingredients = tally(this.visibleCells, this.controller, this.chosen);
+    }
+
+    /** 当前可见（整机或某一层）的格子。 */
     public List<Cell> cells() {
+        return this.visibleCells;
+    }
+
+    /** 整机的全部格子，不受层过滤影响；用于 CTM 邻居判定与候选查询。 */
+    public List<Cell> allCells() {
         return this.cells;
     }
 

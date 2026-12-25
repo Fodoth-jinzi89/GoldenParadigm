@@ -46,6 +46,8 @@ public final class GPStructureJeiRecipe {
 
     public static final int SLIDER_X = 3 * 18 + 2 + 10 + 4;
     public static final int SLIDER_Y = GRID_Y;
+    public static final int SLIDER_ROW_HEIGHT = 12;
+    public static final int TIER_SLIDER_Y = SLIDER_Y + SLIDER_ROW_HEIGHT;
     public static final int SLIDER_WIDTH = WIDTH - SLIDER_X - 4;
     public static final int SLIDER_HEIGHT = 9;
 
@@ -68,6 +70,8 @@ public final class GPStructureJeiRecipe {
 
     private int tier = 1;
     private int tierCount = 1;
+    /** 0 表示显示整个结构；1 起为从下往上的层号。 */
+    private int layer;
     @Nullable
     private GPStructureModel model;
     @Nullable
@@ -112,6 +116,25 @@ public final class GPStructureJeiRecipe {
     public void setTier(int tier) {
         this.tier = Math.max(1, Math.min(tier, tierCount()));
         openPage();
+    }
+
+    public int layer() {
+        return this.layer;
+    }
+
+    public int layerCount() {
+        GPStructureModel current = model();
+        return current == null ? 0 : current.height();
+    }
+
+    /** 切层只过滤可见格子，不清空相机；选中的格子可能不在这一层，统一清掉。 */
+    public void setLayer(int layer) {
+        this.layer = Math.max(0, Math.min(layer, layerCount()));
+        GPStructureModel current = model();
+        if (current != null) {
+            current.setVisibleLayer(this.layer == 0 ? null : this.layer);
+        }
+        this.selected = null;
     }
 
     /**
@@ -189,6 +212,10 @@ public final class GPStructureJeiRecipe {
         Map<BlockPos, Block> edits = this.casingEdits.get(tier);
         if (built != null && edits != null) {
             edits.forEach(built::replace);
+        }
+        if (built != null) {
+            this.layer = Math.max(0, Math.min(this.layer, built.height()));
+            built.setVisibleLayer(this.layer == 0 ? null : this.layer);
         }
         return built;
     }

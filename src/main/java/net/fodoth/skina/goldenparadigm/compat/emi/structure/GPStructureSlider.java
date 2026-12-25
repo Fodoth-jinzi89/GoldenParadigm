@@ -10,15 +10,19 @@ import net.minecraft.util.Mth;
 import java.util.function.IntConsumer;
 
 /**
- * 结构页底部的等级滑条，与左侧材料网格的滚动条同一套双色：亮边框、暗槽、浅色滑块。
+ * 结构页底部的滑条（层数与等级共用）。
+ *
+ * <p>标签在左，轨道占满剩余宽度，数值居中显示在轨道上；与左侧材料网格的滚动条同一套双色：
+ * 亮边框、暗槽、浅色滑块。层数滑条最左侧多一个「全部」档。</p>
  */
-public class GPStructureTierSlider extends Widget {
+public class GPStructureSlider extends Widget {
 
     private static final int TRACK_HEIGHT = 9;
     private static final int BORDER = 1;
     private static final int MIN_THUMB = 8;
     private static final int LABEL_GAP = 3;
-    private static final int TEXT_COLOUR = 0xFF404040;
+    private static final int LABEL_COLOUR = 0xFF404040;
+    private static final int CENTER_COLOUR = 0xFFFFFFFF;
 
     private static final int TRACK_BORDER_COLOUR = 0xFF8B8B8B;
     private static final int TRACK_COLOUR = 0xFF373737;
@@ -28,26 +32,52 @@ public class GPStructureTierSlider extends Widget {
     private final int y;
     private final int width;
     private final int height;
-    private final int tierCount;
+    private final String labelKey;
+    private final boolean allOption;
 
-    private int tier = 1;
+    private int count;
+    private int value;
     private IntConsumer listener = value -> {
     };
 
-    public GPStructureTierSlider(int x, int y, int width, int height, int tierCount) {
+    /**
+     * @param allOption 为 true 时最左档是 0（层数的「全部」），否则档位从 1 开始（等级）
+     */
+    public GPStructureSlider(int x, int y, int width, int height, String labelKey,
+                             int count, boolean allOption) {
         this.x = x;
         this.y = y;
         this.width = width;
         this.height = height;
-        this.tierCount = Math.max(1, tierCount);
+        this.labelKey = labelKey;
+        this.allOption = allOption;
+        this.count = Math.max(1, count);
+        this.value = minValue();
     }
 
     public void onChanged(IntConsumer listener) {
         this.listener = listener;
     }
 
-    public void setTier(int tier) {
-        this.tier = Mth.clamp(tier, 1, this.tierCount);
+    public void setCount(int count) {
+        this.count = Math.max(1, count);
+        this.value = Mth.clamp(this.value, minValue(), maxValue());
+    }
+
+    public void setValue(int value) {
+        this.value = Mth.clamp(value, minValue(), maxValue());
+    }
+
+    public int value() {
+        return this.value;
+    }
+
+    private int minValue() {
+        return this.allOption ? 0 : 1;
+    }
+
+    private int maxValue() {
+        return this.count;
     }
 
     @Override
@@ -56,8 +86,15 @@ public class GPStructureTierSlider extends Widget {
     }
 
     private Component label() {
-        return Component.translatable("gui.goldenparadigm.structure.tier", this.tier,
-                this.tierCount);
+        return Component.translatable(this.labelKey);
+    }
+
+    private Component valueLabel() {
+        if (this.allOption && this.value == 0) {
+            return Component.translatable("gui.goldenparadigm.structure.layer.all");
+        }
+        return Component.translatable("gui.goldenparadigm.structure.value",
+                this.value, this.count);
     }
 
     private int labelWidth() {
@@ -84,16 +121,17 @@ public class GPStructureTierSlider extends Widget {
                 && mouseY >= top && mouseY < top + TRACK_HEIGHT;
     }
 
-    /** 滚轮在轨道上时逐级切换。 */
+    /** 滚轮在轨道上时逐档切换。 */
     public boolean mouseScrolled(int mouseX, int mouseY, double amount) {
         if (amount == 0.0 || !trackContains(mouseX, mouseY)) {
             return false;
         }
-        int wanted = Mth.clamp(this.tier - (int) Math.signum(amount), 1, this.tierCount);
-        if (wanted == this.tier) {
+        int wanted = Mth.clamp(this.value - (int) Math.signum(amount),
+                minValue(), maxValue());
+        if (wanted == this.value) {
             return true;
         }
-        this.tier = wanted;
+        this.value = wanted;
         this.listener.accept(wanted);
         return true;
     }
@@ -112,15 +150,20 @@ public class GPStructureTierSlider extends Widget {
 
         int innerLeft = left + BORDER;
         int innerWidth = trackWidth() - BORDER * 2;
-        int thumb = Math.max(MIN_THUMB, innerWidth / Math.max(1, this.tierCount));
+        int options = maxValue() - minValue() + 1;
+        int thumb = Math.max(MIN_THUMB, innerWidth / Math.max(1, options));
         int travel = innerWidth - thumb;
-        int steps = Math.max(1, this.tierCount - 1);
-        int offset = Math.round(travel * (this.tier - 1) / (float) steps);
+        int span = Math.max(1, maxValue() - minValue());
+        int offset = Math.round(travel * (this.value - minValue()) / (float) span);
         graphics.fill(innerLeft + offset, top + BORDER + 1,
                 innerLeft + offset + thumb, bottom - BORDER - 1, MARKER_COLOUR);
 
-        graphics.drawString(Minecraft.getInstance().font, label(), this.x,
-                top + (TRACK_HEIGHT - 8) / 2, TEXT_COLOUR, false);
+        var font = Minecraft.getInstance().font;
+        graphics.drawString(font, label(), this.x,
+                top + (TRACK_HEIGHT - 8) / 2, LABEL_COLOUR, false);
+        Component center = valueLabel();
+        graphics.drawString(font, center, left + (trackWidth() - font.width(center)) / 2,
+                top + (TRACK_HEIGHT - 8) / 2, CENTER_COLOUR, true);
     }
 
     public boolean pickAt(int mouseX, int mouseY) {
@@ -130,13 +173,14 @@ public class GPStructureTierSlider extends Widget {
         int innerLeft = trackLeft() + BORDER;
         int innerWidth = Math.max(1, trackWidth() - BORDER * 2);
         double progress = (mouseX - innerLeft) / (double) innerWidth;
-        int steps = Math.max(1, this.tierCount - 1);
-        int wanted = 1 + (int) Math.round(Math.clamp(progress, 0.0, 1.0) * steps);
-        wanted = Mth.clamp(wanted, 1, this.tierCount);
-        if (wanted == this.tier) {
+        int span = Math.max(1, maxValue() - minValue());
+        int wanted = minValue()
+                + (int) Math.round(Math.clamp(progress, 0.0, 1.0) * span);
+        wanted = Mth.clamp(wanted, minValue(), maxValue());
+        if (wanted == this.value) {
             return true;
         }
-        this.tier = wanted;
+        this.value = wanted;
         this.listener.accept(wanted);
         return true;
     }

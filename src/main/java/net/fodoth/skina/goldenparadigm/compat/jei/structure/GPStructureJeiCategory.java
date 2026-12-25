@@ -102,18 +102,21 @@ public final class GPStructureJeiCategory implements IRecipeCategory<GPStructure
         var candidates = new GPStructureJeiWidgets.Candidates(recipe);
         var materials = new GPStructureJeiWidgets.Materials(recipe);
         var reset = new GPStructureJeiWidgets.Reset(recipe);
-        var slider = recipe.tierCount() > 1
-                ? new GPStructureJeiWidgets.Slider(recipe) : null;
+        var layerSlider = new GPStructureJeiWidgets.Slider(recipe, true);
+        var tierSlider = recipe.tierCount() > 1
+                ? new GPStructureJeiWidgets.Slider(recipe, false) : null;
 
         builder.addWidget(scene);
         builder.addWidget(candidates);
         builder.addWidget(materials);
-        if (slider != null) {
-            builder.addWidget(slider);
+        builder.addWidget(layerSlider);
+        if (tierSlider != null) {
+            builder.addWidget(tierSlider);
         }
         builder.addWidget(reset);
         builder.addGuiEventListener(
-                new GPStructureJeiWidgets.Input(scene, candidates, materials, slider, reset));
+                new GPStructureJeiWidgets.Input(scene, candidates, materials,
+                        layerSlider, tierSlider, reset));
     }
 
     @Override
