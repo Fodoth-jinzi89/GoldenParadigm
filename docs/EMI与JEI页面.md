@@ -81,7 +81,7 @@ private static boolean hasEmi() {
 | `impl/client/gui/port/AbstractGPPortImplScreen` 构造器同样调用 `GPEmiStackBinding.install()` | 端口窗口的存储网格也走 `GPStackCell` |
 | `impl/client/gui/GPEmiStackBinding` | `ModList` 判断 `emi` → `GPStackCell.setIngredientResolver((stack, registries) -> EmiIngredientView.of(GPEmiStacks.toEmiIngredient(stack, registries)))`；幂等，失败（`LinkageError` / `RuntimeException`）时静默退回「只画物品」 |
 | `api/multiblock/gui/widget/GPStackCell` | API 层持有 `IGPStackIngredientResolver` 钩子，自己不 import `dev.emi` |
-| `mixin/emi/GPReactionScrollMixin`（`src/main/resources/goldenparadigm.mixins.json` 的 `client` 段） | EMI 只向组件转发 `mouseClicked` / `keyPressed`，没有滚轮与拖动钩子；这里把 `RecipeScreen.mouseScrolled` / `mouseClicked` / `mouseDragged` 转发给本模组的网格、场景、候选栏、滑条与重设按钮 |
+| `mixin/emi/GPReactionScrollMixin`（`src/main/resources/goldenparadigm.mixins.json` 的 `client` 段） | EMI 只向组件转发 `mouseClicked` / `keyPressed`，没有滚轮与拖动钩子；这里把 `RecipeScreen.mouseScrolled` / `mouseClicked` / `mouseDragged` 转发给本模组的网格、场景、候选栏、滑条与小按钮（重设 / 拷贝至投影仪） |
 
 ### 1.4 开发期的两个互斥 run
 
@@ -232,13 +232,13 @@ addInfoPage(registry, "vacuum_cooler",
 
 | 类 | 作用 |
 |---|---|
-| `compat/emi/structure/GPStructureEmiRecipe` | 整页：标题 + 场景 + 材料网格 + 候选栏 + 层数/等级滑条 + 重设按钮 |
+| `compat/emi/structure/GPStructureEmiRecipe` | 整页：标题 + 场景 + 材料网格 + 候选栏 + 层数/等级滑条 + 重设/拷贝按钮 |
 | `compat/emi/structure/GPStructureScene` | 场景组件：相机、悬停/选中、点击拾取；绘制与拾取委托给渲染器 |
 | `compat/emi/structure/GPStructureSceneRenderer` | 正交相机 + 离屏 framebuffer 的体素绘制（EMI 与 JEI **共用**） |
 | `compat/emi/structure/GPStructureModel` | 结构在世界坐标里的方块表 + 材料统计（两侧共用） |
 | `compat/emi/structure/GPStructureCandidateColumn` | 右侧两级候选栏（机壳 / 端口家族 → 具体端口） |
 | `compat/emi/structure/GPStructureSlider` | 底部滑条（`gui.goldenparadigm.structure.layer` 层数与 `gui.goldenparadigm.structure.tier` 等级共用） |
-| `compat/emi/structure/GPStructureResetButton` | 右下角 12×12「R」按钮（`gui.goldenparadigm.structure.reset`） |
+| `compat/emi/structure/GPStructureSmallButton` | 右下角 12×12 小按钮：「R」重设（`gui.goldenparadigm.structure.reset`）与左侧间隔 4px 的「C」拷贝至投影仪（`gui.goldenparadigm.structure.copy_to_projector`） |
 
 页面几何（与 JEI 结构页**逐项相同**）：`WIDTH=180`、`TITLE_HEIGHT=12`、`SCENE_WIDTH=160`、
 `SCENE_HEIGHT=128`、`GAP=2`、`GRID_HEIGHT=54`、`GRID_Y=142`、`HEIGHT=196`。
@@ -388,7 +388,7 @@ public static ItemStack icon() { return new ItemStack(GPItems.PROJECTOR.get()); 
 |---|---|
 | `compat/jei/structure/GPStructureJeiCategory` | `IRecipeCategory<GPStructureJeiRecipe>`，`TYPE = RecipeType.create(GoldenParadigm.MODID, "structure", GPStructureJeiRecipe.class)` |
 | `compat/jei/structure/GPStructureJeiRecipe` | 页面状态：层数、等级、`casingEdits`、选中格、相机；几何常量与 EMI 页逐项相同 |
-| `compat/jei/structure/GPStructureJeiWidgets` | `Scene` / `Candidates` / `Materials` / `Slider`（层数与等级共用） / `Reset` / `Input`（页级 `IJeiGuiEventListener`） |
+| `compat/jei/structure/GPStructureJeiWidgets` | `Scene` / `Candidates` / `Materials` / `Slider`（层数与等级共用） / `SmallButton`（重设 / 拷贝至投影仪） / `Input`（页级 `IJeiGuiEventListener`） |
 | `compat/jei/structure/GPStructureJeiLookup` | 自绘物品的 R/U 跳转：按 JEI 键位映射构造 `IFocus` 调 `getRecipesGui().show(...)` |
 
 它与 EMI 结构页共用 `GPStructureModel` 与 `GPStructureSceneRenderer`，所以两边画出来的结构完全一致。
@@ -605,7 +605,7 @@ JEI 每台机器一个 `GPStructureJeiCategory` 的 `RecipeType`，`GPJeiPlugin.
 | `compat/emi/structure/GPStructureModel.java` | 结构方块表与材料统计（`SHELL_ID = goldenparadigm:shell_pe`） |
 | `compat/emi/structure/GPStructureCandidateColumn.java` | 两级候选栏（`FAMILY_KINDS` 写死家族顺序） |
 | `compat/emi/structure/GPStructureSlider.java` | 层数与等级共用的滑条（标签在左、数值居中） |
-| `compat/emi/structure/GPStructureResetButton.java` | 重设按钮 |
+| `compat/emi/structure/GPStructureSmallButton.java` | 重设 / 拷贝至投影仪小按钮 |
 
 ### JEI
 
@@ -618,7 +618,7 @@ JEI 每台机器一个 `GPStructureJeiCategory` 的 `RecipeType`，`GPJeiPlugin.
 | `compat/jei/info/GPMultiblockInfoJeiCategory.java` | 说明页类别（一机一分类，机器图标 + 名称 + 正文） |
 | `compat/jei/structure/GPStructureJeiCategory.java` | 结构页类别（`TYPE = goldenparadigm:structure`） |
 | `compat/jei/structure/GPStructureJeiRecipe.java` | 结构页状态（等级、`casingEdits`、选中、相机；几何与 EMI 页相同） |
-| `compat/jei/structure/GPStructureJeiWidgets.java` | `Scene` / `Candidates` / `Materials` / `Slider` / `Reset` / `Input` |
+| `compat/jei/structure/GPStructureJeiWidgets.java` | `Scene` / `Candidates` / `Materials` / `Slider` / `SmallButton` / `Input` |
 | `compat/jei/structure/GPStructureJeiLookup.java` | 自绘物品的 R/U 跳转（`IJeiRuntime` + `IFocus`） |
 
 ### 注册、装配与混入

@@ -105,11 +105,12 @@ public class GPJizhiStaffItem extends DiggerItem {
         if (isEnabled(staff, Toggle.DESTROY)) {
             return destroyClicked(context, player);
         }
-        if (isEnabled(staff, Toggle.MULTI)) {
-            return extendPlane(context, player);
-        }
         ItemStack marked = markedStack(staff);
-        if (marked.isEmpty()) {
+        if (isEnabled(staff, Toggle.MULTI)) {
+            Item override = marked.getItem() instanceof BlockItem ? marked.getItem() : null;
+            return extendPlane(context, player, override);
+        }
+        if (marked.isEmpty() || !(marked.getItem() instanceof BlockItem)) {
             return InteractionResult.PASS;
         }
         BlockHitResult hit = new BlockHitResult(context.getClickLocation(),
@@ -195,12 +196,13 @@ public class GPJizhiStaffItem extends DiggerItem {
         }
     }
 
-    private static InteractionResult extendPlane(UseOnContext context, Player player) {
+    private static InteractionResult extendPlane(UseOnContext context, Player player,
+                                                 @Nullable Item overrideItem) {
         Level level = context.getLevel();
         BlockPos clickedPos = context.getClickedPos();
         Direction face = context.getClickedFace();
         BlockState clickedState = level.getBlockState(clickedPos);
-        Item item = clickedState.getBlock().asItem();
+        Item item = overrideItem != null ? overrideItem : clickedState.getBlock().asItem();
         if (item == Items.AIR || !(item instanceof BlockItem blockItem)) {
             return InteractionResult.PASS;
         }

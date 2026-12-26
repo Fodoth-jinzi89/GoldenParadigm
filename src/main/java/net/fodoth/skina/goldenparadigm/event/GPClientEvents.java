@@ -3,8 +3,11 @@ import net.fodoth.skina.goldenparadigm.compat.ftblibrary.client.GPNovelFtbCompat
 import net.fodoth.skina.goldenparadigm.impl.client.gui.port.GPPortScreens;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.tool.GPJizhiStaffScreen;
 import net.fodoth.skina.goldenparadigm.impl.client.keybind.GPKeyMappings;
+import net.fodoth.skina.goldenparadigm.impl.client.tool.GPJizhiStaffHistory;
 import net.fodoth.skina.goldenparadigm.impl.client.tool.GPJizhiStaffPreview;
 import net.fodoth.skina.goldenparadigm.impl.common.tool.GPJizhiStaffItem;
+import net.fodoth.skina.goldenparadigm.network.packet.C2SOpenJizhiStaffPacket;
+import net.fodoth.skina.goldenparadigm.network.packet.C2SSetToolMarkPacket;
 import net.fodoth.skina.goldenparadigm.registry.GPBlocks;
 import net.fodoth.skina.goldenparadigm.registry.GPItems;
 import net.fodoth.skina.goldenparadigm.registry.GPMenus;
@@ -20,12 +23,20 @@ import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPShellFactoryScreen
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPVacuumCoolerScreen;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortTier;
 import net.minecraft.client.Minecraft;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -38,6 +49,7 @@ import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.TextureAtlasStitchedEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -84,13 +96,51 @@ public final class GPClientEvents {
             }
             ItemStack mainHand = minecraft.player.getMainHandItem();
             if (mainHand.is(GPItems.JIZHI_STAFF.get())) {
-                minecraft.setScreen(new GPJizhiStaffScreen(InteractionHand.MAIN_HAND));
+                PacketDistributor.sendToServer(new C2SOpenJizhiStaffPacket(false));
                 continue;
             }
             ItemStack offHand = minecraft.player.getOffhandItem();
             if (offHand.is(GPItems.JIZHI_STAFF.get())) {
-                minecraft.setScreen(new GPJizhiStaffScreen(InteractionHand.OFF_HAND));
+                PacketDistributor.sendToServer(new C2SOpenJizhiStaffPacket(true));
             }
+        }
+    }
+
+    /** 手持建筑手杖时，原版选择方块键（中键）把准星所指方块设为放置对象。 */
+    @SubscribeEvent
+    public static void onClientTickPre(ClientTickEvent.Pre event) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || minecraft.screen != null || minecraft.level == null) {
+            return;
+        }
+        ItemStack mainHand = minecraft.player.getMainHandItem();
+        boolean mainStaff = mainHand.is(GPItems.JIZHI_STAFF.get());
+        ItemStack offHand = minecraft.player.getOffhandItem();
+        boolean offStaff = !mainStaff && offHand.is(GPItems.JIZHI_STAFF.get());
+        if (!mainStaff && !offStaff) {
+            return;
+        }
+        while (minecraft.options.keyPickItem.consumeClick()) {
+            if (!(minecraft.hitResult instanceof BlockHitResult hit)
+                    || hit.getType() != HitResult.Type.BLOCK) {
+                continue;
+            }
+            BlockState state = minecraft.level.getBlockState(hit.getBlockPos());
+            Item item = state.getBlock().asItem();
+            if (!(item instanceof BlockItem)) {
+                continue;
+            }
+            ItemStack staff = mainStaff ? mainHand : offHand;
+            GPJizhiStaffItem.setMarkedItem(staff, item);
+            GPJizhiStaffHistory.record(item);
+            PacketDistributor.sendToServer(new C2SSetToolMarkPacket(
+                    BuiltInRegistries.ITEM.getKey(item), offStaff));
+            minecraft.player.displayClientMessage(
+                    Component.translatable("message.goldenparadigm.jizhi_staff.selected")
+                            .withStyle(ChatFormatting.WHITE)
+                            .append(Component.translatable(item.getDescriptionId())
+                                    .withStyle(ChatFormatting.YELLOW)),
+                    false);
         }
     }
 
@@ -105,7 +155,8 @@ public final class GPClientEvents {
             return;
         }
         event.setCanceled(true);
-        Minecraft.getInstance().setScreen(new GPJizhiStaffScreen(event.getHand()));
+        PacketDistributor.sendToServer(new C2SOpenJizhiStaffPacket(
+                event.getHand() == InteractionHand.OFF_HAND));
     }
 
     @SubscribeEvent
@@ -116,6 +167,7 @@ public final class GPClientEvents {
         event.register(GPMenus.SHELL_FACTORY.get(), GPShellFactoryScreen::new);
         event.register(GPMenus.PORT_ASSEMBLY.get(), GPPortAssemblyScreen::new);
         event.register(GPMenus.PORT.get(), GPPortScreens::create);
+        event.register(GPMenus.JIZHI_STAFF.get(), GPJizhiStaffScreen::new);
     }
 
     /**

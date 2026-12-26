@@ -9,23 +9,23 @@ import net.minecraft.network.chat.Component;
 
 import java.util.List;
 
-/**
- * 结构页右下角的重设按钮：点击后把所有机壳恢复为默认，并重置视角、选中与列表。
- */
-public final class GPStructureResetButton extends Widget {
+/** 结构页右下角的小按钮（重设 / 拷贝至投影仪）。 */
+public final class GPStructureSmallButton extends Widget {
 
     private static final int SIZE = 12;
-    private static final Component LABEL = Component.literal("R");
-    private static final Component TOOLTIP =
-            Component.translatable("gui.goldenparadigm.structure.reset");
 
     private final int x;
     private final int y;
+    private final Component label;
+    private final Component tooltip;
     private final Runnable action;
 
-    public GPStructureResetButton(int x, int y, Runnable action) {
+    public GPStructureSmallButton(int x, int y, String label, String tooltipKey,
+                                  Runnable action) {
         this.x = x;
         this.y = y;
+        this.label = Component.literal(label);
+        this.tooltip = Component.translatable(tooltipKey);
         this.action = action;
     }
 
@@ -53,7 +53,7 @@ public final class GPStructureResetButton extends Widget {
         graphics.fill(this.x, this.y, this.x + 1, this.y + SIZE, 0xFF2B2B2B);
         graphics.fill(this.x + SIZE - 1, this.y, this.x + SIZE, this.y + SIZE, 0xFF2B2B2B);
         var font = Minecraft.getInstance().font;
-        graphics.drawString(font, LABEL, this.x + (SIZE - font.width(LABEL)) / 2,
+        graphics.drawString(font, this.label, this.x + (SIZE - font.width(this.label)) / 2,
                 this.y + 2, 0xFFFFFFFF, false);
     }
 
@@ -63,6 +63,6 @@ public final class GPStructureResetButton extends Widget {
         if (!getBounds().contains(mouseX, mouseY)) {
             return List.of();
         }
-        return List.of(ClientTooltipComponent.create(TOOLTIP.getVisualOrderText()));
+        return List.of(ClientTooltipComponent.create(this.tooltip.getVisualOrderText()));
     }
 }

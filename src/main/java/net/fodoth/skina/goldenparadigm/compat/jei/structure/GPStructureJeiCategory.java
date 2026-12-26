@@ -9,6 +9,7 @@ import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
+import net.fodoth.skina.goldenparadigm.impl.client.projector.GPProjectorCopy;
 import net.fodoth.skina.goldenparadigm.registry.GPItems;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -101,7 +102,14 @@ public final class GPStructureJeiCategory implements IRecipeCategory<GPStructure
         var scene = new GPStructureJeiWidgets.Scene(recipe);
         var candidates = new GPStructureJeiWidgets.Candidates(recipe);
         var materials = new GPStructureJeiWidgets.Materials(recipe);
-        var reset = new GPStructureJeiWidgets.Reset(recipe);
+        var copy = new GPStructureJeiWidgets.SmallButton(
+                GPStructureJeiRecipe.COPY_X, GPStructureJeiRecipe.COPY_Y, "C",
+                "gui.goldenparadigm.structure.copy_to_projector",
+                () -> GPProjectorCopy.copyToHeld(recipe.structureId(), recipe.tier(),
+                        recipe.titleKey(), recipe.currentEdits()));
+        var reset = new GPStructureJeiWidgets.SmallButton(
+                GPStructureJeiRecipe.RESET_X, GPStructureJeiRecipe.RESET_Y, "R",
+                "gui.goldenparadigm.structure.reset", recipe::resetEdits);
         var layerSlider = new GPStructureJeiWidgets.Slider(recipe, true);
         var tierSlider = recipe.tierCount() > 1
                 ? new GPStructureJeiWidgets.Slider(recipe, false) : null;
@@ -113,10 +121,11 @@ public final class GPStructureJeiCategory implements IRecipeCategory<GPStructure
         if (tierSlider != null) {
             builder.addWidget(tierSlider);
         }
+        builder.addWidget(copy);
         builder.addWidget(reset);
         builder.addGuiEventListener(
                 new GPStructureJeiWidgets.Input(scene, candidates, materials,
-                        layerSlider, tierSlider, reset));
+                        layerSlider, tierSlider, copy, reset));
     }
 
     @Override

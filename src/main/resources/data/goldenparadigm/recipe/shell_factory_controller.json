@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ACA",
+    "BDB",
+    "AEA"
+  ],
+  "key": {
+    "A": {
+      "tag": "c:ingots/copper"
+    },
+    "B": {
+      "tag": "c:ingots/gold"
+    },
+    "C": {
+      "tag": "c:chests/wooden"
+    },
+    "D": {
+      "tag": "c:player_workstations/furnaces"
+    },
+    "E": {
+      "tag": "c:player_workstations/crafting_tables"
+    }
+  },
+  "result": {
+    "id": "goldenparadigm:shell_factory_controller",
+    "count": 1
+  }
+}

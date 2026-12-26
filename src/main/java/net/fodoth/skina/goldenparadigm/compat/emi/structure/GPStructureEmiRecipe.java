@@ -11,6 +11,7 @@ import dev.emi.emi.api.widget.WidgetHolder;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.fodoth.skina.goldenparadigm.compat.emi.GPReactionPagedGrid;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
+import net.fodoth.skina.goldenparadigm.impl.client.projector.GPProjectorCopy;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -197,11 +198,23 @@ public final class GPStructureEmiRecipe implements EmiRecipe {
             widgets.add(this.tierSlider);
         }
 
-        widgets.add(new GPStructureResetButton(WIDTH - 16, HEIGHT - 15, () -> {
-            this.casingEdits.clear();
-            applyReset();
-            refreshGrid();
-        }));
+        widgets.add(new GPStructureSmallButton(WIDTH - 32, HEIGHT - 15, "C",
+                "gui.goldenparadigm.structure.copy_to_projector", () -> {
+                    GPProjectorCopy.copyToHeld(this.source.structureId(), this.tier,
+                            this.source.titleKey(), currentEdits());
+                }));
+        widgets.add(new GPStructureSmallButton(WIDTH - 16, HEIGHT - 15, "R",
+                "gui.goldenparadigm.structure.reset", () -> {
+                    this.casingEdits.clear();
+                    applyReset();
+                    refreshGrid();
+                }));
+    }
+
+    /** 当前等级下玩家换过的方块，供“拷贝至投影仪”读取。 */
+    private Map<BlockPos, Block> currentEdits() {
+        Map<BlockPos, Block> edits = this.casingEdits.get(this.tier);
+        return edits == null ? Map.of() : Map.copyOf(edits);
     }
 
     /** 和切页同一个入口：重建模型、重置视角/选中/候选栏。 */

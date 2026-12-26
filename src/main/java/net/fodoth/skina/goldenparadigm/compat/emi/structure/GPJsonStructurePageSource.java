@@ -13,6 +13,11 @@ public record GPJsonStructurePageSource(ResourceLocation id, ResourceLocation ba
         implements GPStructurePageSource {
 
     @Override
+    public ResourceLocation structureId() {
+        return this.baseStructure;
+    }
+
+    @Override
     public int tierCount() {
         return GPStructurePatterns.layout(this.t2Structure) != null ? 2 : 1;
     }

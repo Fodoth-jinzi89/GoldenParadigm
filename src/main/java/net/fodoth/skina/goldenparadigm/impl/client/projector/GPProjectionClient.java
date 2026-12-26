@@ -4,10 +4,13 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBE;
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBlock;
 import net.fodoth.skina.goldenparadigm.compat.mioicif.GPMioIcifBridge;
 import net.fodoth.skina.goldenparadigm.compat.valkyrie.GPValkyrieBridge;
+import net.fodoth.skina.goldenparadigm.impl.common.projector.GPProjectorItem;
 import net.fodoth.skina.goldenparadigm.registry.GPItems;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureOrientation;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePattern;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePatterns;
@@ -21,7 +24,11 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -30,6 +37,8 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+
+import java.util.Map;
 
 /**
  * 投影仪客户端：切换投影并把它画出来。
@@ -67,13 +76,40 @@ public final class GPProjectionClient {
         }
 
         if (event.getLevel().isClientSide) {
-            GPProjection.toggle(event.getPos(), event.getItemStack().getCount());
+            ItemStack stack = event.getItemStack();
+            GPProjection.toggle(event.getPos(), stack.getCount(),
+                    GPProjectorItem.copiedStructure(stack));
         }
 
         // 投影仪吃掉这次右键：否则会顺手打开主机界面。
         event.setCanceled(true);
         event.setUseBlock(TriState.FALSE);
         event.setUseItem(TriState.FALSE);
+    }
+
+    /** 潜行右键空气：清除投影仪上的拷贝数据与当前投影的拷贝快照。 */
+    @SubscribeEvent(receiveCanceled = true)
+    public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
+        if (!event.getLevel().isClientSide) {
+            return;
+        }
+        Player player = event.getEntity();
+        ItemStack stack = event.getItemStack();
+        GPProjectorItem.CopiedStructure copied = GPProjectorItem.copiedStructure(stack);
+        if (!player.isShiftKeyDown() || !stack.is(GPItems.PROJECTOR.get()) || copied == null
+                || player.pick(player.blockInteractionRange(), 1.0F, false).getType()
+                        != HitResult.Type.MISS) {
+            return;
+        }
+        GPProjectorItem.clearCopiedStructure(stack);
+        if (copied.equals(GPProjection.copied())) {
+            GPProjection.clearCopied();
+        }
+        player.displayClientMessage(
+                Component.translatable("message.goldenparadigm.projector.cleared")
+                        .withStyle(ChatFormatting.WHITE),
+                false);
+        event.setCanceled(true);
     }
 
     @SubscribeEvent
@@ -139,16 +175,39 @@ public final class GPProjectionClient {
             return;
         }
 
+        ItemStack heldStack = minecraft.player == null
+                ? ItemStack.EMPTY : minecraft.player.getMainHandItem();
+        if (heldStack.is(GPItems.PROJECTOR.get())) {
+            GPProjectorItem.CopiedStructure heldCopied = GPProjectorItem.copiedStructure(heldStack);
+            if (heldCopied != null) {
+                GPProjection.setCopied(heldCopied);
+            }
+        }
+        GPProjectorItem.CopiedStructure copied = GPProjection.copied();
+        ResourceLocation hostStructure = host.structureId();
+        boolean copiedMatches = copied != null && hostStructure != null
+                && copied.structure().equals(hostStructure);
+
         ResourceLocation structure;
+        Map<BlockPos, Block> edits = Map.of();
         if (level.getBlockEntity(hostPos) instanceof AbstractGPHostBE machine) {
             int current = machine.structureTier();
             int held = heldProjectorCount(minecraft);
             GPProjection.setProjectorCount(held);
-            int wanted = AbstractGPHostBE.tierForProjectorCount(GPProjection.projectorCount());
-            int tier = wanted > current && machine.hasTier(wanted) ? wanted : current;
+            int tier;
+            if (copiedMatches && machine.hasTier(copied.tier())) {
+                tier = copied.tier();
+                edits = copied.edits();
+            } else {
+                int wanted = AbstractGPHostBE.tierForProjectorCount(GPProjection.projectorCount());
+                tier = wanted > current && machine.hasTier(wanted) ? wanted : current;
+            }
             structure = machine.patternIdForTier(tier);
         } else {
-            structure = host.structureId();
+            structure = hostStructure;
+            if (copiedMatches && copied.tier() == 1) {
+                edits = copied.edits();
+            }
         }
         GPStructurePattern layout = structure == null ? null : GPStructurePatterns.layout(structure);
         if (layout == null) {
@@ -173,10 +232,14 @@ public final class GPProjectionClient {
                         continue;
                     }
                     char symbol = layout.symbolAt(column, layer, row);
+                    Block edit = edits.get(new BlockPos(column, layer, row));
                     // 用建造器同一套解析：结构文件声明的状态、tag 机壳与朝向都按机器朝向展开。
                     // 只拿 Block 再包成 ItemStack 会丢掉 state，投影就会永远画默认朝向。
-                    BlockState ghost = GPStructureBuilder.stateFor(layout, symbol,
-                            forwards.getOpposite(), mirrored);
+                    BlockState ghost = edit != null
+                            ? GPStructureBuilder.stateFor(layout, symbol, edit,
+                                    forwards.getOpposite(), mirrored)
+                            : GPStructureBuilder.stateFor(layout, symbol,
+                                    forwards.getOpposite(), mirrored);
                     if (ghost == null) {
                         continue;
                     }

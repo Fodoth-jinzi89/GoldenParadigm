@@ -2,11 +2,13 @@ package net.fodoth.skina.goldenparadigm.event;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureBuildResult;
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBE;
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBlock;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.AbstractGPPortBlock;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureOrientation;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePattern;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePatterns;
 import net.fodoth.skina.goldenparadigm.compat.mioicif.GPMioIcifBridge;
 import net.fodoth.skina.goldenparadigm.compat.valkyrie.GPValkyrieBridge;
+import net.fodoth.skina.goldenparadigm.impl.common.projector.GPProjectorItem;
 import net.fodoth.skina.goldenparadigm.impl.common.tool.GPJizhiStaffItem;
 import net.fodoth.skina.goldenparadigm.registry.GPItems;
 
@@ -20,7 +22,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.HitResult;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.TriState;
@@ -28,6 +32,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -87,6 +92,24 @@ public final class GPCommonEvents {
         event.setUseItem(TriState.FALSE);
     }
 
+    /** 潜行右键空气：清除投影仪上的拷贝数据。客户端另由投影仪客户端清掉投影快照。 */
+    @SubscribeEvent(receiveCanceled = true)
+    public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
+        Player player = event.getEntity();
+        ItemStack held = event.getItemStack();
+        if (!player.isShiftKeyDown() || !isProjector(held)
+                || GPProjectorItem.copiedStructure(held) == null
+                || player.pick(player.blockInteractionRange(), 1.0F, false).getType()
+                        != HitResult.Type.MISS) {
+            return;
+        }
+        if (!event.getLevel().isClientSide) {
+            GPProjectorItem.clearCopiedStructure(held);
+            player.containerMenu.broadcastChanges();
+        }
+        event.setCanceled(true);
+    }
+
     @SubscribeEvent
     public static void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
         if (event.getAction() != PlayerInteractEvent.LeftClickBlock.Action.START) {
@@ -99,6 +122,20 @@ public final class GPCommonEvents {
         Level level = event.getLevel();
         BlockPos pos = event.getPos();
         BlockState state = level.getBlockState(pos);
+        if (state.getBlock() instanceof AbstractGPPortBlock) {
+            // 端口没有镜像与 roll：点哪个面就把那个面变成正面；点正面保持不动。
+            Direction face = event.getFace();
+            if (face == null) {
+                face = player.getDirection().getOpposite();
+            }
+            if (!level.isClientSide && face != state.getValue(AbstractGPPortBlock.FACING)) {
+                level.setBlock(pos, state.setValue(AbstractGPPortBlock.FACING, face), 3);
+            }
+            event.setCanceled(true);
+            event.setUseBlock(TriState.FALSE);
+            event.setUseItem(TriState.FALSE);
+            return;
+        }
         if (!(state.getBlock() instanceof AbstractGPHostBlock)) {
             // 外部主机不参与本模组的镜像/roll，但投影仪左键也不能把它挖掉。
             boolean external = GPValkyrieBridge.isController(level, pos)
@@ -157,12 +194,25 @@ public final class GPCommonEvents {
         BlockState state = level.getBlockState(pos);
         AbstractGPHostBE machine = level.getBlockEntity(pos) instanceof AbstractGPHostBE host
                 ? host : null;
+        ItemStack held = player.getMainHandItem();
+        GPProjectorItem.CopiedStructure copied = GPProjectorItem.copiedStructure(held);
+        ResourceLocation hostStructure = state.getBlock() instanceof AbstractGPHostBlock host
+                ? host.structureId() : null;
+        boolean copiedMatches = copied != null && hostStructure != null
+                && copied.structure().equals(hostStructure);
         int currentTier = machine == null
                 ? AbstractGPHostBE.DEFAULT_STRUCTURE_TIER : machine.structureTier();
-        int wantedTier = AbstractGPHostBE.tierForProjectorCount(
-                player.getMainHandItem().getCount());
-        int tier = wantedTier > currentTier && machine != null && machine.hasTier(wantedTier)
-                ? wantedTier : currentTier;
+        boolean useCopied = copiedMatches
+                && (machine == null ? copied.tier() == 1 : machine.hasTier(copied.tier()))
+                && !(machine != null && machine.isFormed() && copied.tier() < currentTier);
+        int wantedTier = useCopied
+                ? copied.tier()
+                : AbstractGPHostBE.tierForProjectorCount(held.getCount());
+        int tier = useCopied
+                ? copied.tier()
+                : wantedTier > currentTier && machine != null && machine.hasTier(wantedTier)
+                        ? wantedTier : currentTier;
+        Map<BlockPos, Block> edits = useCopied ? copied.edits() : Map.of();
         // 已成型的一级主机也允许直接升级：把旧形状的格子交给建造器原地替换，
         // 否则二级要用的线圈格会被一级的机壳占住，建造器只会跳过它。
         Set<BlockPos> upgradeCells = machine != null && tier > currentTier && machine.isFormed()
@@ -181,7 +231,7 @@ public final class GPCommonEvents {
 
         GPStructureBuildResult result = GPStructureBuilder.build(
                 level, pos, layout, forwards, up, state.getValue(AbstractGPHostBlock.MIRRORED),
-                player, upgradeCells);
+                player, upgradeCells, edits);
         if (machine != null) {
             // 先让世界按目标层级补齐，再提交层级；提交会清掉旧形状并要求重扫。
             machine.setStructureTier(tier);

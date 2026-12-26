@@ -7,6 +7,8 @@ import net.fodoth.skina.goldenparadigm.network.packet.C2SMachineParallelPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SMachineStructureTierPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SPortTextPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SPortTogglePacket;
+import net.fodoth.skina.goldenparadigm.network.packet.C2SOpenJizhiStaffPacket;
+import net.fodoth.skina.goldenparadigm.network.packet.C2SSetProjectorDataPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SSetToolMarkPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SSetToolModePacket;
 import net.fodoth.skina.goldenparadigm.network.packet.S2CReactionProductsPacket;
@@ -43,6 +45,10 @@ public final class GPNetwork {
                 C2SSetToolMarkPacket::handle);
         registrar.playToServer(C2SSetToolModePacket.TYPE, C2SSetToolModePacket.STREAM_CODEC,
                 C2SSetToolModePacket::handle);
+        registrar.playToServer(C2SSetProjectorDataPacket.TYPE,
+                C2SSetProjectorDataPacket.STREAM_CODEC, C2SSetProjectorDataPacket::handle);
+        registrar.playToServer(C2SOpenJizhiStaffPacket.TYPE, C2SOpenJizhiStaffPacket.STREAM_CODEC,
+                C2SOpenJizhiStaffPacket::handle);
 
         registrar.playToClient(S2CReactionProductsPacket.TYPE, S2CReactionProductsPacket.STREAM_CODEC,
                 S2CReactionProductsPacket::handle);

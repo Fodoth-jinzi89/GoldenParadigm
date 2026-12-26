@@ -814,29 +814,31 @@ final class GPStructureJeiWidgets {
         }
     }
 
-    /** 右下角的重置按钮，清掉所有换块记录。 */
-    static final class Reset implements IRecipeWidget {
+    /** 右下角的小按钮（重设 / 拷贝至投影仪）。 */
+    static final class SmallButton implements IRecipeWidget {
 
-        private static final Component LABEL = Component.literal("R");
-        private static final Component TOOLTIP =
-                Component.translatable("gui.goldenparadigm.structure.reset");
+        private final int x;
+        private final int y;
+        private final Component label;
+        private final Component tooltip;
+        private final Runnable action;
 
-        private final GPStructureJeiRecipe recipe;
-
-        Reset(GPStructureJeiRecipe recipe) {
-            this.recipe = recipe;
+        SmallButton(int x, int y, String label, String tooltipKey, Runnable action) {
+            this.x = x;
+            this.y = y;
+            this.label = Component.literal(label);
+            this.tooltip = Component.translatable(tooltipKey);
+            this.action = action;
         }
 
         @Override
         public @NotNull ScreenPosition getPosition() {
-            return new ScreenPosition(GPStructureJeiRecipe.RESET_X,
-                    GPStructureJeiRecipe.RESET_Y);
+            return new ScreenPosition(this.x, this.y);
         }
 
         @Override
         public ScreenRectangle getScreenRectangle() {
-            return new ScreenRectangle(GPStructureJeiRecipe.RESET_X,
-                    GPStructureJeiRecipe.RESET_Y,
+            return new ScreenRectangle(this.x, this.y,
                     GPStructureJeiRecipe.RESET_SIZE, GPStructureJeiRecipe.RESET_SIZE);
         }
 
@@ -850,24 +852,24 @@ final class GPStructureJeiWidgets {
             graphics.fill(0, 0, 1, size, 0xFF2B2B2B);
             graphics.fill(size - 1, 0, size, size, 0xFF2B2B2B);
             var font = Minecraft.getInstance().font;
-            graphics.drawString(font, LABEL, (size - font.width(LABEL)) / 2, 2,
+            graphics.drawString(font, this.label, (size - font.width(this.label)) / 2, 2,
                     0xFFFFFFFF, false);
         }
 
         @Override
         public void getTooltip(ITooltipBuilder tooltip, double mouseX, double mouseY) {
-            tooltip.add(TOOLTIP);
+            tooltip.add(this.tooltip);
         }
 
         boolean clicked(int pageX, int pageY, int button) {
-            int x = pageX - GPStructureJeiRecipe.RESET_X;
-            int y = pageY - GPStructureJeiRecipe.RESET_Y;
+            int x = pageX - this.x;
+            int y = pageY - this.y;
             if (button != 0 || x < 0 || y < 0
                     || x >= GPStructureJeiRecipe.RESET_SIZE
                     || y >= GPStructureJeiRecipe.RESET_SIZE) {
                 return false;
             }
-            this.recipe.resetEdits();
+            this.action.run();
             return true;
         }
     }
@@ -881,15 +883,18 @@ final class GPStructureJeiWidgets {
         private final Slider layerSlider;
         @Nullable
         private final Slider tierSlider;
-        private final Reset reset;
+        private final SmallButton copy;
+        private final SmallButton reset;
 
         Input(Scene scene, Candidates candidates, Materials materials,
-              Slider layerSlider, @Nullable Slider tierSlider, Reset reset) {
+              Slider layerSlider, @Nullable Slider tierSlider,
+              SmallButton copy, SmallButton reset) {
             this.scene = scene;
             this.candidates = candidates;
             this.materials = materials;
             this.layerSlider = layerSlider;
             this.tierSlider = tierSlider;
+            this.copy = copy;
             this.reset = reset;
         }
 
@@ -905,6 +910,9 @@ final class GPStructureJeiWidgets {
             int y = (int) mouseY;
             // 候选栏优先：二级列表展开时压着场景，点它的物品不能穿透成一次场景拾取。
             if (this.candidates.clicked(x, y, button)) {
+                return true;
+            }
+            if (this.copy.clicked(x, y, button)) {
                 return true;
             }
             if (this.reset.clicked(x, y, button)) {

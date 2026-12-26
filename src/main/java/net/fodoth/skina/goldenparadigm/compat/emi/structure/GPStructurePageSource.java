@@ -16,6 +16,11 @@ public interface GPStructurePageSource {
 
     ResourceLocation id();
 
+    /** 投影仪用来判断拷贝数据是否适用于某台主机的结构 id；默认与页面 id 相同。 */
+    default ResourceLocation structureId() {
+        return id();
+    }
+
     int tierCount();
 
     @Nullable

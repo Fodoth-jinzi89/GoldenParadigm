@@ -6,6 +6,7 @@ import dev.emi.emi.api.stack.EmiStack;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.tool.GPJizhiStaffScreen;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 
 /** 允许从 EMI 拖动任意物品到建筑手杖界面的标记格。 */
@@ -40,7 +41,7 @@ public final class GPJizhiStaffEmiDragHandler
     private static ItemStack firstItem(EmiIngredient ingredient) {
         for (EmiStack stack : ingredient.getEmiStacks()) {
             ItemStack item = stack.getItemStack();
-            if (!item.isEmpty()) {
+            if (!item.isEmpty() && item.getItem() instanceof BlockItem) {
                 return item;
             }
         }

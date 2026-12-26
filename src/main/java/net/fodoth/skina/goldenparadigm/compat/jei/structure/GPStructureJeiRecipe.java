@@ -54,6 +54,8 @@ public final class GPStructureJeiRecipe {
     public static final int RESET_X = WIDTH - 16;
     public static final int RESET_Y = HEIGHT - 15;
     public static final int RESET_SIZE = 12;
+    public static final int COPY_X = RESET_X - 4 - RESET_SIZE;
+    public static final int COPY_Y = RESET_Y;
 
     public static final int MATERIAL_COLUMNS = 3;
     public static final int MATERIAL_ROWS = 3;
@@ -102,6 +104,20 @@ public final class GPStructureJeiRecipe {
 
     public List<ItemStack> catalysts() {
         return this.source.catalysts();
+    }
+
+    public ResourceLocation structureId() {
+        return this.source.structureId();
+    }
+
+    public String titleKey() {
+        return this.source.titleKey();
+    }
+
+    /** 当前等级下玩家换过的方块，供“拷贝至投影仪”读取。 */
+    public Map<BlockPos, Block> currentEdits() {
+        Map<BlockPos, Block> edits = this.casingEdits.get(this.tier);
+        return edits == null ? Map.of() : Map.copyOf(edits);
     }
 
     /** 外部结构没有本模组的端口家族，候选栏平铺显示全部可选方块。 */

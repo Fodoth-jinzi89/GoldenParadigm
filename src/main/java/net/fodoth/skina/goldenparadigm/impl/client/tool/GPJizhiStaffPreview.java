@@ -37,7 +37,8 @@ public final class GPJizhiStaffPreview {
         if (level == null || player == null || minecraft.screen != null) {
             return;
         }
-        if (!holdsMultiModeStaff(player)) {
+        ItemStack staff = multiModeStaff(player);
+        if (staff.isEmpty()) {
             return;
         }
         if (!(minecraft.hitResult instanceof BlockHitResult hit)) {
@@ -52,18 +53,28 @@ public final class GPJizhiStaffPreview {
         if (state.isAir()) {
             return;
         }
-        Item item = state.getBlock().asItem();
-        if (!(item instanceof BlockItem)) {
+        Item clickedItem = state.getBlock().asItem();
+        ItemStack marked = GPJizhiStaffItem.markedStack(staff);
+        BlockItem selectedBlock = null;
+        if (marked.getItem() instanceof BlockItem blockItem) {
+            selectedBlock = blockItem;
+        }
+        Item placementItem = selectedBlock != null ? selectedBlock : clickedItem;
+        if (!(placementItem instanceof BlockItem)) {
             return;
         }
+        BlockState previewState = selectedBlock != null
+                ? selectedBlock.getBlock().defaultBlockState()
+                : state;
 
         List<BlockPos> targets = GPJizhiStaffPlacement.extensionTargets(level, clickedPos,
                 hit.getDirection(), state, GPJizhiStaffPlacement.extensionLimit());
         if (targets.isEmpty()) {
             return;
         }
-        if (!GPJizhiStaffPlacement.isFreePlacement(item) && !player.hasInfiniteMaterials()) {
-            int available = GPJizhiStaffPlacement.countInventoryItem(player, item);
+        if (!GPJizhiStaffPlacement.isFreePlacement(placementItem)
+                && !player.hasInfiniteMaterials()) {
+            int available = GPJizhiStaffPlacement.countInventoryItem(player, placementItem);
             if (available <= 0) {
                 return;
             }
@@ -79,18 +90,19 @@ public final class GPJizhiStaffPreview {
         for (BlockPos target : targets) {
             if (level.isLoaded(target)) {
                 GPProjectionClient.renderGhost(level, pose, buffers, blockRenderer,
-                        camera, target, state);
+                        camera, target, previewState);
             }
         }
         buffers.endBatch();
     }
 
-    private static boolean holdsMultiModeStaff(LocalPlayer player) {
+    private static ItemStack multiModeStaff(LocalPlayer player) {
         ItemStack mainHand = player.getMainHandItem();
         if (isMultiBuildStaff(mainHand)) {
-            return true;
+            return mainHand;
         }
-        return isMultiBuildStaff(player.getOffhandItem());
+        ItemStack offHand = player.getOffhandItem();
+        return isMultiBuildStaff(offHand) ? offHand : ItemStack.EMPTY;
     }
 
     private static boolean isMultiBuildStaff(ItemStack stack) {

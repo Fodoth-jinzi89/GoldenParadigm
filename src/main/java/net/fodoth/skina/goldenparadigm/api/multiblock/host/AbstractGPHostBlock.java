@@ -152,15 +152,17 @@ public class AbstractGPHostBlock extends BaseEntityBlock implements ICTConnected
     /**
      * 机器起始的 roll 值。
      *
-     * <p>水平朝向本身已编码了方向；上下朝向则让正面的上边缘背对玩家。</p>
+     * <p>水平朝向本身已编码了方向；上下朝向则让正面的上边缘背对玩家。面朝下时正面从下方观看，
+     * 上边缘朝向玩家才正立，因此目标方向取反。</p>
      */
     public static int initialRoll(BlockPlaceContext context, Direction facing) {
         if (!facing.getAxis().isVertical()) {
             return 0;
         }
         Direction playerFacing = context.getHorizontalDirection();
+        Direction wanted = facing == Direction.DOWN ? playerFacing.getOpposite() : playerFacing;
         for (int roll = 0; roll < GPStructureOrientation.QUARTER_TURNS; roll++) {
-            if (GPStructureOrientation.up(facing, roll) == playerFacing) {
+            if (GPStructureOrientation.up(facing, roll) == wanted) {
                 return roll;
             }
         }
@@ -172,7 +174,8 @@ public class AbstractGPHostBlock extends BaseEntityBlock implements ICTConnected
         Direction facing = rotation.rotate(state.getValue(FACING));
         int roll = state.getValue(ROLL);
         if (state.getValue(FACING).getAxis().isVertical()) {
-            roll = Math.floorMod(roll + rollOf(rotation), GPStructureOrientation.QUARTER_TURNS);
+            roll = Math.floorMod(roll - rollOf(rotation) * facing.getStepY(),
+                    GPStructureOrientation.QUARTER_TURNS);
         }
         return state.setValue(FACING, facing).setValue(ROLL, roll);
     }

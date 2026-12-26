@@ -4,6 +4,7 @@ import mezz.jei.api.gui.handlers.IGhostIngredientHandler;
 import mezz.jei.api.ingredients.ITypedIngredient;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.tool.GPJizhiStaffScreen;
 import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
@@ -18,7 +19,8 @@ public final class GPJizhiStaffJeiGhostHandler
                                                 ITypedIngredient<I> ingredient,
                                                 boolean doStart) {
         Optional<ItemStack> stack = ingredient.getItemStack();
-        if (stack.isEmpty() || stack.get().isEmpty()) {
+        if (stack.isEmpty() || stack.get().isEmpty()
+                || !(stack.get().getItem() instanceof BlockItem)) {
             return List.of();
         }
         return List.of(new Target<I>() {

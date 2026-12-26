@@ -49,6 +49,12 @@ public final class GPConfigScreen {
                     GPClientConfig.MIN_EXTENSION_LIMIT,
                     GPClientConfig.MAX_EXTENSION_LIMIT);
             GPConfigScreenHelper.addInt(jizhiStaff, entryBuilder,
+                    "config.goldenparadigm.jizhi_staff.history_limit",
+                    GPClientConfig.JIZHI_STAFF_HISTORY_LIMIT,
+                    GPClientConfig.DEFAULT_JIZHI_STAFF_HISTORY_LIMIT,
+                    GPClientConfig.MIN_JIZHI_STAFF_HISTORY_LIMIT,
+                    GPClientConfig.MAX_JIZHI_STAFF_HISTORY_LIMIT);
+            GPConfigScreenHelper.addInt(jizhiStaff, entryBuilder,
                     "config.goldenparadigm.jizhi_staff.server_extension_limit",
                     GPServerConfig.JIZHI_STAFF_EXTENSION_LIMIT,
                     GPServerConfig.DEFAULT_EXTENSION_LIMIT,

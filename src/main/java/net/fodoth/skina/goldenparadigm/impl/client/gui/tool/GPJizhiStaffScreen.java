@@ -4,13 +4,14 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.fodoth.skina.goldenparadigm.api.multiblock.gui.widget.GPButton;
 import net.fodoth.skina.goldenparadigm.api.multiblock.gui.widget.GPButtonSprite;
+import net.fodoth.skina.goldenparadigm.impl.client.tool.GPJizhiStaffHistory;
 import net.fodoth.skina.goldenparadigm.impl.common.tool.GPJizhiStaffItem;
+import net.fodoth.skina.goldenparadigm.impl.common.tool.GPJizhiStaffMenu;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SSetToolMarkPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SSetToolModePacket;
 import net.fodoth.skina.goldenparadigm.registry.GPItems;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.Rect2i;
@@ -33,7 +34,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** 金集志的建筑手杖界面：标记格、横向选择栏与玩家物品栏。 */
-public class GPJizhiStaffScreen extends Screen {
+public class GPJizhiStaffScreen extends AbstractContainerScreen<GPJizhiStaffMenu> {
 
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(
             GoldenParadigm.MODID, "textures/gui/jizhi_staff_screen.png");
@@ -44,7 +45,7 @@ public class GPJizhiStaffScreen extends Screen {
 
     private static final int PANEL_WIDTH = 178;
     private static final int PANEL_HEIGHT = 178;
-    private static final int SLOT = 18;
+    private static final int SLOT = GPJizhiStaffMenu.SLOT;
     private static final int VISIBLE = 9;
     private static final int GRID_WIDTH = VISIBLE * SLOT;
 
@@ -59,9 +60,9 @@ public class GPJizhiStaffScreen extends Screen {
     private static final int SCROLLBAR_WIDTH = GRID_WIDTH;
     private static final int SCROLLBAR_HEIGHT = 4;
 
-    private static final int INVENTORY_X = 8;
-    private static final int INVENTORY_Y = 94;
-    private static final int HOTBAR_Y = 152;
+    private static final int INVENTORY_X = GPJizhiStaffMenu.INVENTORY_X;
+    private static final int INVENTORY_Y = GPJizhiStaffMenu.INVENTORY_Y;
+    private static final int HOTBAR_Y = GPJizhiStaffMenu.HOTBAR_Y;
 
     private static final int ICON_X = 8;
     private static final int ICON_Y = 8;
@@ -109,19 +110,20 @@ public class GPJizhiStaffScreen extends Screen {
     private final List<GPButton> modeButtons = List.of(
             this.airButton, this.multiButton, this.destroyButton, this.sneakButton);
 
-    private final InteractionHand hand;
     private List<ItemStack> options = List.of();
     private int scrollOffset;
     private boolean draggingScrollbar;
     private int heldButton = -1;
 
-    public GPJizhiStaffScreen(InteractionHand hand) {
-        super(Component.translatable("gui.goldenparadigm.jizhi_staff.select_placement"));
-        this.hand = hand;
+    public GPJizhiStaffScreen(GPJizhiStaffMenu menu, Inventory inventory, Component title) {
+        super(menu, inventory, title);
+        this.imageWidth = PANEL_WIDTH;
+        this.imageHeight = PANEL_HEIGHT;
     }
 
     @Override
     protected void init() {
+        super.init();
         this.options = collectOptions();
         this.scrollOffset = Mth.clamp(this.scrollOffset, 0, maxScroll());
     }
@@ -135,6 +137,11 @@ public class GPJizhiStaffScreen extends Screen {
                         stacks.add(new ItemStack(item));
                     }
                 }));
+        for (Item item : GPJizhiStaffHistory.items()) {
+            if (item instanceof BlockItem) {
+                stacks.add(new ItemStack(item));
+            }
+        }
         return List.copyOf(stacks);
     }
 
@@ -143,11 +150,11 @@ public class GPJizhiStaffScreen extends Screen {
     }
 
     public int panelLeft() {
-        return (this.width - PANEL_WIDTH) / 2;
+        return this.leftPos;
     }
 
     public int panelTop() {
-        return (this.height - PANEL_HEIGHT) / 2;
+        return this.topPos;
     }
 
     public int panelWidth() {
@@ -172,7 +179,7 @@ public class GPJizhiStaffScreen extends Screen {
         if (player == null) {
             return ItemStack.EMPTY;
         }
-        ItemStack stack = player.getItemInHand(this.hand);
+        ItemStack stack = player.getItemInHand(this.menu.hand());
         return stack.is(GPItems.JIZHI_STAFF.get()) ? stack : ItemStack.EMPTY;
     }
 
@@ -194,7 +201,7 @@ public class GPJizhiStaffScreen extends Screen {
         boolean value = !GPJizhiStaffItem.isEnabled(staff, toggle);
         GPJizhiStaffItem.setEnabled(staff, toggle, value);
         PacketDistributor.sendToServer(new C2SSetToolModePacket(
-                toggle, value, this.hand == InteractionHand.OFF_HAND));
+                toggle, value, this.menu.hand() == InteractionHand.OFF_HAND));
     }
 
     private int modeButtonAt(double mouseX, double mouseY) {
@@ -225,9 +232,9 @@ public class GPJizhiStaffScreen extends Screen {
         return enabled ? BUTTON_STATE_STEP : 0;
     }
 
-    /** 由界面与 JEI/EMI 拖拽共用：把标记设置为给定物品并同步到服务端。 */
+    /** 由界面与 JEI/EMI 拖拽共用：把标记设置为给定方块并同步到服务端。 */
     public void setMarkedItem(@NotNull ItemStack marked) {
-        if (marked.isEmpty()) {
+        if (marked.isEmpty() || !(marked.getItem() instanceof BlockItem)) {
             return;
         }
         ItemStack staff = currentStaff();
@@ -235,9 +242,23 @@ public class GPJizhiStaffScreen extends Screen {
             return;
         }
         GPJizhiStaffItem.setMarkedItem(staff, marked.getItem());
+        GPJizhiStaffHistory.record(marked.getItem());
         PacketDistributor.sendToServer(new C2SSetToolMarkPacket(
                 BuiltInRegistries.ITEM.getKey(marked.getItem()),
-                this.hand == InteractionHand.OFF_HAND));
+                this.menu.hand() == InteractionHand.OFF_HAND));
+        this.options = collectOptions();
+        this.scrollOffset = Mth.clamp(this.scrollOffset, 0, maxScroll());
+    }
+
+    /** 右键选择格：清除当前放置对象。 */
+    public void clearMarkedItem() {
+        ItemStack staff = currentStaff();
+        if (staff.isEmpty()) {
+            return;
+        }
+        GPJizhiStaffItem.setMarkedItem(staff, null);
+        PacketDistributor.sendToServer(new C2SSetToolMarkPacket(
+                null, this.menu.hand() == InteractionHand.OFF_HAND));
     }
 
     public Rect2i markSlotArea() {
@@ -249,11 +270,17 @@ public class GPJizhiStaffScreen extends Screen {
     }
 
     @Override
-    public void render(@NotNull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void renderBackground(@NotNull GuiGraphics graphics, int mouseX, int mouseY,
+                                 float partialTick) {
         graphics.fill(0, 0, this.width, this.height, 0x80101010);
+        this.renderBg(graphics, partialTick, mouseX, mouseY);
+    }
 
-        int left = panelLeft();
-        int top = panelTop();
+    @Override
+    protected void renderBg(@NotNull GuiGraphics graphics, float partialTick,
+                            int mouseX, int mouseY) {
+        int left = this.leftPos;
+        int top = this.topPos;
         graphics.blit(TEXTURE, left, top, PANEL_WIDTH, PANEL_HEIGHT,
                 0, 0, PANEL_WIDTH, PANEL_HEIGHT, 256, 256);
 
@@ -297,17 +324,29 @@ public class GPJizhiStaffScreen extends Screen {
         }
 
         renderScrollbar(graphics, left, top);
-        renderInventory(graphics, left, top);
         renderModeButtons(graphics, left, top, mouseX, mouseY);
-        InventoryHit inventoryHit = inventoryHitAt(localX, localY);
-        if (inventoryHit != null) {
-            AbstractContainerScreen.renderSlotHighlight(graphics,
-                    left + inventoryHit.x(), top + inventoryHit.y(), 0);
-        }
+    }
+
+    @Override
+    protected void renderLabels(@NotNull GuiGraphics graphics, int mouseX, int mouseY) {
+    }
+
+    @Override
+    public void render(@NotNull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-        renderHoverTooltip(graphics, mouseX, mouseY);
+        this.renderTooltip(graphics, mouseX, mouseY);
         GPButton.renderTooltips(graphics, this.font, this.modeButtons,
-                mouseX, mouseY, left, top);
+                mouseX, mouseY, this.leftPos, this.topPos);
+    }
+
+    @Override
+    protected void renderTooltip(@NotNull GuiGraphics graphics, int mouseX, int mouseY) {
+        super.renderTooltip(graphics, mouseX, mouseY);
+        SlotHit hit = hoveredCustomItemAt(mouseX, mouseY);
+        if (hit != null && this.minecraft != null) {
+            graphics.renderTooltip(this.font, getTooltipFromItem(this.minecraft, hit.stack()),
+                    hit.stack().getTooltipImage(), hit.stack(), mouseX, mouseY);
+        }
     }
 
     private void renderScrollbar(GuiGraphics graphics, int left, int top) {
@@ -349,65 +388,8 @@ public class GPJizhiStaffScreen extends Screen {
         }
     }
 
-    private void renderInventory(GuiGraphics graphics, int left, int top) {
-        LocalPlayer player = localPlayer();
-        if (player == null) {
-            return;
-        }
-        Inventory inventory = player.getInventory();
-        for (int row = 0; row < 3; row++) {
-            for (int column = 0; column < VISIBLE; column++) {
-                ItemStack stack = inventory.getItem(9 + row * 9 + column);
-                renderInventoryStack(graphics, stack,
-                        left + INVENTORY_X + column * SLOT + 1,
-                        top + INVENTORY_Y + row * SLOT + 1);
-            }
-        }
-        for (int column = 0; column < VISIBLE; column++) {
-            ItemStack stack = inventory.getItem(column);
-            renderInventoryStack(graphics, stack,
-                    left + INVENTORY_X + column * SLOT + 1,
-                    top + HOTBAR_Y + 1);
-        }
-    }
-
-    private void renderInventoryStack(GuiGraphics graphics, ItemStack stack, int x, int y) {
-        if (stack.isEmpty()) {
-            return;
-        }
-        graphics.renderItem(stack, x, y);
-        graphics.renderItemDecorations(this.font, stack, x, y);
-    }
-
     @Nullable
-    private InventoryHit inventoryHitAt(int localX, int localY) {
-        LocalPlayer player = localPlayer();
-        if (player == null) {
-            return null;
-        }
-        Inventory inventory = player.getInventory();
-        for (int row = 0; row < 3; row++) {
-            if (inside(localX, localY, INVENTORY_X, INVENTORY_Y + row * SLOT,
-                    GRID_WIDTH, SLOT)) {
-                int column = (localX - INVENTORY_X) / SLOT;
-                return new InventoryHit(
-                        INVENTORY_X + column * SLOT + 1,
-                        INVENTORY_Y + row * SLOT + 1,
-                        inventory.getItem(9 + row * 9 + column));
-            }
-        }
-        if (inside(localX, localY, INVENTORY_X, HOTBAR_Y, GRID_WIDTH, SLOT)) {
-            int column = (localX - INVENTORY_X) / SLOT;
-            return new InventoryHit(
-                    INVENTORY_X + column * SLOT + 1,
-                    HOTBAR_Y + 1,
-                    inventory.getItem(column));
-        }
-        return null;
-    }
-
-    @Nullable
-    public SlotHit hoveredItemAt(double mouseX, double mouseY) {
+    private SlotHit hoveredCustomItemAt(double mouseX, double mouseY) {
         int localX = (int) (mouseX - panelLeft());
         int localY = (int) (mouseY - panelTop());
         if (inside(localX, localY, BAR_X, BAR_Y, BAR_WIDTH, BAR_HEIGHT)) {
@@ -429,29 +411,7 @@ public class GPJizhiStaffScreen extends Screen {
                         panelLeft() + MARK_X + 1, panelTop() + MARK_Y + 1);
             }
         }
-        InventoryHit inventoryHit = inventoryHitAt(localX, localY);
-        if (inventoryHit != null && !inventoryHit.stack().isEmpty()) {
-            return new SlotHit(inventoryHit.stack(),
-                    panelLeft() + inventoryHit.x(), panelTop() + inventoryHit.y());
-        }
         return null;
-    }
-
-    private void renderHoverTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
-        SlotHit hit = hoveredItemAt(mouseX, mouseY);
-        if (hit == null) {
-            return;
-        }
-        ItemStack stack = hit.stack();
-        if (this.minecraft != null) {
-            graphics.renderTooltip(this.font, getTooltipFromItem(this.minecraft, stack),
-                    stack.getTooltipImage(), stack, mouseX, mouseY);
-        }
-    }
-
-    @Override
-    public void renderBackground(@NotNull GuiGraphics graphics, int mouseX, int mouseY,
-                                 float partialTick) {
     }
 
     @Override
@@ -493,6 +453,17 @@ public class GPJizhiStaffScreen extends Screen {
                 }
                 return true;
             }
+        }
+        if (isMarkSlotAt((int) mouseX, (int) mouseY)) {
+            if (button == 1) {
+                clearMarkedItem();
+            } else if (button == 0) {
+                ItemStack carried = this.menu.getCarried();
+                if (carried.getItem() instanceof BlockItem) {
+                    setMarkedItem(carried);
+                }
+            }
+            return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
@@ -539,9 +510,6 @@ public class GPJizhiStaffScreen extends Screen {
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
-    }
-
-    private record InventoryHit(int x, int y, ItemStack stack) {
     }
 
     public record SlotHit(ItemStack stack, int x, int y) {

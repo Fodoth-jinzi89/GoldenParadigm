@@ -16,10 +16,12 @@ import net.minecraft.core.Vec3i;
  * {@code up}，行沿 {@code -forwards}，因此 {@code forwards} 就是朝向本身。</p>
  *
  * <p><b>为什么 {@link #baseUp} 不是简单的 {@link Direction#UP}。</b>正面朝上或朝下的机器，
- * 其正面上的“上”是水平的：{@code R_x(+90)} 把正面从北转到上，并把模型的上向量带到南，
- * 镜像的 {@code R_x(-90)} 则把它送到北。这两个正是方块状态已为 {@code facing=up} 与
- * {@code facing=down} 使用的原版模型旋转 {@code x: 270} / {@code x: 90}，所以这里的取值遵循
- * 与模型相同的约定，两者不会各自漂移。</p>
+ * 其正面上的“上”是水平的。方块状态变体都带 {@code uvlock: true}，它会把 {@code x} 旋转后的
+ * 贴图在面上再转 180°，因此 {@code facing=up}（{@code x: 270}）时正面的上边缘指向北，
+ * {@code facing=down}（{@code x: 90}）时指向南。这里按实际渲染结果取值，与模型保持一致。</p>
+ *
+ * <p><b>roll 的方向。</b>{@code uvlock} 同时把 90°/270° 的面上旋转方向反过来，所以
+ * {@code roll} 每加一，正面的上方向沿 {@code cross(facing, up)} 转四分之一圈，而不是反向。</p>
  */
 public final class GPStructureOrientation {
 
@@ -32,18 +34,18 @@ public final class GPStructureOrientation {
     /** 给定朝向下，滚动之前正面的上方向。 */
     public static Direction baseUp(Direction facing) {
         return switch (facing) {
-            case UP -> Direction.SOUTH;
-            case DOWN -> Direction.NORTH;
+            case UP -> Direction.NORTH;
+            case DOWN -> Direction.SOUTH;
             default -> Direction.UP;
         };
     }
 
     /**
-     * 绕 {@code facing} 顺时针滚动 {@code roll} 个四分之一转之后，正面的上方向。
+     * 绕 {@code facing} 滚动 {@code roll} 个四分之一转之后，正面的上方向。
      */
     public static Direction up(Direction facing, int roll) {
         Direction up = baseUp(facing);
-        int turns = Math.floorMod(-roll, QUARTER_TURNS);
+        int turns = Math.floorMod(roll, QUARTER_TURNS);
         for (int turn = 0; turn < turns; turn++) {
             up = cross(facing, up);
         }

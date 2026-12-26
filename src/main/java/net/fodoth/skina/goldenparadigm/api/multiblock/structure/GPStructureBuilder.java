@@ -19,6 +19,7 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -46,7 +47,7 @@ public final class GPStructureBuilder {
      */
     public static GPStructureBuildResult build(Level level, BlockPos masterPos, GPStructurePattern layout,
                                                Direction forwards, Direction up, boolean mirrored, Player player) {
-        return build(level, masterPos, layout, forwards, up, mirrored, player, Set.of());
+        return build(level, masterPos, layout, forwards, up, mirrored, player, Set.of(), Map.of());
     }
 
     /**
@@ -60,6 +61,20 @@ public final class GPStructureBuilder {
     public static GPStructureBuildResult build(Level level, BlockPos masterPos, GPStructurePattern layout,
                                                Direction forwards, Direction up, boolean mirrored,
                                                Player player, Set<BlockPos> upgradeCells) {
+        return build(level, masterPos, layout, forwards, up, mirrored, player, upgradeCells, Map.of());
+    }
+
+    /**
+     * 同 {@link #build(Level, BlockPos, GPStructurePattern, Direction, Direction, boolean, Player, Set)}，
+     * 但允许用结构页拷贝的 {@code edits} 覆盖指定格子的方块。
+     *
+     * <p>{@code edits} 的键是结构模型坐标 {@code (column, layer, row)}，值是要替换成的方块。
+     * 被替换的格子即使原本是端口格也会参与建造，因为玩家已经明确指定了那一格。</p>
+     */
+    public static GPStructureBuildResult build(Level level, BlockPos masterPos, GPStructurePattern layout,
+                                               Direction forwards, Direction up, boolean mirrored,
+                                               Player player, Set<BlockPos> upgradeCells,
+                                               Map<BlockPos, Block> edits) {
         if (level.isClientSide) {
             return new GPStructureBuildResult(0, 0);
         }
@@ -76,7 +91,12 @@ public final class GPStructureBuilder {
             for (int row = 0; row < layout.depth(); row++) {
                 for (int column = 0; column < layout.width(); column++) {
                     char symbol = layout.symbolAt(column, layer, row);
-                    if (layout.isWildcard(symbol) || !isCasing(layout, symbol)) {
+                    if (layout.isWildcard(symbol)) {
+                        continue;
+                    }
+                    BlockPos modelPos = new BlockPos(column, layer, row);
+                    Block edit = edits.get(modelPos);
+                    if (edit == null && !isCasing(layout, symbol)) {
                         continue;
                     }
                     BlockPos pos = GPStructureOrientation.cell(anchor, forwards, up, mirrored,
@@ -90,7 +110,9 @@ public final class GPStructureBuilder {
                     if (occupied && !upgrade) {
                         continue;
                     }
-                    BlockState state = stateFor(layout, symbol, forwards.getOpposite(), mirrored);
+                    BlockState state = edit != null
+                            ? stateFor(layout, symbol, edit, forwards.getOpposite(), mirrored)
+                            : stateFor(layout, symbol, forwards.getOpposite(), mirrored);
                     if (state == null) {
                         continue;
                     }
@@ -166,6 +188,13 @@ public final class GPStructureBuilder {
     public static BlockState stateFor(GPStructurePattern layout, char symbol,
                                       Direction facing, boolean mirrored) {
         Block block = casingFor(layout, symbol);
+        return block == null ? null : stateFor(layout, symbol, block, facing, mirrored);
+    }
+
+    /** 指定替换方块时该格子的最终状态；声明状态仍按符号取，再按机器朝向旋转。 */
+    @Nullable
+    public static BlockState stateFor(GPStructurePattern layout, char symbol, Block block,
+                                      Direction facing, boolean mirrored) {
         if (block == null) {
             return null;
         }

@@ -6,7 +6,7 @@ import dev.emi.emi.screen.WidgetGroup;
 import net.fodoth.skina.goldenparadigm.compat.emi.GPReactionPagedGrid;
 import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureCandidateColumn;
 import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureEmiRecipe;
-import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureResetButton;
+import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureSmallButton;
 import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureScene;
 import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureSlider;
 import org.spongepowered.asm.mixin.Mixin;
@@ -152,8 +152,8 @@ public abstract class GPReactionScrollMixin {
                 }
             }
             for (Widget widget : group.widgets) {
-                if (widget instanceof GPStructureResetButton reset
-                        && reset.mouseClicked(localX, localY, button)) {
+                if (widget instanceof GPStructureSmallButton small
+                        && small.mouseClicked(localX, localY, button)) {
                     cir.setReturnValue(true);
                     return;
                 }

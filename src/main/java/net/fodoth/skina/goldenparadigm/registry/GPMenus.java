@@ -7,6 +7,8 @@ import net.fodoth.skina.goldenparadigm.impl.common.host.inventory.GPMultiblockMe
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortKind;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.AbstractGPPortMenu;
 import net.fodoth.skina.goldenparadigm.impl.common.port.GPPortMenu;
+import net.fodoth.skina.goldenparadigm.impl.common.tool.GPJizhiStaffMenu;
+import net.minecraft.world.InteractionHand;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.bus.api.IEventBus;
@@ -52,6 +54,12 @@ public final class GPMenus {
                     (id, inventory, data) -> new GPPortMenu(id, inventory,
                             data.readBlockPos(), data.readEnum(GPPortKind.class),
                             data.readVarInt())));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<GPJizhiStaffMenu>> JIZHI_STAFF =
+            MENU_TYPES.register("jizhi_staff", () -> IMenuTypeExtension.create(
+                    (containerId, inventory, data) -> new GPJizhiStaffMenu(containerId, inventory,
+                            data.readBoolean() ? InteractionHand.OFF_HAND
+                                    : InteractionHand.MAIN_HAND)));
     private static MenuType<?> advancedMenuType() {
         return ADVANCED_REACTOR.get();
     }

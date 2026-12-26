@@ -74,8 +74,6 @@ public final class GPEmiPlugin implements EmiPlugin {
         // 结构预览页：侧栏独立分类，催化剂仍是各自主机。
         registry.addDragDropHandler(GPJizhiStaffScreen.class,
                 new GPJizhiStaffEmiDragHandler());
-        registry.addStackProvider(GPJizhiStaffScreen.class,
-                new GPJizhiStaffEmiStackProvider());
         registry.addCategory(GPStructureEmiRecipe.category());
         addStructurePage(registry, "chemical_reactor",
                 "gui.goldenparadigm.structure.chemical_reactor",
