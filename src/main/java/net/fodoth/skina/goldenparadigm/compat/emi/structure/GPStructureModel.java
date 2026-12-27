@@ -1,4 +1,5 @@
 package net.fodoth.skina.goldenparadigm.compat.emi.structure;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.AbstractGPPortBlock;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureMaster;
 
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureCandidates;
@@ -281,12 +282,18 @@ public final class GPStructureModel {
      *
      * <p>例如把普通铜楼梯换成氧化变种，朝向不能退回默认再被镜头发词覆盖；只有原格
      * 本来就没有朝向属性（如机壳换成端口）时，才交给 {@link #faceCamera} 统一面向镜头。</p>
+     *
+     * <p>端口的 {@code casing} 决定机壳贴图，代表的是当前等级，不能从上一格复制；否则同一
+     * 端口家族里换成别的等级时，新方块仍会按第一个端口的机壳显示，看起来没有变化。</p>
      */
     private static BlockState replacedState(BlockState previous, BlockState target) {
         StateDefinition<Block, BlockState> definition = target.getBlock().getStateDefinition();
         StateDefinition<Block, BlockState> oldDefinition = previous.getBlock().getStateDefinition();
         BlockState result = target;
         for (Property<?> property : definition.getProperties()) {
+            if (property == AbstractGPPortBlock.CASING) {
+                continue;
+            }
             Property<?> old = oldDefinition.getProperty(property.getName());
             if (old != null && previous.hasProperty(old)) {
                 result = copyProperty(result, previous, property, old);
