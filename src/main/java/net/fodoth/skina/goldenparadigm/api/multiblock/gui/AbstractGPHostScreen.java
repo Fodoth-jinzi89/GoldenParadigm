@@ -33,7 +33,10 @@ import org.jetbrains.annotations.Nullable;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 多方块主机窗口的通用模板。
@@ -275,14 +278,10 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
     /** 允许的最长文本；足够容纳带分组分隔符的完整 {@code int}。 */
     private static final int SIDEBAR_FIELD_LIMIT = 15;
 
-    private static final int WIDGET_LOCK = 0;
-    private static final int WIDGET_DESTROY = 1;
-    private static final int WIDGET_BATCH = 2;
-    private static final int WIDGET_ISOLATE = 3;
-    private static final int WIDGET_REFRESH = 4;
-    private static final int WIDGET_RUNNING = 5;
-    private static final int WIDGET_DISMANTLE = 6;
-    private static final int WIDGET_COUNT = 7;
+    private static final int SIDE_REFRESH = 0;
+    private static final int SIDE_RUNNING = 1;
+    private static final int SIDE_DISMANTLE = 2;
+    private static final int SIDE_COUNT = 3;
 
     /** 四个附加开关，排成一行。 */
     private static final GPButtonSprite ADDON_PLATE =
@@ -293,34 +292,15 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
             new GPButtonSprite(SIDE_SPRITE_U, SIDE_SPRITE_V,
                     SIDE_WIDTH, SIDE_HEIGHT, SIDE_SPRITE_PRESSED_U);
 
-    /**
-     * 本窗口上的每个开关，按控件顺序排列。
-     *
-     * <p>用一个数组而不是一组手写命中检测：绘制、点击处理与提示都向同一个按钮询问光标是否在它上面，
-     * 因此一块底图绝不会在一处被画出却在另一处回应。</p>
-     */
-    private static final GPButton[] BUTTONS = {
-            new GPButton(ADDON_PLATE, ADDON_PLATE, ADDON_X, ADDON_Y),
-            new GPButton(ADDON_PLATE, ADDON_PLATE, ADDON_X + ADDON_STEP, ADDON_Y),
-            new GPButton(ADDON_PLATE, ADDON_PLATE, ADDON_X + ADDON_STEP * 2, ADDON_Y),
-            new GPButton(ADDON_PLATE, ADDON_PLATE, ADDON_X + ADDON_STEP * 3, ADDON_Y),
-            new GPButton(SIDE_PLATE, SIDE_PLATE, SIDE_X, SIDE_REFRESH_Y),
-            new GPButton(SIDE_PLATE, SIDE_PLATE, SIDE_X, SIDE_RUNNING_Y),
-            new GPButton(SIDE_PLATE, SIDE_PLATE, SIDE_X, SIDE_DISMANTLE_Y),
-    };
-
-    /**
-     * 同样的开关，各自携带其当前状态对应的语句。
-     *
-     * <p>每个窗口重建，因为每个答案都读自本窗口的菜单。几何与 {@link #BUTTONS} 相同，
-     * 因此底图与关于它的文字不会走散。</p>
-     */
-    private final GPButton[] tooltipped = new GPButton[WIDGET_COUNT];
+    /** 本窗口实际拥有的附加按钮；按模块在 {@link #modules()} 中的顺序自动向左收拢排列。 */
+    private final Map<GPHostModule, GPButton> addonButtons = new LinkedHashMap<>();
+    private final boolean[] addonHeld = new boolean[GPHostModule.values().length];
+    /** 固定的三个侧面开关：刷新、运行、拆除。 */
+    private final GPButton[] sideButtons = new GPButton[SIDE_COUNT];
+    private final boolean[] sideHeld = new boolean[SIDE_COUNT];
 
     /** 重命名输入框，画在标题条上。 */
     private EditBox nameField;
-
-    private final boolean[] held = new boolean[WIDGET_COUNT];
 
     /** 拆除按钮需要点击两次；第一次只是让图标进入待确认。 */
     private boolean dismantleArmed;
@@ -328,7 +308,17 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
     /** 超频侧栏在上，并行侧栏在下。 */
     private final GPSidePane overclockPane = new GPSidePane();
     private final GPSidePane parallelPane = new GPSidePane();
-    private final List<GPSidePane> panes = List.of(this.overclockPane, this.parallelPane);
+    /** 本窗口实际显示的侧栏；固定并行 / 无法超频的机器两个都不显示。 */
+    private List<GPSidePane> activePanes = List.of();
+
+    /**
+     * 本窗口拥有哪些控制模块。
+     *
+     * <p>默认拥有全部：四个附加按钮与两个侧栏。机器窗口按需覆写，缺少的模块不会绘制也不会占位。</p>
+     */
+    protected List<GPHostModule> modules() {
+        return List.of(GPHostModule.values());
+    }
 
     /** 产物列表的滚动目标与其缓动值，均以行为单位。 */
     private double scrollTarget;
@@ -348,30 +338,48 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
      * 无需重建任何东西。</p>
      */
     private void buildSwitches() {
-        this.tooltipped[WIDGET_LOCK] = BUTTONS[WIDGET_LOCK].withTooltip(
-                () -> List.of(this.lockTooltip()));
-        this.tooltipped[WIDGET_DESTROY] = BUTTONS[WIDGET_DESTROY].withTooltip(
-                () -> List.of(Component.translatable(this.menu.isVoidOutput()
-                        ? "gui.goldenparadigm.chemical_reactor.void.on"
-                        : "gui.goldenparadigm.chemical_reactor.void.off")));
-        this.tooltipped[WIDGET_BATCH] = BUTTONS[WIDGET_BATCH].withTooltip(
-                () -> List.of(Component.translatable(this.menu.isBatchMode()
-                        ? "gui.goldenparadigm.chemical_reactor.batch.on"
-                        : "gui.goldenparadigm.chemical_reactor.batch.off")));
-        this.tooltipped[WIDGET_ISOLATE] = BUTTONS[WIDGET_ISOLATE].withTooltip(
-                () -> List.of(Component.translatable(this.menu.isIsolateInput()
-                        ? "gui.goldenparadigm.chemical_reactor.isolate.on"
-                        : "gui.goldenparadigm.chemical_reactor.isolate.off")));
-        this.tooltipped[WIDGET_REFRESH] = BUTTONS[WIDGET_REFRESH].withTooltip(
-                () -> List.of(Component.translatable("gui.goldenparadigm.chemical_reactor.refresh")));
-        this.tooltipped[WIDGET_RUNNING] = BUTTONS[WIDGET_RUNNING].withTooltip(
-                () -> List.of(Component.translatable(this.menu.isRunning()
-                        ? "gui.goldenparadigm.chemical_reactor.running.on"
-                        : "gui.goldenparadigm.chemical_reactor.running.off")));
-        this.tooltipped[WIDGET_DISMANTLE] = BUTTONS[WIDGET_DISMANTLE].withTooltip(
-                () -> List.of(Component.translatable(this.dismantleArmed
-                        ? "gui.goldenparadigm.chemical_reactor.dismantle.confirm"
-                        : "gui.goldenparadigm.chemical_reactor.dismantle")));
+        int addonIndex = 0;
+        for (GPHostModule module : modules()) {
+            if (!module.isAddonButton()) {
+                continue;
+            }
+            GPButton button = new GPButton(ADDON_PLATE, ADDON_PLATE,
+                    ADDON_X + addonIndex * ADDON_STEP, ADDON_Y);
+            this.addonButtons.put(module,
+                    button.withTooltip(() -> List.of(addonTooltip(module))));
+            addonIndex++;
+        }
+
+        this.sideButtons[SIDE_REFRESH] =
+                new GPButton(SIDE_PLATE, SIDE_PLATE, SIDE_X, SIDE_REFRESH_Y)
+                        .withTooltip(() -> List.of(Component.translatable(
+                                "gui.goldenparadigm.chemical_reactor.refresh")));
+        this.sideButtons[SIDE_RUNNING] =
+                new GPButton(SIDE_PLATE, SIDE_PLATE, SIDE_X, SIDE_RUNNING_Y)
+                        .withTooltip(() -> List.of(Component.translatable(this.menu.isRunning()
+                                ? "gui.goldenparadigm.chemical_reactor.running.on"
+                                : "gui.goldenparadigm.chemical_reactor.running.off")));
+        this.sideButtons[SIDE_DISMANTLE] =
+                new GPButton(SIDE_PLATE, SIDE_PLATE, SIDE_X, SIDE_DISMANTLE_Y)
+                        .withTooltip(() -> List.of(Component.translatable(this.dismantleArmed
+                                ? "gui.goldenparadigm.chemical_reactor.dismantle.confirm"
+                                : "gui.goldenparadigm.chemical_reactor.dismantle")));
+    }
+
+    private Component addonTooltip(GPHostModule module) {
+        return switch (module) {
+            case LOCK_RECIPE -> this.lockTooltip();
+            case VOID_OUTPUT -> Component.translatable(this.menu.isVoidOutput()
+                    ? "gui.goldenparadigm.chemical_reactor.void.on"
+                    : "gui.goldenparadigm.chemical_reactor.void.off");
+            case BATCH_MODE -> Component.translatable(this.menu.isBatchMode()
+                    ? "gui.goldenparadigm.chemical_reactor.batch.on"
+                    : "gui.goldenparadigm.chemical_reactor.batch.off");
+            case ISOLATE_INPUT -> Component.translatable(this.menu.isIsolateInput()
+                    ? "gui.goldenparadigm.chemical_reactor.isolate.on"
+                    : "gui.goldenparadigm.chemical_reactor.isolate.off");
+            default -> Component.empty();
+        };
     }
 
     @Override
@@ -386,17 +394,25 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
         this.nameField.setValue(this.menu.getDisplayName().getString());
         addRenderableWidget(this.nameField);
 
-        this.overclockPane.field = makePaneField(
-                "gui.goldenparadigm.chemical_reactor.sidebar.max",
-                this.menu.getOverclockLimit());
-        this.overclockPane.echo = new GPEchoField(this.overclockPane.field,
-                GPEchoFieldKind.NUMBER_CAPPED);
-
-        this.parallelPane.field = makePaneField(
-                "gui.goldenparadigm.chemical_reactor.sidebar.parallel.max",
-                this.menu.getParallelLimit());
-        this.parallelPane.echo = new GPEchoField(this.parallelPane.field,
-                GPEchoFieldKind.NUMBER_CAPPED);
+        List<GPSidePane> visiblePanes = new ArrayList<>(2);
+        for (GPHostModule module : modules()) {
+            if (module == GPHostModule.OVERCLOCK) {
+                this.overclockPane.field = makePaneField(
+                        "gui.goldenparadigm.chemical_reactor.sidebar.max",
+                        this.menu.getOverclockLimit());
+                this.overclockPane.echo = new GPEchoField(this.overclockPane.field,
+                        GPEchoFieldKind.NUMBER_CAPPED);
+                visiblePanes.add(this.overclockPane);
+            } else if (module == GPHostModule.PARALLEL) {
+                this.parallelPane.field = makePaneField(
+                        "gui.goldenparadigm.chemical_reactor.sidebar.parallel.max",
+                        this.menu.getParallelLimit());
+                this.parallelPane.echo = new GPEchoField(this.parallelPane.field,
+                        GPEchoFieldKind.NUMBER_CAPPED);
+                visiblePanes.add(this.parallelPane);
+            }
+        }
+        this.activePanes = List.copyOf(visiblePanes);
     }
 
     /**
@@ -523,7 +539,7 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
 
     /** 让每个侧栏的展开推进一帧。 */
     private void updateSidebarSize() {
-        for (GPSidePane pane : this.panes) {
+        for (GPSidePane pane : this.activePanes) {
             pane.step();
         }
     }
@@ -542,8 +558,8 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
     }
 
     private void renderSidebar(GuiGraphics graphics) {
-        for (int index = 0; index < this.panes.size(); index++) {
-            renderPane(graphics, this.panes.get(index), index);
+        for (int index = 0; index < this.activePanes.size(); index++) {
+            renderPane(graphics, this.activePanes.get(index), index);
         }
     }
 
@@ -559,7 +575,7 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
             top += PARALLEL_PANE_OFFSET_Y;
             // 上方侧栏超出其折叠高度增长了多少，就把这个下推多少。
             for (int above = 0; above < index; above++) {
-                top += this.panes.get(above).height - GPSidePane.SIDEBAR_MIN_HEIGHT;
+                top += this.activePanes.get(above).height - GPSidePane.SIDEBAR_MIN_HEIGHT;
             }
         }
         return top;
@@ -694,8 +710,8 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
     private GPSidePane paneIconAt(double mouseX, double mouseY) {
         double x = mouseX - this.leftPos;
         double y = mouseY - this.topPos;
-        for (int index = 0; index < this.panes.size(); index++) {
-            GPSidePane pane = this.panes.get(index);
+        for (int index = 0; index < this.activePanes.size(); index++) {
+            GPSidePane pane = this.activePanes.get(index);
             boolean collapsed = pane.collapsed();
             int slotX = collapsed ? SIDEBAR_SLOT_COLLAPSED_X : SIDEBAR_SLOT_EXPANDED_X;
             int slotY = collapsed ? SIDEBAR_SLOT_COLLAPSED_Y : SIDEBAR_SLOT_EXPANDED_Y;
@@ -715,7 +731,7 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
     /** 光标下的输入框所属的侧栏，或 {@code null}。 */
     @Nullable
     private GPSidePane paneFieldAt(double mouseX, double mouseY) {
-        for (GPSidePane pane : this.panes) {
+        for (GPSidePane pane : this.activePanes) {
             if (pane.field != null && pane.field.isVisible()
                     && pane.field.isMouseOver(mouseX, mouseY)) {
                 return pane;
@@ -731,17 +747,23 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
      * 否则配方列表会直接画在它上面。动画尺寸与面板本身都要报告，使用界面坐标。</p>
      */
     public int sidebarRight() {
+        if (this.activePanes.isEmpty()) {
+            return this.leftPos + this.imageWidth;
+        }
         int widest = GPSidePane.SIDEBAR_MIN_WIDTH;
-        for (GPSidePane pane : this.panes) {
+        for (GPSidePane pane : this.activePanes) {
             widest = Math.max(widest, pane.width);
         }
         return this.leftPos + SIDEBAR_X + widest;
     }
 
     public int sidebarBottom() {
+        if (this.activePanes.isEmpty()) {
+            return this.topPos + this.imageHeight;
+        }
         int lowest = this.imageHeight;
-        for (int index = 0; index < this.panes.size(); index++) {
-            lowest = Math.max(lowest, paneTop(index) + this.panes.get(index).height);
+        for (int index = 0; index < this.activePanes.size(); index++) {
+            lowest = Math.max(lowest, paneTop(index) + this.activePanes.get(index).height);
         }
         return this.topPos + lowest;
     }
@@ -767,27 +789,32 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
      * 上面的图标说明开关处于哪一侧。按住时把光标拖开会松开底图，与按钮的行为一致。</p>
      */
     private void renderAddonButtons(GuiGraphics graphics, int mouseX, int mouseY) {
-        for (int index = 0; index < ADDON_COUNT; index++) {
-            GPButton button = BUTTONS[index];
-            boolean pressed = this.held[index] && button.hits(mouseX, mouseY, this.leftPos, this.topPos);
-            if (index == WIDGET_ISOLATE) {
+        for (Map.Entry<GPHostModule, GPButton> entry : this.addonButtons.entrySet()) {
+            GPHostModule module = entry.getKey();
+            GPButton button = entry.getValue();
+            boolean pressed = this.addonHeld[module.ordinal()]
+                    && button.hits(mouseX, mouseY, this.leftPos, this.topPos);
+            if (module == GPHostModule.ISOLATE_INPUT) {
                 // 它的两个图标位于自己的贴图行，按列区分，
                 // 而不是其他三个使用的按下/静止那一对。
-                int iconU = this.menu.isIsolateInput() ? ADDON_ICON_U_ISOLATE_ON : ADDON_ICON_U_ISOLATE_OFF;
+                int iconU = this.menu.isIsolateInput()
+                        ? ADDON_ICON_U_ISOLATE_ON : ADDON_ICON_U_ISOLATE_OFF;
                 button.draw(graphics, texture(), pressed, iconU, ADDON_ICON_V_ISOLATE,
                         this.leftPos, this.topPos);
                 continue;
             }
 
-            boolean alternate = switch (index) {
-                case WIDGET_LOCK -> this.menu.isLockRecipe();
-                case WIDGET_DESTROY -> this.menu.isVoidOutput();
-                default -> !this.menu.isBatchMode();
+            boolean alternate = switch (module) {
+                case LOCK_RECIPE -> this.menu.isLockRecipe();
+                case VOID_OUTPUT -> this.menu.isVoidOutput();
+                case BATCH_MODE -> !this.menu.isBatchMode();
+                default -> false;
             };
-            int iconV = switch (index) {
-                case WIDGET_LOCK -> ADDON_ICON_V_LOCK;
-                case WIDGET_DESTROY -> ADDON_ICON_V_DESTROY;
-                default -> ADDON_ICON_V_BATCH;
+            int iconV = switch (module) {
+                case LOCK_RECIPE -> ADDON_ICON_V_LOCK;
+                case VOID_OUTPUT -> ADDON_ICON_V_DESTROY;
+                case BATCH_MODE -> ADDON_ICON_V_BATCH;
+                default -> ADDON_ICON_V_LOCK;
             };
             int iconU = alternate ? ADDON_SPRITE_PRESSED_U : ADDON_SPRITE_U;
             button.draw(graphics, texture(), pressed, iconU, iconV, this.leftPos, this.topPos);
@@ -797,20 +824,20 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
     private void renderSideButtons(GuiGraphics graphics, int mouseX, int mouseY) {
         // 刷新开关兼作转动指示：它的按住标志也驱动图标列，
         // 因此图标由外部传入而不是在此推导。
-        renderSideButton(graphics, WIDGET_REFRESH,
-                this.held[WIDGET_REFRESH] ? 1 : 0, SIDE_ICON_V_REFRESH, mouseX, mouseY);
+        renderSideButton(graphics, SIDE_REFRESH,
+                this.sideHeld[SIDE_REFRESH] ? 1 : 0, SIDE_ICON_V_REFRESH, mouseX, mouseY);
         // 贴图第 0 列是绿色箭头，第 1 列是黄色暂停标记，
         // 因此运行中的机器显示箭头，停止的显示暂停标记。
-        renderSideButton(graphics, WIDGET_RUNNING,
+        renderSideButton(graphics, SIDE_RUNNING,
                 this.menu.isRunning() ? 0 : 1, SIDE_ICON_V_RUNNING, mouseX, mouseY);
-        renderSideButton(graphics, WIDGET_DISMANTLE,
+        renderSideButton(graphics, SIDE_DISMANTLE,
                 this.dismantleArmed ? 1 : 0, SIDE_ICON_V_DISMANTLE, mouseX, mouseY);
     }
 
-    private void renderSideButton(GuiGraphics graphics, int widget, int iconColumn,
+    private void renderSideButton(GuiGraphics graphics, int side, int iconColumn,
                                   int iconV, int mouseX, int mouseY) {
-        GPButton button = BUTTONS[widget];
-        boolean pressed = this.held[widget]
+        GPButton button = this.sideButtons[side];
+        boolean pressed = this.sideHeld[side]
                 && button.hits(mouseX, mouseY, this.leftPos, this.topPos);
         button.draw(graphics, texture(), pressed, iconColumn * SIDE_WIDTH, iconV,
                 this.leftPos, this.topPos);
@@ -843,7 +870,7 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
      * <p>一台机器可以服务多个频道组，因此指出当前生效的那个才能告诉玩家进度属于哪条产线。
      * 在任何频道存在之前开始的合成没有频道，那一行的读法与加入该功能之前完全一致。</p>
      */
-    private Component processingLine() {
+    protected Component processingLine() {
         Component progress = GPDurationFormat.format(this.menu.getRecipeProgress());
         Component length = GPDurationFormat.format(this.menu.getRecipeLength());
         Integer channel = this.menu.getActiveChannel();
@@ -865,6 +892,7 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
         Component text = switch (status) {
             case IDLE -> Component.translatable("gui.goldenparadigm.chemical_reactor.status.idle");
             case PROCESSING -> processingLine();
+            case PAUSED -> Component.translatable("gui.goldenparadigm.chemical_reactor.status.paused");
             case OFF -> Component.translatable("gui.goldenparadigm.chemical_reactor.status.off");
             case NO_ENERGY -> Component.translatable("gui.goldenparadigm.chemical_reactor.status.no_energy");
             case BROKEN_STRUCTURE ->
@@ -884,6 +912,7 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
             case IDLE -> 0xFFFF55;
             // 绿色是唯一真正有工作在进行的状态。
             case PROCESSING -> 0x55FF55;
+            case PAUSED -> 0xFFFF55;
             case STARTING -> 0xFFFFFF;
             // 其余都是需要玩家处理的停机。
             case OFF, NO_ENERGY, BROKEN_STRUCTURE, OTHER, INSUFFICIENT_ENERGY_HATCH -> 0xFF5555;
@@ -1153,7 +1182,11 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
     /** 解释光标所在的按钮；单看图标并不自明。 */
     private void renderButtonTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         // 开关自己解释自己；光标下的第一个生效。
-        GPButton.renderTooltips(graphics, this.font, List.of(this.tooltipped),
+        List<GPButton> tooltipped = new ArrayList<>(this.addonButtons.values());
+        for (GPButton side : this.sideButtons) {
+            tooltipped.add(side);
+        }
+        GPButton.renderTooltips(graphics, this.font, tooltipped,
                 mouseX, mouseY, this.leftPos, this.topPos);
 
         // 只有图标本身解释自己；侧栏其余部分只是容器，
@@ -1241,10 +1274,17 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
             return true;
         }
         if (button == 0) {
-            int widget = widgetAt(mouseX, mouseY);
-            if (widget >= 0) {
-                this.held[widget] = true;
-                return true;
+            for (Map.Entry<GPHostModule, GPButton> entry : this.addonButtons.entrySet()) {
+                if (entry.getValue().hits(mouseX, mouseY, this.leftPos, this.topPos)) {
+                    this.addonHeld[entry.getKey().ordinal()] = true;
+                    return true;
+                }
+            }
+            for (int side = 0; side < SIDE_COUNT; side++) {
+                if (this.sideButtons[side].hits(mouseX, mouseY, this.leftPos, this.topPos)) {
+                    this.sideHeld[side] = true;
+                    return true;
+                }
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
@@ -1266,7 +1306,7 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
             return true;
         }
         if (keyCode == 257 || keyCode == 335) {
-            for (GPSidePane pane : this.panes) {
+            for (GPSidePane pane : this.activePanes) {
                 if (pane.field != null && pane.field.isFocused()) {
                     commitOverclock();
                     this.setFocused(null);
@@ -1280,11 +1320,24 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         if (button == 0) {
-            int pressed = firstHeldWidget();
-            if (pressed >= 0) {
-                this.held[pressed] = false;
-                if (widgetAt(mouseX, mouseY) == pressed) {
-                    onButton(pressed);
+            for (Map.Entry<GPHostModule, GPButton> entry : this.addonButtons.entrySet()) {
+                GPHostModule module = entry.getKey();
+                if (!this.addonHeld[module.ordinal()]) {
+                    continue;
+                }
+                this.addonHeld[module.ordinal()] = false;
+                if (entry.getValue().hits(mouseX, mouseY, this.leftPos, this.topPos)) {
+                    onModuleButton(module);
+                }
+                return true;
+            }
+            for (int side = 0; side < SIDE_COUNT; side++) {
+                if (!this.sideHeld[side]) {
+                    continue;
+                }
+                this.sideHeld[side] = false;
+                if (this.sideButtons[side].hits(mouseX, mouseY, this.leftPos, this.topPos)) {
+                    onSideButton(side);
                 }
                 return true;
             }
@@ -1292,15 +1345,22 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
         return super.mouseReleased(mouseX, mouseY, button);
     }
 
-    private void onButton(int widget) {
-        switch (widget) {
-            case WIDGET_LOCK -> click(AbstractGPHostMenu.BUTTON_TOGGLE_LOCK);
-            case WIDGET_DESTROY -> click(AbstractGPHostMenu.BUTTON_TOGGLE_VOID);
-            case WIDGET_BATCH -> click(AbstractGPHostMenu.BUTTON_TOGGLE_BATCH);
-            case WIDGET_ISOLATE -> click(AbstractGPHostMenu.BUTTON_TOGGLE_ISOLATE);
-            case WIDGET_REFRESH -> click(AbstractGPHostMenu.BUTTON_REFRESH);
-            case WIDGET_RUNNING -> click(AbstractGPHostMenu.BUTTON_TOGGLE_RUNNING);
-            case WIDGET_DISMANTLE -> {
+    private void onModuleButton(GPHostModule module) {
+        switch (module) {
+            case LOCK_RECIPE -> click(AbstractGPHostMenu.BUTTON_TOGGLE_LOCK);
+            case VOID_OUTPUT -> click(AbstractGPHostMenu.BUTTON_TOGGLE_VOID);
+            case BATCH_MODE -> click(AbstractGPHostMenu.BUTTON_TOGGLE_BATCH);
+            case ISOLATE_INPUT -> click(AbstractGPHostMenu.BUTTON_TOGGLE_ISOLATE);
+            default -> {
+            }
+        }
+    }
+
+    private void onSideButton(int side) {
+        switch (side) {
+            case SIDE_REFRESH -> click(AbstractGPHostMenu.BUTTON_REFRESH);
+            case SIDE_RUNNING -> click(AbstractGPHostMenu.BUTTON_TOGGLE_RUNNING);
+            case SIDE_DISMANTLE -> {
                 if (this.dismantleArmed) {
                     this.dismantleArmed = false;
                     click(AbstractGPHostMenu.BUTTON_DISMANTLE);
@@ -1317,24 +1377,6 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
         if (this.minecraft != null && this.minecraft.gameMode != null) {
             this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, menuButton);
         }
-    }
-
-    private int firstHeldWidget() {
-        for (int widget = 0; widget < WIDGET_COUNT; widget++) {
-            if (this.held[widget]) {
-                return widget;
-            }
-        }
-        return -1;
-    }
-
-    private int widgetAt(double mouseX, double mouseY) {
-        for (int widget = 0; widget < WIDGET_COUNT; widget++) {
-            if (BUTTONS[widget].hits(mouseX, mouseY, this.leftPos, this.topPos)) {
-                return widget;
-            }
-        }
-        return -1;
     }
 
     private static boolean inside(double x, double y, int left, int top, int width, int height) {

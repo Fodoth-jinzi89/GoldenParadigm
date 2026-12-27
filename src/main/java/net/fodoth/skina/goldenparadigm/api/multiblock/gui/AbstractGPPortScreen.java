@@ -2,6 +2,8 @@ package net.fodoth.skina.goldenparadigm.api.multiblock.gui;
 import net.fodoth.skina.goldenparadigm.api.multiblock.gui.widget.*;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortField;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.AbstractGPPortMenu;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortKind;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortMode;
 
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.AbstractGPPortBE;
 
@@ -20,6 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.fodoth.skina.goldenparadigm.api.util.GPEnergyFormat;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStackKind;
 
 /**
  * 所有端口窗口共用的框架。
@@ -72,6 +75,22 @@ public abstract class AbstractGPPortScreen extends AbstractContainerScreen<Abstr
     private static final GPScrollRail RAIL = GPScrollRail.bordered(
             140, 28, 8, 58,
             0xFF8B8B8B, 0xFF373737, 0xFFC6C6C6, 10);
+
+    /** 右上角开关区域的排布：每行两个，按模块顺序从左到右、从上到下。 */
+    private static final int SWITCH_X = 154;
+    private static final int SWITCH_Y = 27;
+    private static final int SWITCH_COLUMNS = 2;
+    private static final int SWITCH_STEP_X = 25;
+    private static final int SWITCH_STEP_Y = 21;
+    private static final int SWITCH_WIDTH = 21;
+    private static final int SWITCH_HEIGHT = 17;
+    private static final int SWITCH_SPRITE_U = 44;
+    private static final int SWITCH_SPRITE_PRESSED_U = 65;
+
+    private record PortSwitch(GPPortControl control, GPButton button) {
+    }
+
+    private final List<PortSwitch> switchButtons = new ArrayList<>();
 
     /**
      * 水平的能量槽体。
@@ -160,8 +179,83 @@ public abstract class AbstractGPPortScreen extends AbstractContainerScreen<Abstr
         super(menu, inventory, title);
         this.imageWidth = AbstractGPPortMenu.IMAGE_WIDTH;
         this.imageHeight = sheetHeight();
+        buildSwitches();
         // 文本框在 init() 里构建，而不是这里：它们要拿本屏幕的字体，而字体只在屏幕初始化时才会
         // 赋值。此刻构建会传入 null，并在第一次渲染时崩溃。
+    }
+
+    /** 本窗口拥有哪些开关模块；按顺序自动排布，缺少的模块不占位。 */
+    protected List<GPPortControl> controls() {
+        return List.of(GPPortControl.values());
+    }
+
+    /** 本图集上开关底板所在的行。 */
+    protected int switchPlateV() {
+        return 178;
+    }
+
+    /** 本图集上某个开关图标所在的行。 */
+    protected int switchIconV(GPPortControl control) {
+        return switch (control) {
+            case STACK_MODE -> 195;
+            case ACTIVE -> 212;
+            case ENERGY_CHANNEL -> 206;
+        };
+    }
+
+    private void buildSwitches() {
+        int index = 0;
+        for (GPPortControl control : controls()) {
+            int column = index % SWITCH_COLUMNS;
+            int row = index / SWITCH_COLUMNS;
+            GPButtonSprite plate = new GPButtonSprite(SWITCH_SPRITE_U, switchPlateV(),
+                    SWITCH_WIDTH, SWITCH_HEIGHT, SWITCH_SPRITE_PRESSED_U);
+            GPButtonSprite icon = new GPButtonSprite(SWITCH_SPRITE_U, switchIconV(control),
+                    SWITCH_WIDTH, SWITCH_HEIGHT, SWITCH_SPRITE_PRESSED_U);
+            GPButton button = new GPButton(plate, icon,
+                    SWITCH_X + column * SWITCH_STEP_X, SWITCH_Y + row * SWITCH_STEP_Y,
+                    () -> List.of(switchTooltip(control)));
+            this.switchButtons.add(new PortSwitch(control, button));
+            index++;
+        }
+    }
+
+    private Component switchTooltip(GPPortControl control) {
+        return switch (control) {
+            case STACK_MODE -> this.menu.kind() == GPPortKind.GENERAL
+                    ? Component.translatable(this.menu.isSingleCellMode()
+                            ? "gui.goldenparadigm.port.split.on"
+                            : "gui.goldenparadigm.port.split.off")
+                    : Component.translatable(this.menu.isSingleCellMode()
+                            ? "gui.goldenparadigm.port.stack.single"
+                            : "gui.goldenparadigm.port.stack.multi");
+            case ACTIVE -> Component.translatable(this.menu.isActivePort()
+                    ? "gui.goldenparadigm.port.active.on"
+                    : "gui.goldenparadigm.port.active.off");
+            case ENERGY_CHANNEL -> this.channelTooltip();
+        };
+    }
+
+    private Component channelTooltip() {
+        boolean output = this.menu.mode() == GPPortMode.OUTPUT;
+        boolean joins = this.menu.joinsEnergyChannel();
+        String key;
+        if (output) {
+            key = joins ? "gui.goldenparadigm.port.channel.joins.dynamo"
+                    : "gui.goldenparadigm.port.channel.isolated.dynamo";
+        } else {
+            key = joins ? "gui.goldenparadigm.port.channel.joins.hatch"
+                    : "gui.goldenparadigm.port.channel.isolated.hatch";
+        }
+        return Component.translatable(key);
+    }
+
+    private int switchIconU(GPPortControl control) {
+        return switch (control) {
+            case STACK_MODE -> this.menu.isSingleCellMode() ? 44 : 65;
+            case ACTIVE -> this.menu.isActivePort() ? 65 : 44;
+            case ENERGY_CHANNEL -> this.menu.joinsEnergyChannel() ? 86 : 107;
+        };
     }
 
     // ---- 由子类回答的部分 ----
@@ -192,6 +286,18 @@ public abstract class AbstractGPPortScreen extends AbstractContainerScreen<Abstr
     }
 
     /**
+     * 把一次端口物品点击发给服务端。
+     *
+     * @param pos    端口位置
+     * @param slot   真实物品槽位；{@code -1} 表示点击空网格
+     * @param button 0 左键 / 1 右键
+     * @param quick  shift 快速转移
+     */
+    protected void sendPortItemClick(@NotNull BlockPos pos, int slot,
+                                     int button, boolean quick) {
+    }
+
+    /**
      * 查看器接缝的实现；默认 {@code null}，即「查看器缺席」。
      *
      * <p>由实现侧的端口窗口覆写并返回自己的适配器。返回 {@code null} 时本类不会去碰任何
@@ -211,15 +317,29 @@ public abstract class AbstractGPPortScreen extends AbstractContainerScreen<Abstr
     /** 窗口的中部：存储网格，或能量槽体。 */
     protected abstract void drawMiddle(GuiGraphics graphics);
 
-    /** 这类窗口携带的开关，画在面板之上。 */
-    protected abstract void drawSwitches(GuiGraphics graphics, int mouseX, int mouseY);
+    /** 按模块列表绘制本窗口的开关。 */
+    protected void drawSwitches(GuiGraphics graphics, int mouseX, int mouseY) {
+        for (PortSwitch entry : this.switchButtons) {
+            GPButton button = entry.button();
+            boolean held = isPressed(this.leftPos + button.x(), this.topPos + button.y(),
+                    button.width(), button.height(), mouseX, mouseY);
+            button.draw(graphics, sheet(), held, switchIconU(entry.control()),
+                    switchIconV(entry.control()), this.leftPos, this.topPos);
+        }
+    }
 
     /**
-     * 这类窗口携带的开关，供提示框遍历使用。
+     * 本窗口携带的开关，供提示框遍历使用。
      *
      * <p>每个按钮自带措辞，所以窗口只需要把它们列出来；运行开关由本类追加。</p>
      */
-    protected abstract List<GPButton> switches();
+    protected List<GPButton> switches() {
+        List<GPButton> buttons = new ArrayList<>(this.switchButtons.size());
+        for (PortSwitch entry : this.switchButtons) {
+            buttons.add(entry.button());
+        }
+        return buttons;
+    }
 
     /**
      * 任何带提示框但不是开关的东西——槽体、格子。
@@ -230,7 +350,18 @@ public abstract class AbstractGPPortScreen extends AbstractContainerScreen<Abstr
     }
 
     /** 消费一次落在本窗口某个开关上的点击。 */
-    protected abstract boolean clickSwitch(double mouseX, double mouseY, int button);
+    protected boolean clickSwitch(double mouseX, double mouseY, int button) {
+        if (button != 0) {
+            return false;
+        }
+        for (PortSwitch entry : this.switchButtons) {
+            if (entry.button().hits(mouseX, mouseY, this.leftPos, this.topPos)) {
+                toggle(entry.control().target());
+                return true;
+            }
+        }
+        return false;
+    }
 
     /** 名称旁的容量读数。 */
     protected abstract void drawCapacity(GuiGraphics graphics);
@@ -502,7 +633,12 @@ public abstract class AbstractGPPortScreen extends AbstractContainerScreen<Abstr
             this.setFocused(null);
         }
 
-        // 点在某堆上属于 EMI，而不是面板：左键查配方，右键查用途。
+        // 物品端口上的左/右键与 shift 先按物品交互处理，再退回查看器的点击行为。
+        if (clickPortItem(mouseX, mouseY, button)) {
+            return true;
+        }
+
+        // 点在某堆上属于 EMI，这不是面板点击：左键查配方，右键查用途。
         if (clickStack(mouseX, mouseY, button)) {
             return true;
         }
@@ -725,6 +861,78 @@ public abstract class AbstractGPPortScreen extends AbstractContainerScreen<Abstr
             return true;
         }
         return false;
+    }
+
+    /**
+     * 物品端口上的点击：展示堆叠上的左/右键与 shift，以及空网格上的放置。
+     *
+     * <p>只处理物品堆叠；总成里的流体、化学品与要素仍沿用鼠标查看配方的行为。</p>
+     */
+    private boolean clickPortItem(double mouseX, double mouseY, int button) {
+        if (button != 0 && button != 1) {
+            return false;
+        }
+        AbstractGPPortBE port = this.menu.port();
+        GPPortKind kind = this.menu.kind();
+        if (port == null || (kind != GPPortKind.ITEM && kind != GPPortKind.GENERAL)) {
+            return false;
+        }
+        boolean quick = hasShiftDown();
+        int index = hoveredStack(mouseX, mouseY);
+        if (index >= 0) {
+            List<GPRecipeStack> rows = contents();
+            if (index >= rows.size() || rows.get(index).kind() != GPRecipeStackKind.ITEM) {
+                return false;
+            }
+            int slot = this.menu.itemSlotAtContent(index);
+            if (slot < 0) {
+                return false;
+            }
+            sendPortItemClick(port.getBlockPos(), slot, button, quick);
+            return true;
+        }
+        if (quick || this.menu.getCarried().isEmpty()
+                || this.menu.mode() != GPPortMode.INPUT
+                || !clickedEmptyGridCell(mouseX, mouseY)) {
+            return false;
+        }
+        sendPortItemClick(port.getBlockPos(), -1, button, false);
+        return true;
+    }
+
+    /** 光标是否落在 3×3 网格里没有被任何条目占据的格子上。 */
+    private boolean clickedEmptyGridCell(double mouseX, double mouseY) {
+        if (!scrolls()) {
+            return false;
+        }
+        int cell = -1;
+        for (int index = 0; index < AbstractGPPortMenu.STORAGE_CELLS; index++) {
+            int column = index % AbstractGPPortMenu.STORAGE_COLUMNS;
+            int row = index / AbstractGPPortMenu.STORAGE_COLUMNS;
+            int x = this.leftPos + AbstractGPPortMenu.STORAGE_X
+                    + column * AbstractGPPortMenu.SLOT_STEP + 1;
+            int y = this.topPos + AbstractGPPortMenu.STORAGE_Y + row * AbstractGPPortMenu.SLOT_STEP;
+            if (mouseX >= x && mouseX < x + AbstractGPPortMenu.SLOT_SIZE
+                    && mouseY >= y && mouseY < y + AbstractGPPortMenu.SLOT_SIZE) {
+                cell = index;
+                break;
+            }
+        }
+        if (cell < 0) {
+            return false;
+        }
+        List<GPRecipeStack> rows = contents();
+        int[] starts = cellOfEntry(rows);
+        int perSlot = Math.max(1, this.menu.slotLimit());
+        boolean single = this.menu.isSingleCellMode();
+        int absolute = this.grid.windowStart() + cell;
+        for (int index = 0; index < rows.size(); index++) {
+            int span = spanOf(rows.get(index), perSlot, single);
+            if (absolute >= starts[index] && absolute < starts[index] + span) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

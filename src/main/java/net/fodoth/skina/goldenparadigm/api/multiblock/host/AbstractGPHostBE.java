@@ -16,6 +16,7 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeRoll;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeMatcher;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipe;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPCoalGeneratorRecipe;
 
 import java.math.BigInteger;
 
@@ -263,6 +264,31 @@ public abstract class AbstractGPHostBE extends BlockEntity
     private int activeProcessingTime;
 
     /**
+     * 产能机器当前的热值缓存（FE）。
+     *
+     * <p>与 {@link #activeRecipe} 一起跨结构失效保留；主机被拆除时才清空。</p>
+     */
+    private long fuelBuffer;
+
+    /**
+     * 产能机器是否因动力仓装不下 1 tick 输出而暂停。
+     */
+    private boolean fuelPaused;
+
+    /**
+     * 暂停期间距离下一次检查动力仓空间的 tick 数。
+     */
+    private int fuelPauseCheckCooldown;
+
+    /**
+     * 产能机器在搜索下一份燃料时是否放宽「能装下整 tick 输出」的条件。
+     *
+     * <p>仅在同一 tick 内把旧燃料缓存转存后立即衔接下一份时置位：此时剩下的空间正好对应
+     * 这一 tick 尚未补足的预算，不能按完整 1t 重新要求。</p>
+     */
+    private boolean generatorAllowPartialRoom;
+
+    /**
      * 本次运行实际消耗的输入，在开始时抽取一次。
      *
      * <p>整个合成期间保留而不重新抽取，使取用的数量与运行决定的一致：抽取覆盖所有份数，
@@ -332,6 +358,9 @@ public abstract class AbstractGPHostBE extends BlockEntity
      * 本主机正在建造的层级形状；缺省表示 {@link #DEFAULT_STRUCTURE_TIER}。
      */
     private static final String TAG_STRUCTURE_TIER = "StructureTier";
+    private static final String TAG_FUEL_BUFFER = "FuelBuffer";
+    private static final String TAG_FUEL_PAUSED = "FuelPaused";
+    private static final int FUEL_PAUSE_CHECK_TICKS = 20;
 
     /*
       从 1 开始，使第一个服务器 tick 就做一次检查。
@@ -494,9 +523,9 @@ public abstract class AbstractGPHostBE extends BlockEntity
         TreeSet<Integer> seen = new TreeSet<>();
         boolean anyWildcard = false;
         for (GPPortBinding port : this.structure.getPorts()) {
-            // 跳过它的理由与 portAllowed 中相同：属于频道 3 的发电机否则会在列表上放出一个
-            // 里面什么都没有的组 3。
-            if (isDynamo(port)) {
+            // 耗能机器跳过动力仓：它属于频道 3 时会在列表上放出一个里面什么都没有的组 3。
+            // 发电机则相反，动力仓是它唯一的能量出口，其频道必须参与统一分组。
+            if (isDynamo(port) && !isGenerator()) {
                 continue;
             }
             for (int channel : channelsOf(port)) {
@@ -601,7 +630,9 @@ public abstract class AbstractGPHostBE extends BlockEntity
         StringBuilder out = new StringBuilder();
         if (this.structure != null) {
             for (GPPortBinding port : this.structure.getPorts()) {
-                if (!isDynamo(port) && portJoins(port, channel)) {
+                // 发电机的动力仓也是分组的一员：它属于哪一组决定该组能否输出能量，
+                // 因此签名必须把它算进去，否则两个成员不同的组会被误判为重复而丢弃。
+                if ((!isDynamo(port) || isGenerator()) && portJoins(port, channel)) {
                     out.append(port.pos().asLong()).append(';');
                 }
             }
@@ -1457,6 +1488,9 @@ public abstract class AbstractGPHostBE extends BlockEntity
         }
         // 合成优先。已关闭的机器仍会完成它已经取走输入的批次，
         // 此时报告开关的原因，会让玩家以为合成已被丢弃，而它其实还在运行。
+        if (isGenerator() && this.fuelPaused) {
+            return GPHostStatus.PAUSED;
+        }
         if (this.activeRecipe != null) {
             return GPHostStatus.PROCESSING;
         }
@@ -1498,6 +1532,10 @@ public abstract class AbstractGPHostBE extends BlockEntity
             return;
         }
         if (this.structure == null) {
+            return;
+        }
+        if (isGenerator()) {
+            tickGenerator(level);
             return;
         }
 
@@ -1633,6 +1671,320 @@ public abstract class AbstractGPHostBE extends BlockEntity
     }
 
     /**
+     * 产能机器的每 tick 推进：把热值缓存按动力仓功率写成 FE，缓存耗尽时交付余料并接下一轮。
+     *
+     * <p>按澄清后的暂停规则：
+     * 缓存不足 1t 且动力仓能接受 1t 时，先把缓存全部转存清空，立即接着烧下一份燃料并补足
+     * 这一 tick 剩余的输出预算；只能接受缓存时，清空缓存、结算本轮并暂停；连缓存都接受不了
+     * 则保持缓存原样暂停。打开溢出销毁时，动力仓装不下的能量部分被丢弃，不会因此暂停。</p>
+     */
+    private void tickGenerator(Level level) {
+        int power = generatorRatedPower();
+        if (power <= 0) {
+            return;
+        }
+        // 运行中也要感应端口启停：玩家关掉输出总线后，本轮结束的余料不应再落进它。
+        invalidateIfGroupingChanged();
+
+        if (this.fuelPaused) {
+            if (--this.fuelPauseCheckCooldown > 0) {
+                return;
+            }
+            this.fuelPauseCheckCooldown = FUEL_PAUSE_CHECK_TICKS;
+            if (!generatorPauseCanResume(power)) {
+                return;
+            }
+            this.fuelPaused = false;
+            applyRunningState();
+            this.setChanged();
+            syncToClient();
+        }
+
+        if (this.activeRecipe == null) {
+            if (!mayStartRecipe()) {
+                return;
+            }
+            if (this.recipeSearchCooldown > 0) {
+                this.recipeSearchCooldown--;
+                return;
+            }
+            this.recipeSearchCooldown = recipeSearchIntervalTicks();
+            invalidateIfGroupingChanged();
+            if (!this.structure.isFullyLoaded(level)) {
+                return;
+            }
+            startGeneratorCycle(level, true);
+            return;
+        }
+
+        IEnergyStorage dynamo = generatorActiveDynamoStorage();
+        if (!this.voidOutput) {
+            boolean canFull = dynamo != null
+                    && dynamo.receiveEnergy(power, true) >= power;
+            if (!canFull) {
+                if (this.fuelBuffer > 0L && this.fuelBuffer < (long) power
+                        && dynamo != null
+                        && dynamo.receiveEnergy((int) this.fuelBuffer, true)
+                        >= (int) this.fuelBuffer) {
+                    // 只能接受缓存：清空缓存、结算本轮余料，然后进入暂停。
+                    dynamo.receiveEnergy((int) this.fuelBuffer, false);
+                    this.fuelBuffer = 0L;
+                    completeRecipe();
+                    enterGeneratorPause();
+                    return;
+                }
+                enterGeneratorPause();
+                return;
+            }
+        }
+
+        int remaining = power;
+        boolean burnedAny = false;
+        while (remaining > 0 && this.activeRecipe != null) {
+            if (this.fuelBuffer <= 0L) {
+                // 上一份燃料已经耗尽：先交余料，再立即尝试下一份，可能来自其他频道与优先级。
+                completeRecipe();
+                if (!mayStartRecipe()
+                        || !this.structure.isFullyLoaded(level)
+                        || !this.structure.stillValid(level)
+                        || !startGeneratorCycle(level, false)) {
+                    break;
+                }
+            }
+            long amount = Math.min(this.fuelBuffer, (long) remaining);
+            if (amount <= 0L) {
+                break;
+            }
+            IEnergyStorage destination = generatorActiveDynamoStorage();
+            int requested = (int) amount;
+            if (this.voidOutput) {
+                if (destination != null) {
+                    destination.receiveEnergy(requested, false);
+                }
+            } else {
+                if (destination == null
+                        || destination.receiveEnergy(requested, true) < requested) {
+                    enterGeneratorPause();
+                    return;
+                }
+                destination.receiveEnergy(requested, false);
+            }
+            this.fuelBuffer -= amount;
+            remaining -= requested;
+            this.progress++;
+            burnedAny = true;
+            this.setChanged();
+
+            if (this.fuelBuffer <= 0L) {
+                completeRecipe();
+                if (remaining > 0) {
+                    if (!mayStartRecipe()
+                            || !this.structure.isFullyLoaded(level)
+                            || !this.structure.stillValid(level)
+                            || !startGeneratorCycle(level, false)) {
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (this.activeRecipe == null && remaining == 0 && burnedAny) {
+            // 正好在 tick 边界耗尽：立即接下一轮，避免多一 tick 空闲。
+            if (mayStartRecipe()
+                    && this.structure.isFullyLoaded(level)
+                    && this.structure.stillValid(level)) {
+                startGeneratorCycle(level, true);
+            }
+            return;
+        }
+
+        if (this.activeRecipe == null) {
+            this.setChanged();
+            syncToClient();
+            return;
+        }
+
+        if (!this.voidOutput && !burnedAny) {
+            enterGeneratorPause();
+        }
+        syncToClient();
+    }
+
+    private void enterGeneratorPause() {
+        this.fuelPaused = true;
+        this.fuelPauseCheckCooldown = FUEL_PAUSE_CHECK_TICKS;
+        applyRunningState();
+        this.setChanged();
+        syncToClient();
+    }
+
+    private boolean generatorPauseCanResume(int power) {
+        if (this.voidOutput) {
+            return true;
+        }
+        IEnergyStorage dynamo = generatorActiveDynamoStorage();
+        if (dynamo == null) {
+            return false;
+        }
+        if (this.activeRecipe == null) {
+            return dynamo.receiveEnergy(power, true) >= power;
+        }
+        if (this.fuelBuffer <= 0L) {
+            return dynamo.receiveEnergy(power, true) >= power;
+        }
+        if (this.fuelBuffer < (long) power) {
+            return dynamo.receiveEnergy((int) this.fuelBuffer, true)
+                    >= (int) this.fuelBuffer;
+        }
+        return dynamo.receiveEnergy(power, true) >= power;
+    }
+
+    /**
+     * 搜索当前频道组时，发电机是否具备开工条件。
+     *
+     * <p>未开溢出销毁时，必须在本组内有启用的动力仓并能装下 1 tick 输出；连续衔接下一份燃料时
+     * 允许暂时装不下整 tick（{@link #generatorAllowPartialRoom}），随后只补足剩余预算。
+     * 物品输出空间交给 {@link #canOutput}，它在溢出销毁时恒为可接受。</p>
+     */
+    private boolean generatorGroupStartFeasible(GPMatchedRecipe matched) {
+        if (!isGenerator()) {
+            return true;
+        }
+        int power = generatorRatedPower();
+        if (power <= 0) {
+            return false;
+        }
+        if (!this.voidOutput) {
+            IEnergyStorage dynamo = generatorActiveDynamoStorage();
+            if (dynamo == null) {
+                return false;
+            }
+            if (!this.generatorAllowPartialRoom
+                    && dynamo.receiveEnergy(power, true) < power) {
+                return false;
+            }
+        }
+        return canOutput(matched);
+    }
+
+    /**
+     * 尝试开始一轮燃料加工：先确认配方匹配、动力仓条件，再扣燃料并写入热值缓存。
+     *
+     * @param requirePowerRoom 是否要求动力仓此刻能装下整 tick 输出；同一 tick 内衔接下一份燃料时
+     *                         为 {@code false}，只检查本组存在可用的能量出口
+     */
+    private boolean startGeneratorCycle(Level level, boolean requirePowerRoom) {
+        int power = generatorRatedPower();
+        if (power <= 0) {
+            return false;
+        }
+
+        this.generatorAllowPartialRoom = !requirePowerRoom;
+        GPMatchedRecipe found;
+        try {
+            found = findLockedRecipe(level);
+        } finally {
+            this.generatorAllowPartialRoom = false;
+        }
+        if (found == null || !(found.recipe() instanceof GPCoalGeneratorRecipe fuelRecipe)) {
+            this.selectedChannel = null;
+            this.selectedMode = null;
+            return false;
+        }
+        long fuelValue = fuelRecipe.fuelValue();
+        if (fuelValue <= 0L) {
+            this.selectedChannel = null;
+            this.selectedMode = null;
+            return false;
+        }
+        if (!this.voidOutput) {
+            IEnergyStorage dynamo = generatorActiveDynamoStorage();
+            if (dynamo == null
+                    || (requirePowerRoom && dynamo.receiveEnergy(power, true) < power)) {
+                this.selectedChannel = null;
+                this.selectedMode = null;
+                return false;
+            }
+        }
+        if (!this.structure.isFullyLoaded(level) || !this.structure.stillValid(level)) {
+            this.selectedChannel = null;
+            this.selectedMode = null;
+            return false;
+        }
+        if (!startRecipe(found)) {
+            this.selectedChannel = null;
+            this.selectedMode = null;
+            return false;
+        }
+
+        this.activeChannel = this.selectedChannel;
+        this.activeMode = this.selectedMode;
+        this.portShuffle = new Random(level.getRandom().nextLong());
+        invalidatePortOrder();
+        setChannelsLocked(true);
+        this.runCopies = 1;
+        this.runCost = BigInteger.ZERO;
+        rollChances(found);
+        consumeInputs(found);
+        if (this.lockRecipe && this.lockedRecipeId == null) {
+            this.lockedRecipeId = recipeIdOf(found);
+            setChanged();
+            syncToClient();
+            broadcastRecipeLock();
+        }
+        long burnTicks = Math.max(1L, (fuelValue + power - 1L) / power);
+        this.activeProducts = productsOf(found);
+        this.activeProcessingTime = (int) Math.min(Integer.MAX_VALUE, burnTicks);
+        this.maxProgress = (int) Math.min(Integer.MAX_VALUE, burnTicks);
+        this.progress = 0;
+        this.fuelBuffer = fuelValue;
+        this.fuelPaused = false;
+        this.fuelPauseCheckCooldown = 0;
+        applyRunningState();
+        broadcastProducts();
+        return true;
+    }
+
+    private int generatorRatedPower() {
+        GPPortBinding dynamoPort = generatorDynamoPort();
+        return dynamoPort == null ? 0 : generatorPowerPerTick(dynamoPort.tier());
+    }
+
+    @Nullable
+    private GPPortBinding generatorDynamoPort() {
+        if (this.structure == null) {
+            return null;
+        }
+        for (GPPortBinding port : this.structure.getPorts()) {
+            if (port.isDynamo()) {
+                return port;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 当前频道组里可用的动力仓；关掉开关、频道不匹配或已不存在的动力仓都不参与输出。
+     */
+    @Nullable
+    private IEnergyStorage generatorActiveDynamoStorage() {
+        GPPortBinding port = generatorDynamoPort();
+        if (port == null || this.level == null) {
+            return null;
+        }
+        if (!portJoins(port, effectiveChannel())) {
+            return null;
+        }
+        if (this.level.getBlockEntity(port.pos()) instanceof AbstractGPPortBE entity) {
+            if (!entity.isEnabled()) {
+                return null;
+            }
+            return entity.energyStorage();
+        }
+        return null;
+    }
+
+    /**
      * 完成的配方其产物能否交付出去。
      *
      * <p>只按输出端口判定。基类版本还会算上自己的内部输出缓冲，而本机已不存在该缓冲，
@@ -1737,6 +2089,14 @@ public abstract class AbstractGPHostBE extends BlockEntity
      * 引用基础值的提示在每次超频运行上都会差这个倍数。没有运行时为 0。</p>
      */
     public BigInteger activePowerDraw() {
+        if (isGenerator()) {
+            if (this.activeRecipe == null) {
+                return BigInteger.ZERO;
+            }
+            GPPortBinding dynamo = generatorDynamoPort();
+            int power = dynamo == null ? 0 : generatorPowerPerTick(dynamo.tier());
+            return BigInteger.valueOf(Math.max(0, power));
+        }
         if (this.activeRecipe == null) {
             return BigInteger.ZERO;
         }
@@ -1933,9 +2293,11 @@ public abstract class AbstractGPHostBE extends BlockEntity
             return null;
         }
         GPMatchedRecipe matched = GPMatchedRecipe.of(recipe);
-        // 配方自身的匹配覆盖物品与流体。另外两类在此检查，
-        // 否则机器会欣然启动一次要素或化学品并不在端口里的合成，然后什么都不产出。
-        return typedInputsAvailable(recipe, 1) ? matched : null;
+        if (!typedInputsAvailable(recipe, 1)
+                || !generatorGroupStartFeasible(matched)) {
+            return null;
+        }
+        return matched;
     }
 
     /**
@@ -2041,7 +2403,11 @@ public abstract class AbstractGPHostBE extends BlockEntity
                 if (!typed) {
                     continue;
                 }
-                return GPMatchedRecipe.of(recipe);
+                GPMatchedRecipe matched = GPMatchedRecipe.of(recipe);
+                if (!generatorGroupStartFeasible(matched)) {
+                    continue;
+                }
+                return matched;
             }
         }
         return null;
@@ -3524,6 +3890,9 @@ public abstract class AbstractGPHostBE extends BlockEntity
         this.selectedChannel = null;
         this.structure = null;
         this.running = false;
+        if (isGenerator()) {
+            clearGeneratorWork();
+        }
 
         // 在方块消失之前交出一切，此时本方块仍然完好。
         giveToPlayer(player, parts, fluids);
@@ -3582,6 +3951,9 @@ public abstract class AbstractGPHostBE extends BlockEntity
         }
 
         this.running = false;
+        if (isGenerator()) {
+            clearGeneratorWork();
+        }
         giveToPlayer(player, parts, fluids);
 
         // 方块最后移除，使上面的部件收集期间本方块仍然有效。
@@ -3860,6 +4232,39 @@ public abstract class AbstractGPHostBE extends BlockEntity
      */
     protected abstract List<RecipeType<GPRecipe>> recipeTypes();
 
+    /**
+     * 是否为产能机器（燃煤发电机这类）。
+     *
+     * <p>产能机器不消耗能源仓的电，改为把燃料热值注入动力仓；因此它接受动力仓替
+     * 代机壳、结构校验要求恰好一个动力仓，并且在结构失效时保留热值缓存与在跑配方。</p>
+     */
+    protected boolean isGenerator() {
+        return false;
+    }
+
+    /** 产能机器每 tick 向动力仓输出的 FE；由实现按动力仓等级决定。 */
+    protected int generatorPowerPerTick(GPPortTier tier) {
+        return 0;
+    }
+
+    /** 当前热值缓存，供界面与 Jade 读取；耗能机器恒为 0。 */
+    public long fuelBuffer() {
+        return this.fuelBuffer;
+    }
+
+    /** 当前燃料周期的初始总热值，供 Jade 绘制缓存条；没有在跑配方时为 0。 */
+    public long fuelBufferTotal() {
+        if (this.activeRecipe != null
+                && this.activeRecipe.recipe() instanceof GPCoalGeneratorRecipe recipe) {
+            return recipe.fuelValue();
+        }
+        return 0L;
+    }
+
+    public boolean isGeneratorPaused() {
+        return isGenerator() && this.fuelPaused;
+    }
+
     protected void serverTick(Level level) {
         // 在基础 tick 之前恢复存档合成，否则基类会先把材料交给新的合成。
         resumePendingRecipe(level);
@@ -4049,10 +4454,11 @@ public abstract class AbstractGPHostBE extends BlockEntity
                     if (isDynamoBlock(here)) {
                         // 只在机壳单元中可达："any" 单元已被跳过，
                         // 因此这里的发电机确实是在顶替机壳。
-                        return Component.translatable(
-                                "message.goldenparadigm.chemical_reactor.no_dynamo");
-                    }
-                    if (here.is(casingBlock())) {
+                        if (!isGenerator()) {
+                            return Component.translatable(
+                                    "message.goldenparadigm.chemical_reactor.no_dynamo");
+                        }
+                    } else if (here.is(casingBlock())) {
                         casings++;
                     }
                 }
@@ -4087,6 +4493,25 @@ public abstract class AbstractGPHostBE extends BlockEntity
         this.activeChannel = null;
         this.activeMode = null;
         this.selectedChannel = null;
+        if (isGenerator()) {
+            clearGeneratorWork();
+        }
+    }
+
+    /** 主机被拆除时清空产能机器的热值缓存与正在运行的配方。 */
+    private void clearGeneratorWork() {
+        this.activeRecipe = null;
+        this.progress = 0;
+        this.maxProgress = 0;
+        this.fuelBuffer = 0L;
+        this.fuelPaused = false;
+        this.fuelPauseCheckCooldown = 0;
+        this.runCopies = 1;
+        this.runCost = BigInteger.ZERO;
+        this.rolledInputs = null;
+        this.rolledOutputs = null;
+        this.activeProducts = List.of();
+        this.activeProcessingTime = 0;
     }
 
     /**
@@ -4102,35 +4527,43 @@ public abstract class AbstractGPHostBE extends BlockEntity
             return;
         }
 
-        // 在结构引用消失之前解冻端口：锁定持有在端口实体上，
-        // 走过这一行之后就没有可遍历的列表了。跳过这一步曾让被拆除机器的每个端口
-        // 永久无法编辑。
         setChannelsLocked(false);
         // 理由与锁定相同：端口仍在世界中，必须恢复为朴素面板，
         // 而这需要在本机仍记得它们时使用位置。
         clearCasingFromPorts();
-        this.activeChannel = null;
-        this.activeMode = null;
         this.selectedChannel = null;
+        if (!isGenerator()) {
+            this.activeChannel = null;
+            this.activeMode = null;
+        } else {
+            // 产能机器保留正在使用的频道与模式，重新成型后仍在同一组里继续。
+        }
 
         this.structure = null;
         // 复现基类自己的记账：留下其中任何一项，都会让一台已无形状的机器
         // 继续持有一个已匹配的配方（及其进度）。
         this.lastRecipeSearchVersion = -1;
         this.lastInputSignature = Integer.MIN_VALUE;
-        this.activeRecipe = null;
-        this.progress = 0;
-        this.maxProgress = 0;
+        if (!isGenerator()) {
+            this.activeRecipe = null;
+            this.progress = 0;
+            this.maxProgress = 0;
+        } else {
+            // 产能机器保留热值缓存与正在运行的配方，重新成型后继续工作。
+            this.fuelPauseCheckCooldown = 0;
+        }
 
         // 失去形状会关闭机器；玩家必须重新打开它。方块状态变化也正是告知玩家的方式，
         // 而不是聊天消息。状态行会说明原因，因此不会读作玩家按下了按钮。
         this.running = false;
         this.stopReason = GPHostStatus.BROKEN_STRUCTURE;
         applyRunningState();
-        // 形状已消失，里面不可能有任何东西在运行。
-        this.activeProducts = List.of();
-        this.activeProcessingTime = 0;
-        broadcastProducts();
+        if (!isGenerator()) {
+            // 形状已消失，里面不可能有任何东西在运行。
+            this.activeProducts = List.of();
+            this.activeProcessingTime = 0;
+            broadcastProducts();
+        }
     }
 
     public boolean dismantle(Player player) {
@@ -4160,6 +4593,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
         boolean formed = isFormed();
         // 开关，加上开关关闭后仍在飞行中的合成。
         boolean running = formed && (this.running || this.activeRecipe != null);
+        boolean activeCrafting = this.activeRecipe != null && !(isGenerator() && this.fuelPaused);
 
         BlockState state = getBlockState();
         BlockState desired = state
@@ -4167,8 +4601,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
                 .setValue(AbstractGPHostBlock.RUNNING, running)
                 // 合成中正是贴图中间那种外观的用途：已装配且已开机但无事可做读作空闲，
                 // 只有活的反应才读作工作中。
-                .setValue(AbstractGPHostBlock.CRAFTING,
-                        formed && this.activeRecipe != null);
+                .setValue(AbstractGPHostBlock.CRAFTING, formed && activeCrafting);
         if (desired != state) {
             // 标志 2 是纯粹的客户端同步：不更新邻居，因此机器在拆解自身形状时
             // 不会重入结构扫描。
@@ -4291,6 +4724,9 @@ public abstract class AbstractGPHostBE extends BlockEntity
         this.pendingRolledByExpectation = tag.getBoolean(TAG_ROLLED_BY_EXPECTATION);
         this.pendingChannel = tag.contains(TAG_ACTIVE_CHANNEL) ? tag.getInt(TAG_ACTIVE_CHANNEL) : null;
         this.pendingMode = tag.contains(TAG_ACTIVE_MODE) ? tag.getInt(TAG_ACTIVE_MODE) : null;
+        this.fuelBuffer = tag.getLong(TAG_FUEL_BUFFER);
+        this.fuelPaused = tag.getBoolean(TAG_FUEL_PAUSED);
+        this.fuelPauseCheckCooldown = this.fuelPaused ? FUEL_PAUSE_CHECK_TICKS : 0;
         // 无条件设置且从不从标签读回：等待是载入所做的事，而不是存档会记录的东西，
         // 旧存档也没有记录它的字段。
         this.settleTicks = SETTLE_TICKS;
@@ -4337,6 +4773,10 @@ public abstract class AbstractGPHostBE extends BlockEntity
         tag.putInt(TAG_OVERCLOCK_LIMIT, this.overclockLimit);
         tag.putInt(TAG_PARALLEL_LIMIT, this.parallelLimit);
         tag.putInt(TAG_STRUCTURE_TIER, this.structureTier);
+        if (isGenerator()) {
+            tag.putLong(TAG_FUEL_BUFFER, this.fuelBuffer);
+            tag.putBoolean(TAG_FUEL_PAUSED, this.fuelPaused);
+        }
         // 合成的输入在开始时就被取走，因此未保存的合成就是退出游戏会毁掉材料的合成。
         // 按 id 保存而不是按值：配方管理器拥有这些实例，已不存在的配方就该无法恢复。
         if (this.activeRecipe != null) {

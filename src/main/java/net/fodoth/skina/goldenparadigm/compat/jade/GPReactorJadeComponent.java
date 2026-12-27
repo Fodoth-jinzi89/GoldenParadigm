@@ -114,13 +114,16 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
             tooltip.add(figureLine("gui.goldenparadigm.jade.max_input", rate));
         }
 
-        Component progressLabel = running ? progressLabel(root) : null;
+        boolean generatorFuel = root.contains(GPReactorJadeProvider.FUEL);
+        Component progressLabel = generatorFuel
+                ? fuelLabel(root) : (running ? progressLabel(root) : null);
         int capacity = root.getInt(GPReactorJadeProvider.CAPACITY);
         Component energyLabel = capacity > 0 ? energyLabel(root, capacity) : null;
 
         int width = sharedWidth(progressLabel, energyLabel);
         if (progressLabel != null) {
-            tooltip.add(progressBar(root, pad(progressLabel, width)));
+            Component label = pad(progressLabel, width);
+            tooltip.add(generatorFuel ? fuelBar(root, label) : progressBar(root, label));
         }
         if (energyLabel != null) {
             tooltip.add(energyBar(root, capacity, pad(energyLabel, width)));
@@ -153,6 +156,7 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
             case NO_ENERGY -> "gui.goldenparadigm.chemical_reactor.status.no_energy";
             case BROKEN_STRUCTURE -> "gui.goldenparadigm.chemical_reactor.status.broken_structure";
             case STARTING, OTHER -> "gui.goldenparadigm.chemical_reactor.status.other";
+            case PAUSED -> "gui.goldenparadigm.chemical_reactor.status.paused";
             case INSUFFICIENT_ENERGY_HATCH ->
                     "gui.goldenparadigm.chemical_reactor.status.insufficient_energy_hatch";
         };
@@ -168,6 +172,7 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
         }
         return Component.translatable(key).withStyle(switch (status) {
             case IDLE -> ChatFormatting.YELLOW;
+            case PAUSED -> ChatFormatting.YELLOW;
             //noinspection DataFlowIssue
             case OFF, NO_ENERGY, BROKEN_STRUCTURE, OTHER, INSUFFICIENT_ENERGY_HATCH ->
                     ChatFormatting.RED;
@@ -216,6 +221,20 @@ public final class GPReactorJadeComponent implements IBlockComponentProvider {
         int length = root.getInt(GPReactorJadeProvider.LENGTH);
         float fraction = length <= 0 ? 0.0F
                 : Math.clamp(progress / (float) length, 0.0F, 1.0F);
+        return bar(fraction, label, PROGRESS_FILL);
+    }
+
+    private static Component fuelLabel(CompoundTag root) {
+        long fuel = root.getLong(GPReactorJadeProvider.FUEL);
+        return Component.translatable("gui.goldenparadigm.coal_generator.fuel_buffer",
+                GPEnergyFormat.formatExpandedWithUnit(fuel, "FE"));
+    }
+
+    private static IElement fuelBar(CompoundTag root, Component label) {
+        long fuel = root.getLong(GPReactorJadeProvider.FUEL);
+        long total = root.getLong(GPReactorJadeProvider.FUEL_MAX);
+        float fraction = total <= 0L ? 0.0F
+                : Math.clamp(fuel / (float) total, 0.0F, 1.0F);
         return bar(fraction, label, PROGRESS_FILL);
     }
 

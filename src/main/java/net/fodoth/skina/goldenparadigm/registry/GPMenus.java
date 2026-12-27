@@ -49,6 +49,12 @@ public final class GPMenus {
                             GPMultiblockMenu.create(portAssemblyMenuType(), containerId, inventory,
                                     data.readBlockPos())));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<GPMultiblockMenu>> COAL_GENERATOR =
+            MENU_TYPES.register("coal_generator", () -> IMenuTypeExtension.create(
+                    (containerId, inventory, data) ->
+                            GPMultiblockMenu.create(coalGeneratorMenuType(), containerId, inventory,
+                                    data.readBlockPos())));
+
     public static final DeferredHolder<MenuType<?>, MenuType<AbstractGPPortMenu>> PORT =
             MENU_TYPES.register("gt_port", () -> IMenuTypeExtension.create(
                     (id, inventory, data) -> new GPPortMenu(id, inventory,
@@ -74,6 +80,10 @@ public final class GPMenus {
 
     private static MenuType<?> portAssemblyMenuType() {
         return PORT_ASSEMBLY.get();
+    }
+
+    private static MenuType<?> coalGeneratorMenuType() {
+        return COAL_GENERATOR.get();
     }
 
     private GPMenus() {

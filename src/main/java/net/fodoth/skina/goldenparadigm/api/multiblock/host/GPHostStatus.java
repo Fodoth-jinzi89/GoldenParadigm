@@ -37,5 +37,8 @@ public enum GPHostStatus {
      * <p>Appended rather than inserted: the ordinal is what the status packet carries, so reordering
      * would silently relabel a running machine's status on clients with the old build.</p>
      */
-    INSUFFICIENT_ENERGY_HATCH
+    INSUFFICIENT_ENERGY_HATCH,
+
+    /** 产能机器因动力仓装不下 1 tick 输出功率而暂时停止工作。同样只能追加在末尾。 */
+    PAUSED
 }

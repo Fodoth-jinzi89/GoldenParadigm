@@ -116,11 +116,34 @@ public class GPPortGeneralStorage {
                     if (room <= 0) {
                         return stack;
                     }
-                    if (room < stack.getCount()) {
-                        return super.insertItem(slot, stack.copyWithCount((int) room), simulate);
-                    }
+                    int offeredCount = (int) Math.min(stack.getCount(), room);
+                    ItemStack offered = stack.copyWithCount(offeredCount);
+                    ItemStack leftover = super.insertItem(slot, offered, simulate);
+                    int accepted = offeredCount - leftover.getCount();
+                    int remaining = stack.getCount() - accepted;
+                    return remaining <= 0 ? ItemStack.EMPTY : stack.copyWithCount(remaining);
                 }
                 return super.insertItem(slot, stack, simulate);
+            }
+
+            @Override
+            public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
+                if (amount <= 0) {
+                    return ItemStack.EMPTY;
+                }
+                validateSlotIndex(slot);
+                ItemStack existing = this.stacks.get(slot);
+                if (existing.isEmpty()) {
+                    return ItemStack.EMPTY;
+                }
+                int taken = Math.min(amount, existing.getCount());
+                if (!simulate) {
+                    this.stacks.set(slot,
+                            taken == existing.getCount() ? ItemStack.EMPTY
+                                    : existing.copyWithCount(existing.getCount() - taken));
+                    onContentsChanged(slot);
+                }
+                return existing.copyWithCount(taken);
             }
 
             /**

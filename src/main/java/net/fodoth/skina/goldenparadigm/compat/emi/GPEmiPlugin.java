@@ -12,6 +12,7 @@ import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.fodoth.skina.goldenparadigm.api.multiblock.gui.AbstractGPHostScreen;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPAdvancedReactorScreen;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPBasicChemicalReactorScreen;
+import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPCoalGeneratorScreen;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPPortAssemblyScreen;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPShellFactoryScreen;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPVacuumCoolerScreen;
@@ -22,11 +23,13 @@ import net.fodoth.skina.goldenparadigm.compat.valkyrie.GPValkyrieBridge;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.GPEmiStackBinding;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.tool.GPJizhiStaffScreen;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipe;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPCoalGeneratorRecipe;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import org.jetbrains.annotations.Nullable;
 
 /** 把三台机器的配方页注册到 EMI。 */
@@ -43,6 +46,8 @@ public final class GPEmiPlugin implements EmiPlugin {
             GPItems.SHELL_FACTORY_ITEM.get());
     public static final EmiRecipeCategory PORT_ASSEMBLY_CATEGORY = category("port_assembly",
             GPItems.PORT_ASSEMBLY_ITEM.get());
+    public static final EmiRecipeCategory COAL_GENERATOR_CATEGORY = category("coal_generator",
+            GPItems.COAL_GENERATOR_ITEM.get());
 
     private static EmiRecipeCategory category(String path, Item icon) {
         return new EmiRecipeCategory(
@@ -70,6 +75,16 @@ public final class GPEmiPlugin implements EmiPlugin {
                 GPItems.SHELL_FACTORY_ITEM.get());
         addPage(registry, PORT_ASSEMBLY_CATEGORY, GPRecipeTypes.PORT_ASSEMBLY.get(), registries,
                 GPItems.PORT_ASSEMBLY_ITEM.get());
+        registry.addCategory(COAL_GENERATOR_CATEGORY);
+        registry.addWorkstation(COAL_GENERATOR_CATEGORY,
+                EmiStack.of(new ItemStack(GPItems.COAL_GENERATOR_ITEM.get())));
+        for (RecipeHolder<GPRecipe> holder : registry.getRecipeManager()
+                .getAllRecipesFor(GPRecipeTypes.COAL_GENERATOR.get())) {
+            if (holder.value() instanceof GPCoalGeneratorRecipe) {
+                registry.addRecipe(new GPCoalGeneratorEmiRecipe(
+                        holder, COAL_GENERATOR_CATEGORY, registries));
+            }
+        }
 
         // 结构预览页：侧栏独立分类，催化剂仍是各自主机。
         registry.addDragDropHandler(GPJizhiStaffScreen.class,
@@ -90,6 +105,9 @@ public final class GPEmiPlugin implements EmiPlugin {
         addStructurePage(registry, "port_assembly",
                 "gui.goldenparadigm.structure.port_assembly",
                 GPItems.PORT_ASSEMBLY_ITEM.get());
+        addStructurePage(registry, "coal_generator",
+                "gui.goldenparadigm.structure.coal_generator",
+                GPItems.COAL_GENERATOR_ITEM.get());
         for (GPStructurePageSource source : GPValkyrieBridge.pageSources()) {
             registry.addRecipe(new GPStructureEmiRecipe(source));
         }
@@ -114,6 +132,9 @@ public final class GPEmiPlugin implements EmiPlugin {
         addInfoPage(registry, "port_assembly",
                 GPItems.PORT_ASSEMBLY_ITEM.get(),
                 "block.goldenparadigm.port_assembly_controller");
+        addInfoPage(registry, "coal_generator",
+                GPItems.COAL_GENERATOR_ITEM.get(),
+                "block.goldenparadigm.coal_generator_controller");
 
         // EMI 按屏幕类精确匹配 bounds provider，三个窗口各登记一次。
         registry.addScreenBoundsProvider(GPBasicChemicalReactorScreen.class, GPEmiPlugin::kettleBounds);
@@ -121,6 +142,7 @@ public final class GPEmiPlugin implements EmiPlugin {
         registry.addScreenBoundsProvider(GPVacuumCoolerScreen.class, GPEmiPlugin::kettleBounds);
         registry.addScreenBoundsProvider(GPShellFactoryScreen.class, GPEmiPlugin::kettleBounds);
         registry.addScreenBoundsProvider(GPPortAssemblyScreen.class, GPEmiPlugin::kettleBounds);
+        registry.addScreenBoundsProvider(GPCoalGeneratorScreen.class, GPEmiPlugin::kettleBounds);
         registry.addScreenBoundsProvider(GPJizhiStaffScreen.class, screen -> new Bounds(
                 screen.panelLeft(), screen.panelTop(),
                 screen.panelWidth(), screen.panelHeight()));

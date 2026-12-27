@@ -5,6 +5,7 @@ import net.fodoth.skina.goldenparadigm.network.packet.C2SMachineNamePacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SMachineOverclockPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SMachineParallelPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SMachineStructureTierPacket;
+import net.fodoth.skina.goldenparadigm.network.packet.C2SPortItemPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SPortTextPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SPortTogglePacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SOpenJizhiStaffPacket;
@@ -33,6 +34,8 @@ public final class GPNetwork {
                 C2SPortTextPacket::handle);
         registrar.playToServer(C2SPortTogglePacket.TYPE, C2SPortTogglePacket.STREAM_CODEC,
                 C2SPortTogglePacket::handle);
+        registrar.playToServer(C2SPortItemPacket.TYPE, C2SPortItemPacket.STREAM_CODEC,
+                C2SPortItemPacket::handle);
         registrar.playToServer(C2SMachineNamePacket.TYPE, C2SMachineNamePacket.STREAM_CODEC,
                 C2SMachineNamePacket::handle);
         registrar.playToServer(C2SMachineOverclockPacket.TYPE, C2SMachineOverclockPacket.STREAM_CODEC,

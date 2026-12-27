@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "AAA",
+    "ABA",
+    "AAA"
+  ],
+  "key": {
+    "A": {
+      "item": "minecraft:cut_copper_slab"
+    },
+    "B": {
+      "tag": "c:ingots/copper"
+    }
+  },
+  "result": {
+    "id": "goldenparadigm:shell_ulv",
+    "count": 1
+  }
+}

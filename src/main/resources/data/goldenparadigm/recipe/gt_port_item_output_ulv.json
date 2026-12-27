@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " A ",
+    "ACB",
+    " A "
+  ],
+  "key": {
+    "A": {
+      "item": "minecraft:leather"
+    },
+    "B": {
+      "tag": "c:chests/wooden"
+    },
+    "C": {
+      "item": "goldenparadigm:shell_ulv"
+    }
+  },
+  "result": {
+    "id": "goldenparadigm:gt_port_item_output_ulv",
+    "count": 1
+  }
+}

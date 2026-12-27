@@ -67,7 +67,9 @@ public final class GPJeiPlugin implements IModPlugin {
                     structureRecipe("shell_factory",
                             "gui.goldenparadigm.structure.shell_factory"),
                     structureRecipe("port_assembly",
-                            "gui.goldenparadigm.structure.port_assembly"));
+                            "gui.goldenparadigm.structure.port_assembly"),
+                    structureRecipe("coal_generator",
+                            "gui.goldenparadigm.structure.coal_generator"));
         }
         return this.structureRecipes;
     }
@@ -145,13 +147,19 @@ public final class GPJeiPlugin implements IModPlugin {
                                     "multiblock_info/port_assembly"),
                             new ItemStack(GPItems.PORT_ASSEMBLY_ITEM.get()),
                             "block.goldenparadigm.port_assembly_controller",
-                            "gui.goldenparadigm.multiblock_info.port_assembly"));
+                            "gui.goldenparadigm.multiblock_info.port_assembly"),
+                    new GPMultiblockInfoJeiRecipe(
+                            ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID,
+                                    "multiblock_info/coal_generator"),
+                            new ItemStack(GPItems.COAL_GENERATOR_ITEM.get()),
+                            "block.goldenparadigm.coal_generator_controller",
+                            "gui.goldenparadigm.multiblock_info.coal_generator"));
         }
         return this.infoRecipes;
     }
 
     @SuppressWarnings("unchecked")
-    private static RecipeType<RecipeHolder<GPRecipe>> type(
+    static RecipeType<RecipeHolder<GPRecipe>> type(
             net.minecraft.world.item.crafting.RecipeType<?> vanilla) {
         return (RecipeType<RecipeHolder<GPRecipe>>) (RecipeType<?>)
                 RecipeType.createFromVanilla(vanilla);
@@ -207,7 +215,10 @@ public final class GPJeiPlugin implements IModPlugin {
                         "jei.goldenparadigm.shell_factory"),
                 new GPJeiCategory(helper, GPRecipeTypes.PORT_ASSEMBLY.get(),
                         GPItems.PORT_ASSEMBLY_ITEM.get(),
-                        "jei.goldenparadigm.port_assembly"));
+                        "jei.goldenparadigm.port_assembly"),
+                new GPCoalGeneratorJeiCategory(helper,
+                        GPItems.COAL_GENERATOR_ITEM.get(),
+                        "jei.goldenparadigm.coal_generator"));
         registration.addRecipeCategories(new GPStructureJeiCategory(helper));
         registration.addRecipeCategories(new GPStructureJeiCategory(helper,
                 GPStructureJeiCategory.ADVANCED_TYPE,
@@ -225,6 +236,10 @@ public final class GPJeiPlugin implements IModPlugin {
                 GPStructureJeiCategory.PORT_ASSEMBLY_TYPE,
                 new ItemStack(GPItems.PROJECTOR.get()),
                 "jei.goldenparadigm.structure.port_assembly"));
+        registration.addRecipeCategories(new GPStructureJeiCategory(helper,
+                GPStructureJeiCategory.COAL_GENERATOR_TYPE,
+                new ItemStack(GPItems.PROJECTOR.get()),
+                "jei.goldenparadigm.structure.coal_generator"));
         for (ExternalStructurePage page : externalPages()) {
             registration.addRecipeCategories(new GPStructureJeiCategory(helper, page.type(),
                     new ItemStack(GPItems.PROJECTOR.get()), page.source().titleKey()));
@@ -254,6 +269,8 @@ public final class GPJeiPlugin implements IModPlugin {
                 level.getRecipeManager().getAllRecipesFor(GPRecipeTypes.SHELL_FACTORY.get()));
         registration.addRecipes(type(GPRecipeTypes.PORT_ASSEMBLY.get()),
                 level.getRecipeManager().getAllRecipesFor(GPRecipeTypes.PORT_ASSEMBLY.get()));
+        registration.addRecipes(type(GPRecipeTypes.COAL_GENERATOR.get()),
+                level.getRecipeManager().getAllRecipesFor(GPRecipeTypes.COAL_GENERATOR.get()));
         List<GPStructureJeiRecipe> structures = structureRecipes();
         registration.addRecipes(GPStructureJeiCategory.TYPE, List.of(structures.get(0)));
         registration.addRecipes(GPStructureJeiCategory.ADVANCED_TYPE, List.of(structures.get(1)));
@@ -262,6 +279,8 @@ public final class GPJeiPlugin implements IModPlugin {
                 List.of(structures.get(3)));
         registration.addRecipes(GPStructureJeiCategory.PORT_ASSEMBLY_TYPE,
                 List.of(structures.get(4)));
+        registration.addRecipes(GPStructureJeiCategory.COAL_GENERATOR_TYPE,
+                List.of(structures.get(5)));
         for (ExternalStructurePage page : externalPages()) {
             registration.addRecipes(page.type(), List.of(page.recipe()));
         }
@@ -318,6 +337,9 @@ public final class GPJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(
                 new ItemStack(GPItems.PORT_ASSEMBLY_ITEM.get()),
                 type(GPRecipeTypes.PORT_ASSEMBLY.get()));
+        registration.addRecipeCatalyst(
+                new ItemStack(GPItems.COAL_GENERATOR_ITEM.get()),
+                type(GPRecipeTypes.COAL_GENERATOR.get()));
         // 对着主机按 U 打开对应机器的结构页。
         registration.addRecipeCatalyst(
                 new ItemStack(GPItems.BASIC_REACTOR_ITEM.get()),
@@ -334,6 +356,9 @@ public final class GPJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(
                 new ItemStack(GPItems.PORT_ASSEMBLY_ITEM.get()),
                 GPStructureJeiCategory.PORT_ASSEMBLY_TYPE);
+        registration.addRecipeCatalyst(
+                new ItemStack(GPItems.COAL_GENERATOR_ITEM.get()),
+                GPStructureJeiCategory.COAL_GENERATOR_TYPE);
         for (ExternalStructurePage page : externalPages()) {
             for (ItemStack catalyst : page.source().catalysts()) {
                 registration.addRecipeCatalyst(catalyst, page.type());

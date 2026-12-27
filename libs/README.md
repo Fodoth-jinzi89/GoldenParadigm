@@ -48,8 +48,11 @@ JEI 不进 `compileOnly/`：它的编译版本必须和 `runClientJEI` 实际加
 | 模组 | 版本 | 文件 | 用途 |
 |---|---|---|---|
 | Mekanism | `1.21.1-10.7.19.85` | `[核心]Mekanism-1.21.1-10.7.19.85.jar` | 化学品端口的 `IChemicalHandler`、配方页化学栈 |
-| Thaumcraft | `0.3.0-port.281-scex...` | `thaumcraft-...jar` | 要素端口的 `IEssentiaTransport`、配方页要素栈 |
-| ThaumicEnergistics | `2.6.10-scex.1` | `ThaumicEnergistics-1.21.1-neoforge-2.6.10-scex.1.jar` | 要素端点 `IEssentiaEndpointProvider` |
+| Thaumcraft | `0.6.1` | `[S]-thaumcraft-0.6.1-neoforge-1.21.1.jar` | 要素端口的 `IEssentiaTransport`、配方页要素栈 |
+| ThaumicEnergistics | `2.6.10-scex.5` | `[S]-thaumicenergistics-2.6.10-scex.5-neoforge-1.21.1.jar` | 要素端点 `IEssentiaEndpointProvider` |
+| Avaritia | `1.4.5-scex.perf.2` | `[S]-avaritia-1.4.5-scex.perf.2-neoforge-1.21.1.jar` | `avaritia_more_items` 前置 |
+| Avaritia: More Items | `1.21.1-NeoForge-beta-1.0.9` | `[S]-avaritia_more_items-beta-1.0.9-neoforge-1.21.1.jar` | 1K 全存储元件等仓室组装机配方材料 |
+| GoldenTweaks | `4.8.2` | `goldentweaks-4.8.2.jar` | 为 `avaritia_more_items` 提供 Thaumcraft 旧字段 `WandRod.rods`/`WandCap.caps` 兼容别名 |
 | ValkyrieLib | `3.2.2` | `[S]-valkyrielib-3.2.2-neoforge-1.21.1.jar` | `IController`/`Structure`：投影与结构页的通用外部多方块接口 |
 | Environmental Core | `3.2.2` | `[S]-envirocore-3.2.2-neoforge-1.21.1.jar` | 结构框架、面板、激光部件 |
 | Environmental Tech | `3.3.2` | `[S]-envirotech-3.3.2-neoforge-1.21.1.jar` | 虚空采矿机 CCU |

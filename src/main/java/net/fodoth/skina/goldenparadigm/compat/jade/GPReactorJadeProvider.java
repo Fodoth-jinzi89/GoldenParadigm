@@ -38,6 +38,8 @@ public final class GPReactorJadeProvider implements IServerDataProvider<BlockAcc
     static final String FLAGS = "Flags";
     static final String POWER = "Power";
     static final String REFUSED_COST = "RefusedCost";
+    static final String FUEL = "Fuel";
+    static final String FUEL_MAX = "FuelMax";
     static final String PRODUCTS = "Products";
     static final String PRODUCT_KIND = "Kind";
     static final String KIND_ITEM = "item";
@@ -70,6 +72,12 @@ public final class GPReactorJadeProvider implements IServerDataProvider<BlockAcc
         root.putInt(STRUCTURE_TIER, machine.structureTier());
         root.putInt(FLAGS, machine.getStateFlags());
         root.putInt(REFUSED_COST, machine.refusedCost());
+        long fuel = machine.fuelBuffer();
+        long fuelTotal = machine.fuelBufferTotal();
+        if (fuel > 0L || fuelTotal > 0L) {
+            root.putLong(FUEL, fuel);
+            root.putLong(FUEL_MAX, fuelTotal);
+        }
 
         Integer channel = machine.activeChannel();
         if (channel != null) {

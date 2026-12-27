@@ -1,5 +1,7 @@
 package net.fodoth.skina.goldenparadigm.registry;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeSerializer;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPCoalGeneratorRecipeSerializer;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPCoalGeneratorRecipe;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.minecraft.core.registries.Registries;
@@ -33,6 +35,10 @@ public final class GPRecipeSerializers {
     public static final DeferredHolder<RecipeSerializer<?>, GPRecipeSerializer> PORT_ASSEMBLY =
             SERIALIZERS.register("port_assembly",
                     () -> new GPRecipeSerializer(GPRecipeTypes.PORT_ASSEMBLY.get()));
+
+    public static final DeferredHolder<RecipeSerializer<?>, GPCoalGeneratorRecipeSerializer> COAL_GENERATOR =
+            SERIALIZERS.register(GPCoalGeneratorRecipe.ID,
+                    () -> new GPCoalGeneratorRecipeSerializer(GPRecipeTypes.COAL_GENERATOR.get()));
 
     private GPRecipeSerializers() {
     }

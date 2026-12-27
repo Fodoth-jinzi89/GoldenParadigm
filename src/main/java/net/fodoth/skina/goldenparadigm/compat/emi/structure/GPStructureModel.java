@@ -1,5 +1,7 @@
 package net.fodoth.skina.goldenparadigm.compat.emi.structure;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.AbstractGPPortBlock;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortKind;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortMode;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureMaster;
 
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureCandidates;
@@ -61,6 +63,10 @@ public final class GPStructureModel {
     private static final TagKey<Block> PORTS = TagKey.create(Registries.BLOCK,
             ResourceLocation.fromNamespaceAndPath("goldenparadigm", "multiblock/ports"));
 
+    /** 燃煤发电机结构：匹配时仍接受能源仓以给出明确拒绝原因，但候选栏不把它列为可替换方块。 */
+    private static final ResourceLocation COAL_GENERATOR =
+            ResourceLocation.fromNamespaceAndPath("goldenparadigm", "coal_generator");
+
     private GPStructureModel(List<Cell> cells, BlockPos controller,
                              int width, int height, int depth) {
         this.cells = cells;
@@ -106,7 +112,8 @@ public final class GPStructureModel {
                     BlockState drawn = pattern.nbtDirect() || pattern.stateAt(symbol) != null
                             ? GPStructureBuilder.reorientForPreview(state, pattern)
                             : faceCamera(state);
-                    cells.add(new Cell(pos, drawn, candidates(pattern.keyAt(symbol))));
+                    cells.add(new Cell(pos, drawn,
+                            candidates(structureId, pattern.keyAt(symbol))));
                 }
             }
         }
@@ -244,8 +251,23 @@ public final class GPStructureModel {
         return List.of();
     }
 
-    private static List<ItemStack> candidates(@Nullable String key) {
-        return GPStructureCandidates.forKey(key);
+    private static List<ItemStack> candidates(ResourceLocation structureId,
+                                              @Nullable String key) {
+        List<ItemStack> stacks = GPStructureCandidates.forKey(key);
+        if (!COAL_GENERATOR.equals(structureId)) {
+            return stacks;
+        }
+        List<ItemStack> filtered = new ArrayList<>(stacks.size());
+        for (ItemStack stack : stacks) {
+            if (stack.getItem() instanceof BlockItem item
+                    && item.getBlock() instanceof AbstractGPPortBlock port
+                    && port.kind() == GPPortKind.ENERGY
+                    && port.mode() == GPPortMode.INPUT) {
+                continue;
+            }
+            filtered.add(stack);
+        }
+        return List.copyOf(filtered);
     }
 
     @Nullable

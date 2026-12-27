@@ -62,7 +62,12 @@ public abstract class AbstractGPHostMenu extends AbstractContainerMenu {
     /** 最便宜的被拒配方成本，与能量计数一样拆成两半。 */
     public static final int DATA_REFUSED_LO = 13;
     public static final int DATA_REFUSED_HI = 14;
-    public static final int DATA_COUNT = 15;
+    /** 产能机器的热值缓存，按四个 16 位段同步（64 位 long）。 */
+    public static final int DATA_FUEL_0 = 15;
+    public static final int DATA_FUEL_1 = 16;
+    public static final int DATA_FUEL_2 = 17;
+    public static final int DATA_FUEL_3 = 18;
+    public static final int DATA_COUNT = 19;
 
     /** "无频道"的哨兵值：真实频道可以是任意 int，因此需要带外的值。 */
     public static final int NO_CHANNEL = Integer.MIN_VALUE;
@@ -164,6 +169,15 @@ public abstract class AbstractGPHostMenu extends AbstractContainerMenu {
         int ordinal = this.data.get(DATA_STATUS);
         GPHostStatus[] values = GPHostStatus.values();
         return ordinal >= 0 && ordinal < values.length ? values[ordinal] : GPHostStatus.IDLE;
+    }
+
+    /** 产能机器当前的热值缓存（FE）；耗能机器恒为 0。 */
+    public long getFuelBuffer() {
+        long value = 0L;
+        for (int index = 0; index < 4; index++) {
+            value |= ((long) (this.data.get(DATA_FUEL_0 + index) & 0xFFFF)) << (16 * index);
+        }
+        return value;
     }
 
     /** 机器的位置，本侧没有方块实体时为 {@code null}。 */
@@ -283,6 +297,11 @@ public abstract class AbstractGPHostMenu extends AbstractContainerMenu {
         int refused = this.tile.refusedCost();
         this.data.set(DATA_REFUSED_LO, refused & 0xFFFF);
         this.data.set(DATA_REFUSED_HI, (refused >>> 16) & 0xFFFF);
+        long fuel = this.tile.fuelBuffer();
+        for (int index = 0; index < 4; index++) {
+            this.data.set(DATA_FUEL_0 + index,
+                    (int) ((fuel >>> (16 * index)) & 0xFFFFL));
+        }
     }
 
     /** 侧栏显示的过超频设置；{@code -1} 表示自动。 */

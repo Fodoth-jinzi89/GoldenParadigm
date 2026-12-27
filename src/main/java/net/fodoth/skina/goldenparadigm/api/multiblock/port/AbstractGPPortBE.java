@@ -758,9 +758,15 @@ public abstract class AbstractGPPortBE extends BlockEntity
      * 询问世界，所以正面总是被显式解析出来。</p>
      */
     public void serverTick() {
+        if (this.level == null || this.level.isClientSide) {
+            return;
+        }
+        // 新放置的端口在首次访问前还没有构建 handler；先建好才能让方向默认值（输出默认主动）
+        // 在第一次穿透检查前生效，也避免能量与流体走直接字段的路径拿到 null。
+        ensureHandler();
         // 被停用的端口什么都不做，包括穿透它的正面：运行开关是机器对这个部件是否参与的自有表态，
         // 在这里遵守却不在穿透处遵守，会让一个“已停用”的端口继续搬运物品。
-        if (!this.active || !this.enabled || this.level == null || this.level.isClientSide) {
+        if (!this.active || !this.enabled) {
             return;
         }
         // 物品与流体每隔若干 tick 以等级对应的步长移动：便宜的端口刻意慢，所以 ULV 舱室不可能像 UV

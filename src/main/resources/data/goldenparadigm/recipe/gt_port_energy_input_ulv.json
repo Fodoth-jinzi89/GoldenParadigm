@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " A ",
+    "BCA",
+    " A "
+  ],
+  "key": {
+    "A": {
+      "tag": "c:dusts/redstone"
+    },
+    "B": {
+      "tag": "c:storage_blocks/redstone"
+    },
+    "C": {
+      "item": "goldenparadigm:shell_ulv"
+    }
+  },
+  "result": {
+    "id": "goldenparadigm:gt_port_energy_input_ulv",
+    "count": 1
+  }
+}

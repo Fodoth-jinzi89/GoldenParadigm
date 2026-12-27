@@ -6,6 +6,7 @@ import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.fodoth.skina.goldenparadigm.api.ctm.CTTypes;
 import net.fodoth.skina.goldenparadigm.api.util.GPColorTier;
 import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPBasicChemicalReactorBE;
+import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPCoalGeneratorBlockBE;
 import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPAdvancedChemicalReactorBlockBE;
 import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPPortAssemblyBlockBE;
 import net.fodoth.skina.goldenparadigm.impl.common.host.be.GPShellFactoryBlockBE;
@@ -117,6 +118,12 @@ public final class GPBlocks {
                     () -> new AbstractGPHostBlock(properties(),
                             "port_assembly", GPPortAssemblyBlockBE::new,
                             GPBlocks.SHELL_LV));
+
+    public static final DeferredBlock<AbstractGPHostBlock> COAL_GENERATOR =
+            BLOCKS.register("coal_generator_controller",
+                    () -> new AbstractGPHostBlock(properties(),
+                            "coal_generator", GPCoalGeneratorBlockBE::new,
+                            GPBlocks.SHELL_ULV));
 
     /** 电压机壳的 id 到等级；旧材质与通用仓不在其中，它们没有电压。 */
     static final Map<String, GPColorTier> TIER_BY_ID = buildTierIds();

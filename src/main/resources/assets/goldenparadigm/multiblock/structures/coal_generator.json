@@ -1,0 +1,44 @@
+{
+  "layers": [
+    [
+      "bcboo",
+      "cxccb",
+      "bcboo"
+    ],
+    [
+      "xxxoo",
+      "xoxod",
+      "xaxoo"
+    ],
+    [
+      "exeoo",
+      "xoxod",
+      "exeoo"
+    ],
+    [
+      "oeooo",
+      "eoeof",
+      "oeooo"
+    ]
+  ],
+  "keys": {
+    "a": {
+      "block": "goldenparadigm:coal_generator_controller"
+    },
+    "x": "#goldenparadigm:multiblock/coal_generator_casing",
+    "b": "minecraft:chiseled_copper",
+    "c": "minecraft:cut_copper",
+    "d": "minecraft:granite",
+    "e": {
+      "block": "minecraft:cut_copper_slab",
+      "state": "minecraft:cut_copper_slab[waterlogged=false,type=bottom]"
+    },
+    "f": {
+      "block": "minecraft:granite_wall",
+      "state": "minecraft:granite_wall[east=none,waterlogged=false,south=none,north=none,west=none,up=true]"
+    }
+  },
+  "master": "a",
+  "any": "o",
+  "nbt_direct": true
+}

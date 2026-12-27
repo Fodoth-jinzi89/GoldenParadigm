@@ -120,12 +120,22 @@ public abstract class AbstractGPHostItem extends BlockItem {
         return KIND_VALUE;
     }
 
+    /** 提示框里「内置控件」那一行；没有批量模式的机器可以换一份不含它的清单。 */
+    protected String controlsListKey() {
+        return CONTROLS_LIST;
+    }
+
     protected String overclockCircuitKey() {
         return CIRCUITS_OVERCLOCK;
     }
 
     protected String parallelCircuitKey() {
         return CIRCUITS_PARALLEL;
+    }
+
+    /** 是否在提示框里列出超频 / 并行控件；无法超频或固定并行的机器可以关掉这一行。 */
+    protected boolean showsCircuitLine() {
+        return true;
     }
 
     protected AbstractGPHostItem(Block block, Item.Properties properties, String casingKey) {
@@ -139,12 +149,14 @@ public abstract class AbstractGPHostItem extends BlockItem {
         tooltip.add(row(KIND_LABEL, ChatFormatting.WHITE, kindKey(), ChatFormatting.YELLOW));
 
         tooltip.add(Component.translatable(CONTROLS_HEADER).withStyle(ChatFormatting.WHITE));
-        tooltip.add(Component.translatable(CONTROLS_LIST).withStyle(ChatFormatting.YELLOW));
+        tooltip.add(Component.translatable(controlsListKey()).withStyle(ChatFormatting.YELLOW));
 
         // 两个控件各用一种颜色：先超频，后并行。
-        tooltip.add(Component.translatable(overclockCircuitKey()).withStyle(ChatFormatting.AQUA)
-                .append(Component.literal(" "))
-                .append(Component.translatable(parallelCircuitKey()).withStyle(ChatFormatting.GREEN)));
+        if (showsCircuitLine()) {
+            tooltip.add(Component.translatable(overclockCircuitKey()).withStyle(ChatFormatting.AQUA)
+                    .append(Component.literal(" "))
+                    .append(Component.translatable(parallelCircuitKey()).withStyle(ChatFormatting.GREEN)));
+        }
 
         if (shiftDown()) {
             addStructure(stack, tooltip);

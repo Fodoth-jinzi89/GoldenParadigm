@@ -18,6 +18,7 @@ import net.fodoth.skina.goldenparadigm.impl.client.ctm.CTCasingRegistry;
 import net.fodoth.skina.goldenparadigm.impl.client.ctm.CTModel;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPAdvancedReactorScreen;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPBasicChemicalReactorScreen;
+import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPCoalGeneratorScreen;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPPortAssemblyScreen;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPShellFactoryScreen;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPVacuumCoolerScreen;
@@ -166,6 +167,7 @@ public final class GPClientEvents {
         event.register(GPMenus.VACUUM_COOLER.get(), GPVacuumCoolerScreen::new);
         event.register(GPMenus.SHELL_FACTORY.get(), GPShellFactoryScreen::new);
         event.register(GPMenus.PORT_ASSEMBLY.get(), GPPortAssemblyScreen::new);
+        event.register(GPMenus.COAL_GENERATOR.get(), GPCoalGeneratorScreen::new);
         event.register(GPMenus.PORT.get(), GPPortScreens::create);
         event.register(GPMenus.JIZHI_STAFF.get(), GPJizhiStaffScreen::new);
     }

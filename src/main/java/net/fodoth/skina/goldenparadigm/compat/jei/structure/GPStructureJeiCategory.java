@@ -36,6 +36,8 @@ public final class GPStructureJeiCategory implements IRecipeCategory<GPStructure
             type("structure_shell_factory");
     public static final RecipeType<GPStructureJeiRecipe> PORT_ASSEMBLY_TYPE =
             type("structure_port_assembly");
+    public static final RecipeType<GPStructureJeiRecipe> COAL_GENERATOR_TYPE =
+            type("structure_coal_generator");
 
     public static RecipeType<GPStructureJeiRecipe> type(String path) {
         return RecipeType.create(GoldenParadigm.MODID, path,

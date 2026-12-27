@@ -238,11 +238,30 @@ public abstract class AbstractGPPortMenu extends AbstractContainerMenu {
 
     /** 每个条目是否只占一个格子。 */
     public boolean isSingleCellMode() {
+        return this.data.get(DATA_SINGLE_CELL) != 0;
+    }
+
+    /**
+     * 同一个问题，但向服务端的实体询问。
+     *
+     * <p>与 {@link #isSingleCellMode()} 分开，避免同步槽位填充时递归回自身。</p>
+     */
+    boolean portSingleCell() {
         return this.port == null || this.port.isSingleCellMode();
     }
 
     /** 端口是否还会穿透它的正面，而不只是等着被别人访问。 */
     public boolean isActivePort() {
+        return this.data.get(DATA_ACTIVE) != 0;
+    }
+
+    /**
+     * 同一个问题，但向服务端的实体询问。
+     *
+     * <p>与 {@link #isActivePort()} 分开，理由同 {@link #portJoinsEnergyChannel()}：
+     * 客户端那份实体副本可能尚未就绪，按钮必须在两侧都读到服务端的答案。</p>
+     */
+    boolean portActive() {
         return this.port == null || this.port.isActive();
     }
 
@@ -399,6 +418,12 @@ public abstract class AbstractGPPortMenu extends AbstractContainerMenu {
             if (!moveItemStackTo(stack, playerStart, playerEnd, true)) {
                 return ItemStack.EMPTY;
             }
+        } else if (this.acceptsPlayerShiftItems()) {
+            IItemHandler handler = this.port.itemHandler();
+            if (handler == null || !movePlayerSlotIntoPort(slot, handler)) {
+                return ItemStack.EMPTY;
+            }
+            return original;
         } else if (index < gridEnd) {
             if (!moveItemStackTo(stack, gridEnd, playerEnd, true)) {
                 return ItemStack.EMPTY;
@@ -413,5 +438,228 @@ public abstract class AbstractGPPortMenu extends AbstractContainerMenu {
             slot.setChanged();
         }
         return original;
+    }
+
+    private boolean acceptsPlayerShiftItems() {
+        return this.port != null
+                && (this.port.kind() == GPPortKind.ITEM
+                        || this.port.kind() == GPPortKind.GENERAL)
+                && this.port.mode() == GPPortMode.INPUT
+                && this.port.itemHandler() != null;
+    }
+
+    private static boolean movePlayerSlotIntoPort(Slot slot, IItemHandler handler) {
+        ItemStack stack = slot.getItem();
+        if (stack.isEmpty()) {
+            return false;
+        }
+        ItemStack remaining = stack.copy();
+        for (int portSlot = 0; portSlot < handler.getSlots() && !remaining.isEmpty(); portSlot++) {
+            remaining = handler.insertItem(portSlot, remaining, false);
+        }
+        int moved = stack.getCount() - remaining.getCount();
+        if (moved <= 0) {
+            return false;
+        }
+        if (remaining.isEmpty()) {
+            slot.setByPlayer(ItemStack.EMPTY);
+        } else {
+            slot.setByPlayer(remaining);
+        }
+        slot.setChanged();
+        return true;
+    }
+
+    /** 端口物品格对应的真实 handler 槽位；客户端交互需要把展示条目换算回槽位号。 */
+    public int itemSlotAtContent(int contentIndex) {
+        if (this.port == null || contentIndex < 0) {
+            return -1;
+        }
+        IItemHandler handler = this.port.itemHandler();
+        if (handler == null) {
+            return -1;
+        }
+        int seen = 0;
+        for (int slot = 0; slot < handler.getSlots(); slot++) {
+            if (handler.getStackInSlot(slot).isEmpty()) {
+                continue;
+            }
+            if (seen == contentIndex) {
+                return slot;
+            }
+            seen++;
+        }
+        return -1;
+    }
+
+    /**
+     * 服务端处理一次端口物品点击：展示堆叠上的左/右键、空网格上的放置与 shift 转移。
+     *
+     * @param player   操作玩家
+     * @param portSlot 真实 handler 槽位；{@code -1} 表示点击空网格
+     * @param button   0 左键 / 1 右键
+     * @param quick    shift 转移
+     */
+    public boolean clickPortItem(Player player, int portSlot, int button, boolean quick) {
+        if (this.port == null || (button != 0 && button != 1)) {
+            return false;
+        }
+        GPPortKind portKind = this.port.kind();
+        if (portKind != GPPortKind.ITEM && portKind != GPPortKind.GENERAL) {
+            return false;
+        }
+        IItemHandler handler = this.port.itemHandler();
+        if (handler == null) {
+            return false;
+        }
+
+        boolean changed;
+        if (quick) {
+            changed = portSlot >= 0 && portSlot < handler.getSlots()
+                    && this.shiftPortSlotToPlayer(handler, portSlot);
+        } else if (portSlot < 0) {
+            changed = this.placeCarriedIntoPort(handler, button);
+        } else if (portSlot < handler.getSlots()) {
+            changed = this.clickPortSlot(handler, portSlot, button);
+        } else {
+            changed = false;
+        }
+        if (changed) {
+            this.broadcastChanges();
+            player.getInventory().setChanged();
+        }
+        return changed;
+    }
+
+    private boolean shiftPortSlotToPlayer(IItemHandler handler, int portSlot) {
+        boolean movedAny = false;
+        while (true) {
+            ItemStack held = handler.getStackInSlot(portSlot);
+            if (held.isEmpty()) {
+                break;
+            }
+            ItemStack offered = handler.extractItem(portSlot, held.getCount(), true);
+            if (offered.isEmpty()) {
+                break;
+            }
+            int before = offered.getCount();
+            this.moveItemStackTo(offered, OWN_SLOTS, this.slots.size(), false);
+            int moved = before - offered.getCount();
+            if (moved <= 0) {
+                break;
+            }
+            handler.extractItem(portSlot, moved, false);
+            movedAny = true;
+        }
+        return movedAny;
+    }
+
+    private boolean placeCarriedIntoPort(IItemHandler handler, int button) {
+        if (this.port.mode() != GPPortMode.INPUT) {
+            return false;
+        }
+        ItemStack carried = this.getCarried();
+        if (carried.isEmpty()) {
+            return false;
+        }
+        int wanted = button == 0 ? carried.getCount() : 1;
+        int accepted = insertCarriedInto(handler, -1, carried, wanted);
+        if (accepted <= 0) {
+            return false;
+        }
+        this.setCarried(removeFromCarried(carried, accepted));
+        return true;
+    }
+
+    private boolean clickPortSlot(IItemHandler handler, int portSlot, int button) {
+        ItemStack carried = this.getCarried();
+        ItemStack existing = handler.getStackInSlot(portSlot);
+        boolean input = this.port.mode() == GPPortMode.INPUT;
+
+        if (existing.isEmpty()) {
+            if (!input || carried.isEmpty()) {
+                return false;
+            }
+            int wanted = button == 0 ? carried.getCount() : 1;
+            int accepted = insertCarriedInto(handler, portSlot, carried, wanted);
+            if (accepted <= 0) {
+                return false;
+            }
+            this.setCarried(removeFromCarried(carried, accepted));
+            return true;
+        }
+        if (carried.isEmpty()) {
+            int wanted = existing.getCount();
+            if (button == 1) {
+                wanted = Math.min((wanted + 1) / 2, 32);
+            }
+            ItemStack taken = handler.extractItem(portSlot, wanted, false);
+            if (taken.isEmpty()) {
+                return false;
+            }
+            this.setCarried(taken);
+            return true;
+        }
+        if (!input) {
+            return false;
+        }
+        if (ItemStack.isSameItemSameComponents(existing, carried)) {
+            int wanted = button == 0 ? carried.getCount() : 1;
+            int accepted = insertCarriedInto(handler, portSlot, carried, wanted);
+            if (accepted <= 0) {
+                return false;
+            }
+            this.setCarried(removeFromCarried(carried, accepted));
+            return true;
+        }
+        return button == 0 && this.swapPortSlot(handler, portSlot, carried);
+    }
+
+    private static int insertCarriedInto(IItemHandler handler, int targetSlot,
+                                         ItemStack carried, int wanted) {
+        int amount = Math.min(wanted, carried.getCount());
+        if (amount <= 0) {
+            return 0;
+        }
+        if (targetSlot >= 0) {
+            ItemStack leftover = handler.insertItem(targetSlot,
+                    carried.copyWithCount(amount), false);
+            return amount - leftover.getCount();
+        }
+        ItemStack remaining = carried.copyWithCount(amount);
+        for (int portSlot = 0; portSlot < handler.getSlots() && !remaining.isEmpty(); portSlot++) {
+            remaining = handler.insertItem(portSlot, remaining, false);
+        }
+        return amount - remaining.getCount();
+    }
+
+    private static ItemStack removeFromCarried(ItemStack carried, int taken) {
+        int left = carried.getCount() - taken;
+        return left <= 0 ? ItemStack.EMPTY : carried.copyWithCount(left);
+    }
+
+    private boolean swapPortSlot(IItemHandler handler, int portSlot, ItemStack carried) {
+        ItemStack oldStack = handler.getStackInSlot(portSlot);
+        if (oldStack.isEmpty()) {
+            return false;
+        }
+        ItemStack extracted = handler.extractItem(portSlot, oldStack.getCount(), false);
+        if (extracted.getCount() != oldStack.getCount()) {
+            if (!extracted.isEmpty()) {
+                handler.insertItem(portSlot, extracted, false);
+            }
+            return false;
+        }
+        ItemStack leftover = handler.insertItem(portSlot, carried.copy(), false);
+        if (!leftover.isEmpty()) {
+            int inserted = carried.getCount() - leftover.getCount();
+            if (inserted > 0) {
+                handler.extractItem(portSlot, inserted, false);
+            }
+            handler.insertItem(portSlot, extracted, false);
+            return false;
+        }
+        this.setCarried(extracted);
+        return true;
     }
 }

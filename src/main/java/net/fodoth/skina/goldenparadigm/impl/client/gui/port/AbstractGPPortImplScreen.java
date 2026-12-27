@@ -7,6 +7,7 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.port.AbstractGPPortMenu;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortField;
 import net.fodoth.skina.goldenparadigm.compat.emi.GPEmiPortBridge;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.GPEmiStackBinding;
+import net.fodoth.skina.goldenparadigm.network.packet.C2SPortItemPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SPortTextPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SPortTogglePacket;
 import net.minecraft.core.BlockPos;
@@ -45,6 +46,12 @@ public abstract class AbstractGPPortImplScreen extends AbstractGPPortScreen {
             case ACTIVE -> C2SPortTogglePacket.Target.ACTIVE;
             case ENERGY_CHANNEL -> C2SPortTogglePacket.Target.ENERGY_CHANNEL;
         }));
+    }
+
+    @Override
+    protected void sendPortItemClick(@NotNull BlockPos pos, int slot,
+                                     int button, boolean quick) {
+        PacketDistributor.sendToServer(new C2SPortItemPacket(pos, slot, button, quick));
     }
 
     /**
