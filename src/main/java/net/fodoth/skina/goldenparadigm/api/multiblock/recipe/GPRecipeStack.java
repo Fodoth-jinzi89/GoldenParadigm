@@ -356,6 +356,13 @@ public record GPRecipeStack(GPRecipeStackKind kind, ResourceLocation id, long am
         return new GPRecipeStack(GPRecipeStackKind.ITEM, id, stack.getCount(), components);
     }
 
+    /** 仅按物品 id 匹配、忽略数据组件的条目；用于燃料这类按物品种类判定的输入。 */
+    public static GPRecipeStack anyComponentsItem(ResourceLocation id, long amount) {
+        CompoundTag tag = new CompoundTag();
+        tag.putBoolean(TAG_ANY_COMPONENTS, true);
+        return new GPRecipeStack(GPRecipeStackKind.ITEM, id, amount, tag);
+    }
+
     /**
      * 物品栈的组件，编码成 tag；没有组件时返回 {@code null}。
      *

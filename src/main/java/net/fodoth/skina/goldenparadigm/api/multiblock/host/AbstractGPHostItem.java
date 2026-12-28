@@ -138,6 +138,11 @@ public abstract class AbstractGPHostItem extends BlockItem {
         return true;
     }
 
+    /** 是否在提示框里列出双仓升压说明；不接受能源仓的机器可以关掉这一行。 */
+    protected boolean showsBoostLine() {
+        return true;
+    }
+
     protected AbstractGPHostItem(Block block, Item.Properties properties, String casingKey) {
         super(block, properties);
         this.casingKey = casingKey;
@@ -190,7 +195,9 @@ public abstract class AbstractGPHostItem extends BlockItem {
         for (GPHostItemPart part : shape.parts()) {
             tooltip.add(partLine(part, this.casingKey));
         }
-        tooltip.add(Component.translatable(BOOST).withStyle(ChatFormatting.BLUE));
+        if (showsBoostLine()) {
+            tooltip.add(Component.translatable(BOOST).withStyle(ChatFormatting.BLUE));
+        }
         tooltip.add(Component.translatable(HINT).withStyle(ChatFormatting.GREEN));
 
         if (tierCount() > 1) {

@@ -1,6 +1,8 @@
 package net.fodoth.skina.goldenparadigm.api.multiblock.host;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
@@ -12,6 +14,7 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -67,7 +70,19 @@ public abstract class AbstractGPHostMenu extends AbstractContainerMenu {
     public static final int DATA_FUEL_1 = 16;
     public static final int DATA_FUEL_2 = 17;
     public static final int DATA_FUEL_3 = 18;
-    public static final int DATA_COUNT = 19;
+    /** 结构失败诊断类型，{@link GPHostStructureProblem.Kind} 的序号。 */
+    public static final int DATA_PROBLEM_KIND = 19;
+    public static final int DATA_PROBLEM_X_LO = 20;
+    public static final int DATA_PROBLEM_X_HI = 21;
+    public static final int DATA_PROBLEM_Y_LO = 22;
+    public static final int DATA_PROBLEM_Y_HI = 23;
+    public static final int DATA_PROBLEM_Z_LO = 24;
+    public static final int DATA_PROBLEM_Z_HI = 25;
+    public static final int DATA_PROBLEM_BLOCK_LO = 26;
+    public static final int DATA_PROBLEM_BLOCK_HI = 27;
+    public static final int DATA_PROBLEM_COUNT = 28;
+    public static final int DATA_PROBLEM_REQUIRED = 29;
+    public static final int DATA_COUNT = 30;
 
     /** "无频道"的哨兵值：真实频道可以是任意 int，因此需要带外的值。 */
     public static final int NO_CHANNEL = Integer.MIN_VALUE;
@@ -169,6 +184,30 @@ public abstract class AbstractGPHostMenu extends AbstractContainerMenu {
         int ordinal = this.data.get(DATA_STATUS);
         GPHostStatus[] values = GPHostStatus.values();
         return ordinal >= 0 && ordinal < values.length ? values[ordinal] : GPHostStatus.IDLE;
+    }
+
+    /** 结构不完整时由服务端诊断出的具体原因；没有诊断时为 {@link GPHostStructureProblem#NONE}。 */
+    public GPHostStructureProblem getStructureProblem() {
+        int ordinal = this.data.get(DATA_PROBLEM_KIND);
+        GPHostStructureProblem.Kind[] kinds = GPHostStructureProblem.Kind.values();
+        GPHostStructureProblem.Kind kind =
+                ordinal >= 0 && ordinal < kinds.length ? kinds[ordinal]
+                        : GPHostStructureProblem.Kind.NONE;
+        if (kind == GPHostStructureProblem.Kind.NONE) {
+            return GPHostStructureProblem.NONE;
+        }
+        BlockPos pos = kind == GPHostStructureProblem.Kind.EXPECTED_BLOCK
+                ? new BlockPos(combine(DATA_PROBLEM_X_LO, DATA_PROBLEM_X_HI),
+                        combine(DATA_PROBLEM_Y_LO, DATA_PROBLEM_Y_HI),
+                        combine(DATA_PROBLEM_Z_LO, DATA_PROBLEM_Z_HI))
+                : null;
+        int blockId = combine(DATA_PROBLEM_BLOCK_LO, DATA_PROBLEM_BLOCK_HI);
+        Block block = blockId < 0 ? null
+                : BuiltInRegistries.BLOCK.getHolder(blockId)
+                        .map(Holder.Reference::value).orElse(null);
+        int count = this.data.get(DATA_PROBLEM_COUNT) & 0xFFFF;
+        int required = this.data.get(DATA_PROBLEM_REQUIRED) & 0xFFFF;
+        return new GPHostStructureProblem(kind, pos, block, count, required, null);
     }
 
     /** 产能机器当前的热值缓存（FE）；耗能机器恒为 0。 */
@@ -302,6 +341,29 @@ public abstract class AbstractGPHostMenu extends AbstractContainerMenu {
             this.data.set(DATA_FUEL_0 + index,
                     (int) ((fuel >>> (16 * index)) & 0xFFFFL));
         }
+        syncStructureProblem();
+    }
+
+    /** 把结构失败诊断拆成 16 位段镜像到客户端，包含预期方块的坐标与候选方块。 */
+    private void syncStructureProblem() {
+        assert this.tile != null;
+        GPHostStructureProblem problem = this.tile.structureProblem();
+        this.data.set(DATA_PROBLEM_KIND, problem.kind().ordinal());
+        BlockPos pos = problem.pos();
+        setSplit(DATA_PROBLEM_X_LO, DATA_PROBLEM_X_HI, pos == null ? 0 : pos.getX());
+        setSplit(DATA_PROBLEM_Y_LO, DATA_PROBLEM_Y_HI, pos == null ? 0 : pos.getY());
+        setSplit(DATA_PROBLEM_Z_LO, DATA_PROBLEM_Z_HI, pos == null ? 0 : pos.getZ());
+        int blockId = problem.block() == null
+                ? -1 : BuiltInRegistries.BLOCK.getId(problem.block());
+        setSplit(DATA_PROBLEM_BLOCK_LO, DATA_PROBLEM_BLOCK_HI, blockId);
+        this.data.set(DATA_PROBLEM_COUNT, problem.count() & 0xFFFF);
+        this.data.set(DATA_PROBLEM_REQUIRED, problem.required() & 0xFFFF);
+    }
+
+    /** 把一个 int 拆成两个 16 位短值写入数据槽。 */
+    private void setSplit(int lowIndex, int highIndex, int value) {
+        this.data.set(lowIndex, value & 0xFFFF);
+        this.data.set(highIndex, (value >>> 16) & 0xFFFF);
     }
 
     /** 侧栏显示的过超频设置；{@code -1} 表示自动。 */

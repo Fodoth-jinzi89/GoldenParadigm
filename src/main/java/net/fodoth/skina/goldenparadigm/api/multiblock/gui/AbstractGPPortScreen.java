@@ -1,6 +1,7 @@
 package net.fodoth.skina.goldenparadigm.api.multiblock.gui;
 import net.fodoth.skina.goldenparadigm.api.multiblock.gui.widget.*;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortField;
+import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortChannels;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.AbstractGPPortMenu;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortKind;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortMode;
@@ -503,18 +504,27 @@ public abstract class AbstractGPPortScreen extends AbstractContainerScreen<Abstr
      */
     private static String displayedPriority(String stored) {
         Integer value = GPNumberInputFormat.parseInt(stored);
-        return value == null ? stored : GPNumberInputFormat.group(value);
+        return value == null ? AbstractGPPortBE.DEFAULT_TEXT : GPNumberInputFormat.group(value);
     }
 
     /**
      * 输入的优先级所代表的普通整数。
      *
      * <p>接受后缀（{@code 1.6k}、{@code 16M}）与分组分隔符，因为输入框会把这些回显出来。
-     * 不是数字的文本原样发出，这样端口自身的回退逻辑仍决定笔误意味着什么。</p>
+     * 无法解析的文本校准为默认值 {@code 0}。</p>
      */
     private static String canonicalPriority(String typed) {
         Integer value = GPNumberInputFormat.parseInt(typed);
-        return value == null ? typed : String.valueOf(value);
+        return value == null ? AbstractGPPortBE.DEFAULT_TEXT : String.valueOf(value);
+    }
+
+    /** 把某个输入框的文本校准为该字段实际会保存的规范形式。 */
+    private static String canonicalField(GPPortField field, String typed) {
+        return switch (field) {
+            case MODE, CHANNEL -> GPPortChannels.normalise(typed);
+            case PRIORITY -> canonicalPriority(typed);
+            case NAME -> typed;
+        };
     }
 
     /**
@@ -546,22 +556,28 @@ public abstract class AbstractGPPortScreen extends AbstractContainerScreen<Abstr
         if (port == null || held == null) {
             return;
         }
+        String canonical = canonicalField(field, value);
+        String display = field == GPPortField.PRIORITY
+                ? displayedPriority(canonical) : canonical;
+        if (!display.equals(held.box().getValue())) {
+            held.box().setValue(display);
+        }
         String current = switch (field) {
             case NAME -> port.getDisplayName().getString();
             case MODE -> port.modeText();
             case CHANNEL -> port.channelText();
             case PRIORITY -> port.priorityText();
         };
-        if (!current.equals(value)) {
+        if (!current.equals(canonical)) {
             // 也要与在途值比较：某次输入被拒绝后，输入框与端口会不一致，
             // 只看端口会把这次修正当成“没有变化”而什么都不发。
-            if (held.matches(value)) {
+            if (held.matches(display)) {
                 return;
             }
             // 以输入框将要显示的形式记录，而不是以发出的形式：回音比较的是显示文本，
             // 裸整数永远匹配不上 “1,600” 这样的分组，会让这个框永久卡在待定值上。
-            held.sent(field == GPPortField.PRIORITY ? displayedPriority(value) : value);
-            sendPortText(port.getBlockPos(), field, value);
+            held.sent(display);
+            sendPortText(port.getBlockPos(), field, canonical);
         }
     }
 
@@ -690,6 +706,19 @@ public abstract class AbstractGPPortScreen extends AbstractContainerScreen<Abstr
 
     // ---- 悬停与配方查找 ----
 
+    /** 存储网格中某个可见格子（从左上角起算）的屏幕 X 坐标。 */
+    private int gridSlotX(int cell) {
+        int column = cell % AbstractGPPortMenu.STORAGE_COLUMNS;
+        return this.leftPos + AbstractGPPortMenu.STORAGE_X
+                + column * AbstractGPPortMenu.SLOT_STEP + 1;
+    }
+
+    /** 存储网格中某个可见格子（从左上角起算）的屏幕 Y 坐标。 */
+    private int gridSlotY(int cell) {
+        int row = cell / AbstractGPPortMenu.STORAGE_COLUMNS;
+        return this.topPos + AbstractGPPortMenu.STORAGE_Y + row * AbstractGPPortMenu.SLOT_STEP;
+    }
+
     /**
      * 光标落在存储网格的哪个条目上，没有则为 {@code -1}。
      *
@@ -703,10 +732,8 @@ public abstract class AbstractGPPortScreen extends AbstractContainerScreen<Abstr
         List<GPRecipeStack> rows = contents();
         int[] cells = cellOfEntry(rows);
         for (int cell = 0; cell < AbstractGPPortMenu.STORAGE_CELLS; cell++) {
-            int column = cell % AbstractGPPortMenu.STORAGE_COLUMNS;
-            int row = cell / AbstractGPPortMenu.STORAGE_COLUMNS;
-            int x = this.leftPos + AbstractGPPortMenu.STORAGE_X + column * AbstractGPPortMenu.SLOT_STEP + 1;
-            int y = this.topPos + AbstractGPPortMenu.STORAGE_Y + row * AbstractGPPortMenu.SLOT_STEP;
+            int x = gridSlotX(cell);
+            int y = gridSlotY(cell);
             if (mouseX >= x && mouseX < x + AbstractGPPortMenu.SLOT_SIZE
                     && mouseY >= y && mouseY < y + AbstractGPPortMenu.SLOT_SIZE) {
                 int absolute = this.grid.windowStart() + cell;
@@ -892,7 +919,6 @@ public abstract class AbstractGPPortScreen extends AbstractContainerScreen<Abstr
             return true;
         }
         if (quick || this.menu.getCarried().isEmpty()
-                || this.menu.mode() != GPPortMode.INPUT
                 || !clickedEmptyGridCell(mouseX, mouseY)) {
             return false;
         }
@@ -907,11 +933,8 @@ public abstract class AbstractGPPortScreen extends AbstractContainerScreen<Abstr
         }
         int cell = -1;
         for (int index = 0; index < AbstractGPPortMenu.STORAGE_CELLS; index++) {
-            int column = index % AbstractGPPortMenu.STORAGE_COLUMNS;
-            int row = index / AbstractGPPortMenu.STORAGE_COLUMNS;
-            int x = this.leftPos + AbstractGPPortMenu.STORAGE_X
-                    + column * AbstractGPPortMenu.SLOT_STEP + 1;
-            int y = this.topPos + AbstractGPPortMenu.STORAGE_Y + row * AbstractGPPortMenu.SLOT_STEP;
+            int x = gridSlotX(index);
+            int y = gridSlotY(index);
             if (mouseX >= x && mouseX < x + AbstractGPPortMenu.SLOT_SIZE
                     && mouseY >= y && mouseY < y + AbstractGPPortMenu.SLOT_SIZE) {
                 cell = index;
@@ -1110,7 +1133,6 @@ public abstract class AbstractGPPortScreen extends AbstractContainerScreen<Abstr
 
         int perSlot = Math.max(1, this.menu.slotLimit());
         boolean single = this.menu.isSingleCellMode();
-        int columns = AbstractGPPortMenu.STORAGE_COLUMNS;
         int capacity = AbstractGPPortMenu.STORAGE_CELLS;
 
         // 遍历条目，为每个预留它声称的格数，并在可见窗口填满时停下。
@@ -1133,11 +1155,7 @@ public abstract class AbstractGPPortScreen extends AbstractContainerScreen<Abstr
             int lastVisible = Math.min(cursor + span, this.grid.windowEnd());
             if (firstVisible < lastVisible) {
                 int windowCell = firstVisible - this.grid.windowStart();
-                int column = windowCell % columns;
-                int row = windowCell / columns;
-                int x = this.leftPos + AbstractGPPortMenu.STORAGE_X + column * AbstractGPPortMenu.SLOT_STEP + 1;
-                int y = this.topPos + AbstractGPPortMenu.STORAGE_Y + row * AbstractGPPortMenu.SLOT_STEP;
-                drawStack(graphics, stack, x, y);
+                drawStack(graphics, stack, gridSlotX(windowCell), gridSlotY(windowCell));
                 drawn += lastVisible - firstVisible;
             }
             cursor += span;

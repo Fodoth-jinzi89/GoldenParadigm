@@ -20,9 +20,11 @@
 | 化学反应页 | `GPReactionEmiRecipe` | `goldenparadigm:chemical_reaction` / `advanced_chemical_reaction` / `vacuum_cooling` | 否，**每个 `RecipeType` 一条类别、每份配方一页** |
 | 多方块结构/材料页 | `compat/emi/structure/GPStructureEmiRecipe` | `goldenparadigm:structure` | 否，**本模组三台机器 + 虚空采矿机 8 级 + 月亮能阵列 6 级各一页，共用一个类别**；分类图标是投影仪 |
 | 多方块说明页 | `GPMultiblockInfoEmiRecipe` | `goldenparadigm:multiblock_info` | 是，**每台机器一条** |
+| 燃煤发电页 | `GPCoalGeneratorEmiRecipe` | `goldenparadigm:coal_generator` | 否，**按 `GPCoalGeneratorFuel.fuelRecipes()` 枚举全部熔炉燃料，每种燃料一页** |
 | 端口窗口的查看器桥 | `GPEmiPortBridge` | 无（不是配方页） | 不适用 |
 
-JEI 侧对应前三类：`GPJeiCategory`（化学反应页）、`GPStructureJeiCategory`（结构页）与
+JEI 侧对应这些页面：`GPJeiCategory`（化学反应页）、`GPStructureJeiCategory`（结构页）、
+`GPCoalGeneratorJeiCategory`（燃煤发电页，与 EMI 共用 `GPCoalGeneratorFuel` 的动态燃料列表）与
 `GPMultiblockInfoJeiCategory`（说明页，一台机器一个分类）。
 
 ---

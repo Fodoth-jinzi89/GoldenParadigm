@@ -65,6 +65,11 @@ public abstract class AbstractGPHostImplScreen extends AbstractGPHostScreen {
         }
     }
 
+    @Override
+    protected void highlightStructureBlock(@NotNull BlockPos pos) {
+        GPStructureHighlight.highlight(pos);
+    }
+
     /**
      * 超频侧栏的图标：4/2 超频控制电路。
      *

@@ -29,7 +29,10 @@ public final class GPConfigScreen {
 
             GPConfigScreenHelper.addInt(multiblock, entryBuilder,
                     "config.goldenparadigm.reaction.batch_min_ticks",
-                    GPMultiblockConfig.CHEMICAL_REACTOR_BATCH_MIN_TICKS, 128, 1, 100000);
+                    GPMultiblockConfig.CHEMICAL_REACTOR_BATCH_MIN_TICKS, 128, 1, Integer.MAX_VALUE);
+            GPConfigScreenHelper.addInt(multiblock, entryBuilder,
+                    "config.goldenparadigm.reaction.batch_expectation_threshold",
+                    GPMultiblockConfig.BATCH_EXPECTATION_THRESHOLD, 100, 1, Integer.MAX_VALUE);
             GPConfigScreenHelper.addInt(multiblock, entryBuilder,
                     "config.goldenparadigm.structure.scan_interval_ticks",
                     GPMultiblockConfig.STRUCTURE_SCAN_INTERVAL_TICKS, 200, 20, 2400);

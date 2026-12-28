@@ -5,6 +5,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -20,7 +21,7 @@ import java.util.List;
  * <p><b>一次掷点覆盖所有份数。</b>一份十连的运行对每个条目只掷一次，然后消耗或产出该条目数量的
  * 十倍，或者什么都没有。改为每份各掷一次，对性能的消耗比较大。</p>
  *
- * <p><b>超大运行改用期望值结算。</b>超过 {@link #EXACT_ROLL_LIMIT} 份后，共用一次抛硬币会有
+ * <p><b>超大运行改用期望值结算。</b>超过默认阈值 {@link #EXACT_ROLL_LIMIT} 份后，共用一次抛硬币会有
  * 可见的代价：{@code 1%} 的掉落要么一下子来一百次，要么一次都不来，来不来全凭运气。到了这个量级，
  * 玩家真正盯着的是每个条目的数量，所以运行改为按期望量结算——整数部分必定给出，剩余小数让它抽一次，
  * 这样均值成立，也没有任何东西变得不可企及。见 {@link #settledInputs} 与 {@link #settledOutputs}。</p>
@@ -28,10 +29,11 @@ import java.util.List;
 public final class GPRecipeRoll {
 
     /**
-     * 超过这个份数，运行就按期望值结算，而不是靠一次掷点。
+     * 默认超过这个份数，运行就按期望值结算，而不是靠一次掷点。
      *
      * <p>取值是为了让两种行为不相冲突：低于它时，一次共用掷点的粒度仍有意义（64 份的批次保住还是
-     * 丢掉一个稀有掉落，是个决定）；高于它时，数量远大于抛硬币的影响，玩家只会看到噪声。</p>
+     * 丢掉一个稀有掉落，是个决定）；高于它时，数量远大于抛硬币的影响，玩家只会看到噪声。
+     * 实际阈值可由主机配置覆盖，这里只是默认值。</p>
      */
     public static final int EXACT_ROLL_LIMIT = 100;
 
@@ -63,13 +65,7 @@ public final class GPRecipeRoll {
      * 预览必须一致。</p>
      */
     public static List<GPRecipeStack> produced(List<GPRecipeStack> outputs, RandomSource random) {
-        List<GPRecipeStack> kept = new ArrayList<>(outputs.size());
-        for (GPRecipeStack entry : outputs) {
-            if (entry.joins(random.nextDouble())) {
-                kept.add(entry);
-            }
-        }
-        return kept;
+        return consumed(outputs, random);
     }
 
     /**
@@ -86,6 +82,11 @@ public final class GPRecipeRoll {
      */
     public static List<GPRecipeStack> settledInputs(List<GPRecipeStack> inputs, int copies,
                                                     RandomSource random) {
+        return getGpRecipeStacks(inputs, copies, random);
+    }
+
+    @NotNull
+    private static List<GPRecipeStack> getGpRecipeStacks(List<GPRecipeStack> inputs, int copies, RandomSource random) {
         List<GPRecipeStack> kept = new ArrayList<>(inputs.size());
         for (GPRecipeStack entry : inputs) {
             long amount = settledAmount(entry.amount(), entry.chance(), copies, random);
@@ -106,14 +107,7 @@ public final class GPRecipeRoll {
      */
     public static List<GPRecipeStack> settledOutputs(List<GPRecipeStack> outputs, int copies,
                                                      RandomSource random) {
-        List<GPRecipeStack> kept = new ArrayList<>(outputs.size());
-        for (GPRecipeStack entry : outputs) {
-            long amount = settledAmount(entry.amount(), entry.chance(), copies, random);
-            if (amount > 0) {
-                kept.add(withAmount(entry, amount));
-            }
-        }
-        return kept;
+        return getGpRecipeStacks(outputs, copies, random);
     }
 
     /**

@@ -39,6 +39,17 @@ public class GPPortEnergyStorage implements IEnergyStorage {
         this.transfer = transfer;
     }
 
+    /**
+     * 端口正面暴露的能力视图。
+     *
+     * <p>端口存储本身始终双向可读写，因为机器与主动模式直接调用它；但对其他模组暴露的
+     * {@link IEnergyStorage} 在正面按方向单向开放：输入仓正面只允许送入，输出仓正面只允许取走。
+     * 否则线缆（例如 Mekanism 的通用线缆）会把动力仓当成受能端，把网络里的能量分流回来。</p>
+     */
+    public IEnergyStorage external(boolean output) {
+        return new ExternalStorage(!output, output);
+    }
+
     public void setChangedHook(Runnable hook) {
         this.changedHook = hook;
     }
@@ -110,6 +121,52 @@ public class GPPortEnergyStorage implements IEnergyStorage {
     @Override
     public boolean canReceive() {
         return true;
+    }
+
+    /** 按方向裁剪过的正面能力视图；内部存储本身不受这些开关限制。 */
+    private final class ExternalStorage implements IEnergyStorage {
+
+        private final boolean canReceive;
+        private final boolean canExtract;
+
+        private ExternalStorage(boolean canReceive, boolean canExtract) {
+            this.canReceive = canReceive;
+            this.canExtract = canExtract;
+        }
+
+        @Override
+        public int receiveEnergy(int toReceive, boolean simulate) {
+            return this.canReceive
+                    ? GPPortEnergyStorage.this.receiveEnergy(toReceive, simulate)
+                    : 0;
+        }
+
+        @Override
+        public int extractEnergy(int toExtract, boolean simulate) {
+            return this.canExtract
+                    ? GPPortEnergyStorage.this.extractEnergy(toExtract, simulate)
+                    : 0;
+        }
+
+        @Override
+        public int getEnergyStored() {
+            return GPPortEnergyStorage.this.getEnergyStored();
+        }
+
+        @Override
+        public int getMaxEnergyStored() {
+            return GPPortEnergyStorage.this.getMaxEnergyStored();
+        }
+
+        @Override
+        public boolean canExtract() {
+            return this.canExtract;
+        }
+
+        @Override
+        public boolean canReceive() {
+            return this.canReceive;
+        }
     }
 
     public void save(CompoundTag tag) {

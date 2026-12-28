@@ -2,12 +2,17 @@ package net.fodoth.skina.goldenparadigm.impl.common.host.be;
 
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBE;
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostMenu;
+import net.fodoth.skina.goldenparadigm.api.multiblock.host.GPHostStructureProblem;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortBinding;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortKind;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortMode;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortTier;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPCoalGeneratorRecipe;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPMatchedRecipe;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipe;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeInput;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
+import net.fodoth.skina.goldenparadigm.impl.common.recipe.GPCoalGeneratorFuel;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructure;
 import net.fodoth.skina.goldenparadigm.api.util.GPColorTier;
 import net.fodoth.skina.goldenparadigm.config.GPMultiblockConfig;
@@ -21,6 +26,7 @@ import net.fodoth.skina.goldenparadigm.registry.GPMenus;
 import net.fodoth.skina.goldenparadigm.registry.GPRecipeTypes;
 import net.fodoth.skina.goldenparadigm.util.GPItemPickupUtil;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -31,6 +37,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -40,7 +47,10 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 燃煤发电机的方块实体。
@@ -83,6 +93,47 @@ public class GPCoalGeneratorBlockBE extends AbstractGPHostBE {
     @Override
     protected List<RecipeType<GPRecipe>> recipeTypes() {
         return List.of(GPRecipeTypes.COAL_GENERATOR.get());
+    }
+
+    /** 每一份出现在输入端口里的熔炉燃料生成一条候选配方。 */
+    @Override
+    protected List<GPRecipe> extraRecipes(Level level, GPRecipeInput input) {
+        List<GPRecipe> recipes = new ArrayList<>();
+        Set<ResourceLocation> seen = new HashSet<>();
+        for (ItemStack stack : input.items()) {
+            if (stack.isEmpty()) {
+                continue;
+            }
+            ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+            if (!seen.add(itemId)) {
+                continue;
+            }
+            GPCoalGeneratorRecipe recipe = GPCoalGeneratorFuel.recipeFor(stack);
+            if (recipe != null) {
+                recipes.add(recipe);
+            }
+        }
+        return recipes;
+    }
+
+    /** 锁定的动态燃料配方按合成 id 还原，其余仍交给配方管理器。 */
+    @Nullable
+    @Override
+    protected GPRecipe resolveRecipe(Level level, ResourceLocation id) {
+        GPCoalGeneratorRecipe fuel = GPCoalGeneratorFuel.recipeForId(id);
+        return fuel != null ? fuel : super.resolveRecipe(level, id);
+    }
+
+    /** 动态燃料配方没有配方管理器记录，用稳定合成 id 保存锁定与运行中状态。 */
+    @Nullable
+    @Override
+    protected ResourceLocation recipeIdOf(GPMatchedRecipe matched) {
+        ResourceLocation managed = super.recipeIdOf(matched);
+        if (managed != null) {
+            return managed;
+        }
+        return matched.recipe() instanceof GPCoalGeneratorRecipe recipe
+                ? GPCoalGeneratorFuel.recipeIdOf(recipe) : null;
     }
 
     @Override
@@ -145,30 +196,32 @@ public class GPCoalGeneratorBlockBE extends AbstractGPHostBE {
     }
 
     /**
-     * 结构校验：保留机壳数量检查，另外要求不接受能源仓且有且只有一个动力仓。
+     * 结构校验：保留机壳数量检查，另外要求不接受能源输入仓且有且只有一个能量出口。
+     *
+     * <p>能量出口可以是动力仓，也可以是开启"参与频道能源"的输出总成；后者同时承接物品与电量。
+     * 关闭该开关的输出总成只算物品/流体出口，不参与这里的计数。</p>
      */
     @Override
-    protected @Nullable Component validateStructure(GPStructure structure) {
-        Component base = super.validateStructure(structure);
+    protected @Nullable GPHostStructureProblem validateStructure(GPStructure structure) {
+        GPHostStructureProblem base = super.validateStructure(structure);
         if (base != null) {
             return base;
         }
         int dynamos = 0;
         for (GPPortBinding port : structure.getPorts()) {
-            if (port.kind() != GPPortKind.ENERGY) {
-                continue;
+            if (port.kind() == GPPortKind.ENERGY && port.mode() == GPPortMode.INPUT) {
+                return GPHostStructureProblem.expectedBlock(port.pos(), casingBlock(),
+                        Component.translatable(
+                                "message.goldenparadigm.coal_generator.no_energy_hatch"));
             }
-            if (port.mode() == GPPortMode.INPUT) {
-                return Component.translatable(
-                        "message.goldenparadigm.coal_generator.no_energy_hatch");
-            }
-            if (port.mode() == GPPortMode.OUTPUT) {
+            if (isGeneratorEnergyOutlet(port)) {
                 dynamos++;
             }
         }
         if (dynamos != 1) {
-            return Component.translatable(
-                    "message.goldenparadigm.coal_generator.one_dynamo");
+            return GPHostStructureProblem.dynamoCount(dynamos, 1,
+                    Component.translatable(
+                            "message.goldenparadigm.coal_generator.one_dynamo"));
         }
         return null;
     }
@@ -212,6 +265,12 @@ public class GPCoalGeneratorBlockBE extends AbstractGPHostBE {
     @Override
     protected int batchMinTicks() {
         return GPMultiblockConfig.batchMinTicks();
+    }
+
+    /** 期望结算阈值跟随配置。 */
+    @Override
+    protected int batchExpectationThreshold() {
+        return GPMultiblockConfig.batchExpectationThreshold();
     }
 
     /** 拆下来的部件走本模组的拾取流程：直接进背包，装不下的留在原地。 */

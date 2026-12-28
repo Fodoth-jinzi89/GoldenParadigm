@@ -39,6 +39,7 @@ import java.util.Objects;
 
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
+import net.fodoth.skina.goldenparadigm.api.util.GPNumberInputFormat;
 
 import java.util.Locale;
 
@@ -81,6 +82,9 @@ public abstract class AbstractGPPortBE extends BlockEntity
     private IFluidHandler fluids;
     @Nullable
     private IEnergyStorage energy;
+    /** 对外能力键在正面返回的视图，按输入/输出方向单向过滤。 */
+    @Nullable
+    private IEnergyStorage energyAccess;
 
     /*
       左上角显示的三个自由输入框。
@@ -283,6 +287,7 @@ public abstract class AbstractGPPortBE extends BlockEntity
         // 在这里清空，而不是在每个分支里：只有总成分支会设置它，而如果某个分支忘了清空，
         // 就会留下一个陈旧引用替另一个种类作答。
         this.general = null;
+        this.energyAccess = null;
 
         switch (kind()) {
             case ITEM -> {
@@ -459,6 +464,7 @@ public abstract class AbstractGPPortBE extends BlockEntity
                 GPPortEnergyStorage replacement = new GPPortEnergyStorage(capacity, transfer);
                 replacement.setChangedHook(this::onContentChanged);
                 this.energy = replacement;
+                this.energyAccess = replacement.external(output);
                 this.items = null;
                 this.fluids = null;
                 this.chemicals = null;
@@ -474,6 +480,7 @@ public abstract class AbstractGPPortBE extends BlockEntity
                 this.items = assembly.items();
                 this.fluids = assembly.fluids();
                 this.energy = assembly.energy();
+                this.energyAccess = assembly.energy().external(mode() == GPPortMode.OUTPUT);
                 this.chemicals = assembly.chemicals();
                 this.essentia = assembly.essentia();
             }
@@ -612,6 +619,13 @@ public abstract class AbstractGPPortBE extends BlockEntity
     public IEnergyStorage energyStorage() {
         ensureHandler();
         return this.energy;
+    }
+
+    /** 正面能力键使用的能量视图，按端口方向单向过滤。 */
+    @Nullable
+    public IEnergyStorage energyAccess() {
+        ensureHandler();
+        return this.energyAccess;
     }
 
     /** 这个端口能装多少：物品为所有槽位之和，流体为所有储罐的 mB 之和。 */
@@ -1186,8 +1200,11 @@ public abstract class AbstractGPPortBE extends BlockEntity
             onContentChanged();
             return;
         }
-        if (field == GPPortField.CHANNEL) {
+        if (field == GPPortField.MODE || field == GPPortField.CHANNEL) {
             text = GPPortChannels.normalise(text);
+        } else if (field == GPPortField.PRIORITY) {
+            Integer parsed = GPNumberInputFormat.parseInt(text);
+            text = parsed == null ? DEFAULT_TEXT : String.valueOf(parsed);
         }
         switch (field) {
             case MODE -> this.mode = text;
@@ -1270,15 +1287,7 @@ public abstract class AbstractGPPortBE extends BlockEntity
                 }
                 // 遍历每个储罐，而不只是第一个：舱室每级一个储罐，而混合供料
                 // ——一个罐装水、另一个装岩浆——正是那些额外储罐的用途。
-                for (int tank = 0; tank < this.fluids.getTanks(); tank++) {
-                    FluidStack stack = this.fluids.getFluidInTank(tank);
-                    if (stack.isEmpty()) {
-                        continue;
-                    }
-                    rows.add(new GPRecipeStack(GPRecipeStackKind.FLUID,
-                            BuiltInRegistries.FLUID.getKey(stack.getFluid()),
-                            stack.getAmount(), null));
-                }
+                iterateTank(rows);
             }
             case CHEMICAL -> rows.addAll(GPPortStorages.chemicalContents(this.chemicals));
             case ESSENTIA -> rows.addAll(GPPortStorages.essentiaContents(this.essentia));
@@ -1294,15 +1303,7 @@ public abstract class AbstractGPPortBE extends BlockEntity
                     }
                 }
                 if (this.fluids != null) {
-                    for (int tank = 0; tank < this.fluids.getTanks(); tank++) {
-                        FluidStack stack = this.fluids.getFluidInTank(tank);
-                        if (stack.isEmpty()) {
-                            continue;
-                        }
-                        rows.add(new GPRecipeStack(GPRecipeStackKind.FLUID,
-                                BuiltInRegistries.FLUID.getKey(stack.getFluid()),
-                                stack.getAmount(), null));
-                    }
+                    iterateTank(rows);
                 }
                 rows.addAll(GPPortStorages.chemicalContents(this.chemicals));
                 rows.addAll(GPPortStorages.essentiaContents(this.essentia));
@@ -1311,6 +1312,20 @@ public abstract class AbstractGPPortBE extends BlockEntity
             }
         }
         return rows;
+    }
+
+    private void iterateTank(List<GPRecipeStack> rows) {
+        if (this.fluids != null) {
+            for (int tank = 0; tank < this.fluids.getTanks(); tank++) {
+                FluidStack stack = this.fluids.getFluidInTank(tank);
+                if (stack.isEmpty()) {
+                    continue;
+                }
+                rows.add(new GPRecipeStack(GPRecipeStackKind.FLUID,
+                        BuiltInRegistries.FLUID.getKey(stack.getFluid()),
+                        stack.getAmount(), null));
+            }
+        }
     }
 
     /** 端口自己的模式，从其方块读取。 */
@@ -1389,9 +1404,13 @@ public abstract class AbstractGPPortBE extends BlockEntity
 
         // 标签缺失时字段取默认值而不是留空：一个在此状态存在之前放置的端口，或一个没带数据交过来的
         // 端口，仍必须显示面板的默认值。
-        this.mode = tag.contains(TAG_MODE) ? tag.getString(TAG_MODE) : DEFAULT_TEXT;
-        this.channel = tag.contains(TAG_CHANNEL) ? tag.getString(TAG_CHANNEL) : DEFAULT_TEXT;
-        this.priority = tag.contains(TAG_PRIORITY) ? tag.getString(TAG_PRIORITY) : DEFAULT_TEXT;
+        this.mode = GPPortChannels.normalise(
+                tag.contains(TAG_MODE) ? tag.getString(TAG_MODE) : DEFAULT_TEXT);
+        this.channel = GPPortChannels.normalise(
+                tag.contains(TAG_CHANNEL) ? tag.getString(TAG_CHANNEL) : DEFAULT_TEXT);
+        Integer priorityValue = GPNumberInputFormat.parseInt(
+                tag.contains(TAG_PRIORITY) ? tag.getString(TAG_PRIORITY) : DEFAULT_TEXT);
+        this.priority = priorityValue == null ? DEFAULT_TEXT : String.valueOf(priorityValue);
         this.enabled = !tag.contains(TAG_ENABLED) || tag.getBoolean(TAG_ENABLED);
         // 存下的值总是胜过方向默认值：这个端口已经被配置过了。
         this.singleCell = tag.contains(TAG_SINGLE_CELL)

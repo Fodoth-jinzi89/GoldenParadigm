@@ -8,6 +8,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import thaumcraft.api.aspects.EssentiaCapabilities;
@@ -87,9 +88,18 @@ public final class GPPortCapabilities {
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, type, (port, side) ->
                 port.kind() == GPPortKind.FLUID || port.kind() == GPPortKind.GENERAL
                         ? port.fluidHandler() : null);
-        event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, type, (port, side) ->
-                port.kind() == GPPortKind.ENERGY || port.kind() == GPPortKind.GENERAL
-                        ? port.energyStorage() : null);
+        event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, type, (port, side) -> {
+            if (port.kind() != GPPortKind.ENERGY && port.kind() != GPPortKind.GENERAL) {
+                return null;
+            }
+            IEnergyStorage storage = port.energyStorage();
+            if (storage == null) {
+                return null;
+            }
+            // 只约束正面：输入仓正面不接受外部抽取，输出仓正面不接受外部送入。
+            // 其余面仍保持双向被动 I/O，不改变既有的多面接线习惯。
+            return side != null && side == port.front() ? port.energyAccess() : storage;
+        });
 
         // 化学品与源质通过各自 mod 的能力应答，并且只在那些 mod 存在时才应答。
         if (ModList.get().isLoaded("mekanism")) {

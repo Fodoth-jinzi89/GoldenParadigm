@@ -20,6 +20,7 @@ import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureEmiRecipe
 import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructurePageSource;
 import net.fodoth.skina.goldenparadigm.compat.mioicif.GPMioIcifBridge;
 import net.fodoth.skina.goldenparadigm.compat.valkyrie.GPValkyrieBridge;
+import net.fodoth.skina.goldenparadigm.impl.common.recipe.GPCoalGeneratorFuel;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.GPEmiStackBinding;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.tool.GPJizhiStaffScreen;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipe;
@@ -78,8 +79,7 @@ public final class GPEmiPlugin implements EmiPlugin {
         registry.addCategory(COAL_GENERATOR_CATEGORY);
         registry.addWorkstation(COAL_GENERATOR_CATEGORY,
                 EmiStack.of(new ItemStack(GPItems.COAL_GENERATOR_ITEM.get())));
-        for (RecipeHolder<GPRecipe> holder : registry.getRecipeManager()
-                .getAllRecipesFor(GPRecipeTypes.COAL_GENERATOR.get())) {
+        for (RecipeHolder<GPRecipe> holder : GPCoalGeneratorFuel.fuelRecipes()) {
             if (holder.value() instanceof GPCoalGeneratorRecipe) {
                 registry.addRecipe(new GPCoalGeneratorEmiRecipe(
                         holder, COAL_GENERATOR_CATEGORY, registries));

@@ -12,6 +12,7 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.gui.widget.GPEchoField;
 import net.fodoth.skina.goldenparadigm.api.multiblock.gui.widget.GPEnergyTrough;
 
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostMenu;
+import net.fodoth.skina.goldenparadigm.api.multiblock.host.GPHostStructureProblem;
 import net.fodoth.skina.goldenparadigm.api.util.GPEnergyFormat;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeLocks;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeProduct;
@@ -19,24 +20,26 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.GPHostStatus;
 import net.fodoth.skina.goldenparadigm.api.util.GPDurationFormat;
 import net.fodoth.skina.goldenparadigm.api.util.GPNumberInputFormat;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.ChatFormatting;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * 多方块主机窗口的通用模板。
@@ -109,6 +112,16 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
      * @param value 已钳制过的上限，{@code 0} 表示无上限
      */
     protected void sendMachineParallel(@Nullable BlockPos pos, int value) {
+    }
+
+    /**
+     * 在世界中高亮一个方块位置。
+     *
+     * <p>默认什么都不做，由实现侧接入客户端渲染；api 层不点名任何实现包。</p>
+     *
+     * @param pos 要突出的方块绝对坐标
+     */
+    protected void highlightStructureBlock(@NotNull BlockPos pos) {
     }
 
     /**
@@ -811,7 +824,6 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
                 default -> false;
             };
             int iconV = switch (module) {
-                case LOCK_RECIPE -> ADDON_ICON_V_LOCK;
                 case VOID_OUTPUT -> ADDON_ICON_V_DESTROY;
                 case BATCH_MODE -> ADDON_ICON_V_BATCH;
                 default -> ADDON_ICON_V_LOCK;
@@ -895,8 +907,7 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
             case PAUSED -> Component.translatable("gui.goldenparadigm.chemical_reactor.status.paused");
             case OFF -> Component.translatable("gui.goldenparadigm.chemical_reactor.status.off");
             case NO_ENERGY -> Component.translatable("gui.goldenparadigm.chemical_reactor.status.no_energy");
-            case BROKEN_STRUCTURE ->
-                    Component.translatable("gui.goldenparadigm.chemical_reactor.status.broken_structure");
+            case BROKEN_STRUCTURE -> structureProblemLine();
             // STARTING 留给以后；在有人设置它之前，它按空闲情形显示。
             case STARTING, OTHER ->
                     Component.translatable("gui.goldenparadigm.chemical_reactor.status.other");
@@ -928,6 +939,125 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
         if (status == GPHostStatus.PROCESSING) {
             renderProducts(graphics);
         }
+    }
+
+    /** 结构不完整时显示具体原因；没有诊断时退回通用文案。 */
+    private Component structureProblemLine() {
+        GPHostStructureProblem problem = this.menu.getStructureProblem();
+        if (problem == null || !problem.present()) {
+            return Component.translatable("gui.goldenparadigm.chemical_reactor.status.broken_structure");
+        }
+        return switch (problem.kind()) {
+            case EXPECTED_BLOCK -> problem.block() == null || problem.pos() == null
+                    ? Component.translatable(
+                            "gui.goldenparadigm.chemical_reactor.status.broken_structure")
+                    : Component.translatable(
+                            "gui.goldenparadigm.chemical_reactor.status.expected_block",
+                            problem.block().getName(),
+                            problem.pos().getX(),
+                            problem.pos().getY(),
+                            problem.pos().getZ());
+            case CASING_COUNT -> problem.block() == null
+                    ? Component.translatable(
+                            "gui.goldenparadigm.chemical_reactor.status.broken_structure")
+                    : Component.translatable(
+                            "gui.goldenparadigm.chemical_reactor.status.casing_count",
+                            problem.count(),
+                            problem.required(),
+                            problem.block().getName());
+            case DYNAMO_COUNT -> Component.translatable(
+                    "gui.goldenparadigm.chemical_reactor.status.dynamo_count",
+                    problem.count(),
+                    problem.required());
+            default -> Component.translatable(
+                    "gui.goldenparadigm.chemical_reactor.status.broken_structure");
+        };
+    }
+
+    /**
+     * 光标下若是「预期方块」诊断，返回它；只有这一类诊断支持点击高亮。
+     */
+    @Nullable
+    private GPHostStructureProblem hoveredExpectedBlock(double mouseX, double mouseY) {
+        if (this.menu.getStatus() != GPHostStatus.BROKEN_STRUCTURE) {
+            return null;
+        }
+        GPHostStructureProblem problem = this.menu.getStructureProblem();
+        if (problem == null
+                || problem.kind() != GPHostStructureProblem.Kind.EXPECTED_BLOCK
+                || problem.pos() == null) {
+            return null;
+        }
+        if (!inside(mouseX - this.leftPos, mouseY - this.topPos,
+                TITLE_X, STATUS_Y, TITLE_WIDTH, STATUS_HEIGHT)) {
+            return null;
+        }
+        return problem;
+    }
+
+    /** 高亮方块、转向它并发出可点击传送指令的聊天信息，然后关闭窗口。 */
+    private void highlightAndClose(@NotNull BlockPos pos) {
+        this.highlightStructureBlock(pos);
+        Minecraft minecraft = this.minecraft;
+        if (minecraft != null && minecraft.player != null) {
+            LocalPlayer player = minecraft.player;
+            lookAt(player, pos);
+            sendHighlightMessage(minecraft, player, pos);
+        }
+        this.onClose();
+    }
+
+    /** 把玩家视角直接转向目标方块中心。 */
+    private static void lookAt(LocalPlayer player, BlockPos pos) {
+        Vec3 eye = player.getEyePosition();
+        Vec3 target = Vec3.atCenterOf(pos);
+        double dx = target.x - eye.x;
+        double dy = target.y - eye.y;
+        double dz = target.z - eye.z;
+        double horizontal = Math.sqrt(dx * dx + dz * dz);
+        float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0D);
+        float pitch = (float) -Math.toDegrees(Math.atan2(dy, horizontal));
+        player.setYRot(yaw);
+        player.setXRot(pitch);
+        player.setYHeadRot(yaw);
+        player.yRotO = yaw;
+        player.xRotO = pitch;
+    }
+
+    /**
+     * 发送与 ExtendedAE 一致的可点击坐标聊天信息：点击坐标或维度会把传送指令填入聊天栏。
+     */
+    private static void sendHighlightMessage(Minecraft minecraft, LocalPlayer player, BlockPos pos) {
+        String dimension = minecraft.level == null
+                ? "" : minecraft.level.dimension().location().toString();
+        int x = pos.getX();
+        int y = pos.getY();
+        int z = pos.getZ();
+        String coordinateCommand = "/tp @s " + x + " " + y + " " + z;
+        Component coordinates = Component.literal("[" + x + ", " + y + ", " + z + "]")
+                .withStyle(style -> style
+                        .withColor(ChatFormatting.GREEN)
+                        .withClickEvent(new ClickEvent(
+                                ClickEvent.Action.SUGGEST_COMMAND, coordinateCommand))
+                        .withHoverEvent(new HoverEvent(
+                                HoverEvent.Action.SHOW_TEXT,
+                                Component.translatable("chat.coordinates.tooltip"))));
+        String dimensionCommand = "/execute in " + dimension
+                + " run tp @s " + x + " " + y + " " + z;
+        Component dimensionLabel = Component.literal(dimension)
+                .withStyle(style -> style
+                        .withColor(ChatFormatting.AQUA)
+                        .withClickEvent(new ClickEvent(
+                                ClickEvent.Action.SUGGEST_COMMAND, dimensionCommand))
+                        .withHoverEvent(new HoverEvent(
+                                HoverEvent.Action.SHOW_TEXT,
+                                Component.translatable("chat.coordinates.tooltip"))));
+        int distance = (int) Math.sqrt(player.blockPosition().distSqr(pos));
+        player.displayClientMessage(
+                Component.translatable(
+                        "message.goldenparadigm.multiblock.structure_block_highlighted",
+                        coordinates, dimensionLabel, distance),
+                false);
     }
 
     /**
@@ -1181,11 +1311,18 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
 
     /** 解释光标所在的按钮；单看图标并不自明。 */
     private void renderButtonTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        GPHostStructureProblem hoveredProblem = hoveredExpectedBlock(mouseX, mouseY);
+        if (hoveredProblem != null) {
+            graphics.renderTooltip(this.font,
+                    Component.translatable(
+                            "gui.goldenparadigm.chemical_reactor.status.highlight_hint"),
+                    mouseX, mouseY);
+            return;
+        }
+
         // 开关自己解释自己；光标下的第一个生效。
         List<GPButton> tooltipped = new ArrayList<>(this.addonButtons.values());
-        for (GPButton side : this.sideButtons) {
-            tooltipped.add(side);
-        }
+        Collections.addAll(tooltipped, this.sideButtons);
         GPButton.renderTooltips(graphics, this.font, tooltipped,
                 mouseX, mouseY, this.leftPos, this.topPos);
 
@@ -1258,6 +1395,13 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0) {
+            GPHostStructureProblem problem = hoveredExpectedBlock(mouseX, mouseY);
+            if (problem != null && problem.pos() != null) {
+                highlightAndClose(problem.pos());
+                return true;
+            }
+        }
         // 除名字框外的任何点击都会提交它，因此重命名不必关闭窗口就能生效。
         if (this.nameField != null && !this.nameField.isMouseOver(mouseX, mouseY)) {
             commitName();

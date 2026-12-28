@@ -21,6 +21,7 @@ import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPBasicChemicalReact
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPCoalGeneratorScreen;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPPortAssemblyScreen;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPShellFactoryScreen;
+import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPStructureHighlight;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPVacuumCoolerScreen;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortTier;
 import net.minecraft.client.Minecraft;
@@ -81,6 +82,7 @@ public final class GPClientEvents {
     @SubscribeEvent
     public static void onRenderStaffPreview(RenderLevelStageEvent event) {
         GPJizhiStaffPreview.render(event);
+        GPStructureHighlight.render(event);
     }
 
     @SubscribeEvent

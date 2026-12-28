@@ -5,26 +5,31 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBE;
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBlock;
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostMenu;
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.GPHostStatus;
+import net.fodoth.skina.goldenparadigm.api.multiblock.host.GPHostStructureProblem;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.AbstractGPPortBE;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.AbstractGPPortBlock;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortField;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortKind;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortMode;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortTier;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPCoalGeneratorRecipe;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureBuilder;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureMaster;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureOrientation;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePattern;
 import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureModel;
+import net.fodoth.skina.goldenparadigm.impl.common.recipe.GPCoalGeneratorFuel;
 import net.fodoth.skina.goldenparadigm.gametest.GPStructureTestSupport.Source;
 import net.fodoth.skina.goldenparadigm.registry.GPBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -221,6 +226,140 @@ public final class GPCoalGeneratorGameTests {
             helper.assertTrue(machine.formStructure(null),
                     "structure with exactly one dynamo must form");
             helper.assertTrue(machine.isFormed(), "machine must report formed");
+
+            // 参与频道能源的输出总成也可以作为唯一的能量出口。
+            machine.invalidateStructure();
+            level.setBlock(xCells.get(0),
+                    portState(GPPortKind.GENERAL, GPPortMode.OUTPUT, GPPortTier.ULV), 3);
+            helper.assertTrue(machine.formStructure(null),
+                    "structure with one energy-joined output assembly must form");
+
+            // 参与频道能源的输出总成与动力仓同时存在时有两个能量出口，不成型。
+            machine.invalidateStructure();
+            level.setBlock(xCells.get(4),
+                    portState(GPPortKind.ENERGY, GPPortMode.OUTPUT, GPPortTier.ULV), 3);
+            helper.assertTrue(!machine.formStructure(null),
+                    "energy-joined output assembly plus a dynamo must not form");
+
+            // 关闭输出总成的频道能源参与后，它不再计入能量出口。
+            AbstractGPPortBE assembly = port(level, xCells.get(0));
+            assembly.toggleJoinsEnergyChannel();
+            level.setBlock(xCells.get(4),
+                    GPStructureBuilder.stateFor(pattern, 'x', Direction.NORTH, false), 3);
+            helper.assertTrue(!machine.formStructure(null),
+                    "output assembly outside the energy channel alone must not form");
+
+            level.setBlock(xCells.get(4),
+                    portState(GPPortKind.ENERGY, GPPortMode.OUTPUT, GPPortTier.ULV), 3);
+            helper.assertTrue(machine.formStructure(null),
+                    "output assembly outside the energy channel plus a dynamo must form");
+            helper.succeed();
+        });
+    }
+
+    /** 结构失败诊断：缺少方块给出首个预期方块与绝对坐标；数量不足给出计数。 */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void structureProblemDiagnostics(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos master = helper.absolutePos(MASTER_RELATIVE);
+        GPStructurePattern pattern = GPStructureTestSupport.pattern(STRUCTURE);
+        BlockPos anchor = anchor(master, pattern);
+        List<BlockPos> xCells = new ArrayList<>();
+        placeShellStructure(level, pattern, anchor, xCells);
+        helper.assertTrue(!xCells.isEmpty(), "coal generator must contain casing cells");
+
+        helper.runAfterDelay(10, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            helper.assertTrue(!machine.formStructure(null),
+                    "structure without an energy outlet must not form");
+            GPHostStructureProblem problem = machine.structureProblem();
+            helper.assertTrue(problem.kind() == GPHostStructureProblem.Kind.DYNAMO_COUNT,
+                    "expected dynamo count diagnostic, got " + problem);
+            helper.assertTrue(problem.count() == 0 && problem.required() == 1,
+                    "expected 0 / 1 dynamo count, got " + problem);
+
+            BlockPos missing = xCells.get(0);
+            level.setBlock(missing, Blocks.AIR.defaultBlockState(), 3);
+            helper.assertTrue(!machine.formStructure(null),
+                    "structure with a missing casing must not form");
+            problem = machine.structureProblem();
+            helper.assertTrue(problem.kind() == GPHostStructureProblem.Kind.EXPECTED_BLOCK,
+                    "expected block diagnostic, got " + problem);
+            helper.assertTrue(missing.equals(problem.pos()),
+                    "diagnostic should point at missing casing " + missing
+                            + ", got " + problem.pos());
+            helper.assertTrue(problem.block() == GPBlocks.SHELL_ULV.get(),
+                    "diagnostic should name copper casing, got " + problem.block());
+
+            // 用端口占满机壳格：图案仍匹配，但机壳数量不足。
+            for (BlockPos pos : xCells) {
+                level.setBlock(pos,
+                        portState(GPPortKind.ITEM, GPPortMode.INPUT, GPPortTier.ULV), 3);
+            }
+            helper.assertTrue(!machine.formStructure(null),
+                    "structure with too few casings must not form");
+            problem = machine.structureProblem();
+            helper.assertTrue(problem.kind() == GPHostStructureProblem.Kind.CASING_COUNT,
+                    "expected casing count diagnostic, got " + problem);
+            helper.assertTrue(problem.count() == 0 && problem.required() == 8,
+                    "expected 0 / 8 casings, got " + problem);
+            helper.assertTrue(problem.block() == GPBlocks.SHELL_ULV.get(),
+                    "diagnostic should name copper casing, got " + problem.block());
+            helper.succeed();
+        });
+    }
+
+    /** 开启频道能源的输出总成同时承接物品产物与电量输出。 */
+    @GameTest(template = "empty", timeoutTicks = 320)
+    public static void outputAssemblyCarriesItemsAndEnergy(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos master = helper.absolutePos(MASTER_RELATIVE);
+        GPStructurePattern pattern = GPStructureTestSupport.pattern(STRUCTURE);
+        BlockPos anchor = anchor(master, pattern);
+        List<BlockPos> xCells = new ArrayList<>();
+        placeShellStructure(level, pattern, anchor, xCells);
+
+        BlockPos generalOutPos = xCells.get(0);
+        placePort(level, generalOutPos, GPPortKind.GENERAL, GPPortMode.OUTPUT, GPPortTier.HV);
+        BlockPos itemInPos = xCells.get(1);
+        BlockPos itemIn = placePort(level, itemInPos,
+                GPPortKind.ITEM, GPPortMode.INPUT, GPPortTier.LV);
+
+        helper.runAfterDelay(10, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            helper.assertTrue(machine.formStructure(null),
+                    "structure with an energy-joined output assembly must form");
+            helper.assertTrue(machine.isFormed(), "machine must report formed");
+            machine.refreshStructure();
+        });
+
+        helper.runAfterDelay(20, () -> {
+            port(level, itemIn).itemHandler().insertItem(0, new ItemStack(Items.COAL, 1), false);
+            if (level.getBlockEntity(master) instanceof AbstractGPHostBE machine) {
+                machine.refreshStructure();
+            }
+        });
+
+        helper.runAfterDelay(45, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            helper.assertTrue(machine.activePowerDraw().intValue() == 128,
+                    "HV output assembly should output 128 FE/t, got " + machine.activePowerDraw());
+        });
+
+        helper.runAfterDelay(280, () -> {
+            AbstractGPPortBE output = port(level, generalOutPos);
+            boolean hasDye = false;
+            for (int slot = 0; slot < output.itemHandler().getSlots(); slot++) {
+                if (output.itemHandler().getStackInSlot(slot).is(Items.LIGHT_GRAY_DYE)) {
+                    hasDye = true;
+                    break;
+                }
+            }
+            helper.assertTrue(hasDye,
+                    "output assembly should receive the dye item product");
+            helper.assertTrue(output.energyStorage().getEnergyStored() == COAL_FUEL_VALUE,
+                    "output assembly should hold the whole fuel value, got "
+                            + output.energyStorage().getEnergyStored());
             helper.succeed();
         });
     }
@@ -740,6 +879,194 @@ public final class GPCoalGeneratorGameTests {
         });
     }
 
+    /** 关机且空闲的主机不进行成型检测与结构自检，重新开机时才刷新结构。 */
+    @GameTest(template = "empty", timeoutTicks = 80)
+    public static void offIdleHostSkipsStructureScan(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos master = helper.absolutePos(MASTER_RELATIVE);
+        GPStructurePattern pattern = GPStructureTestSupport.pattern(STRUCTURE);
+        BlockPos anchor = anchor(master, pattern);
+        List<BlockPos> xCells = new ArrayList<>();
+        placeShellStructure(level, pattern, anchor, xCells);
+
+        placePort(level, xCells.get(0), GPPortKind.ENERGY, GPPortMode.OUTPUT, GPPortTier.HV);
+        placePort(level, xCells.get(1), GPPortKind.ITEM, GPPortMode.INPUT, GPPortTier.LV);
+        placePort(level, xCells.get(2), GPPortKind.ITEM, GPPortMode.OUTPUT, GPPortTier.ULV);
+
+        helper.runAfterDelay(10, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            helper.assertTrue(machine.formStructure(null), "structure must form");
+            machine.refreshStructure();
+        });
+
+        helper.runAfterDelay(20, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            helper.assertTrue(machine.handleMenuButton(null, AbstractGPHostMenu.BUTTON_TOGGLE_RUNNING),
+                    "running toggle should apply");
+            helper.assertTrue(!machine.isRunning(), "host should be switched off");
+            level.setBlock(xCells.get(6), Blocks.AIR.defaultBlockState(), 3);
+            setScanCountdown(machine, 1);
+        });
+
+        helper.runAfterDelay(35, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            helper.assertTrue(machine.isFormed(),
+                    "off idle host must not run structure checks while its casing is removed");
+            helper.assertTrue(!machine.isRunning(), "host should remain off");
+            helper.assertTrue(machine.handleMenuButton(null, AbstractGPHostMenu.BUTTON_TOGGLE_RUNNING),
+                    "running toggle should apply again");
+            helper.assertTrue(!machine.isFormed()
+                            && machine.getStatus() == GPHostStatus.BROKEN_STRUCTURE,
+                    "turning on should refresh the broken structure, got " + machine.getStatus());
+            helper.succeed();
+        });
+    }
+
+    /** 关机时仍有配方在跑的主机仍会自检并发现结构损坏。 */
+    @GameTest(template = "empty", timeoutTicks = 120)
+    public static void offHostWithActiveRecipeStillSelfChecks(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos master = helper.absolutePos(MASTER_RELATIVE);
+        GPStructurePattern pattern = GPStructureTestSupport.pattern(STRUCTURE);
+        BlockPos anchor = anchor(master, pattern);
+        List<BlockPos> xCells = new ArrayList<>();
+        placeShellStructure(level, pattern, anchor, xCells);
+
+        placePort(level, xCells.get(0), GPPortKind.ENERGY, GPPortMode.OUTPUT, GPPortTier.HV);
+        BlockPos itemInPos = xCells.get(1);
+        placePort(level, itemInPos, GPPortKind.ITEM, GPPortMode.INPUT, GPPortTier.LV);
+        placePort(level, xCells.get(2), GPPortKind.ITEM, GPPortMode.OUTPUT, GPPortTier.ULV);
+
+        helper.runAfterDelay(10, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            helper.assertTrue(machine.formStructure(null), "structure must form");
+            machine.refreshStructure();
+        });
+
+        helper.runAfterDelay(20, () -> {
+            port(level, itemInPos).itemHandler().insertItem(0, new ItemStack(Items.COAL, 1), false);
+            if (level.getBlockEntity(master) instanceof AbstractGPHostBE machine) {
+                machine.refreshStructure();
+            }
+        });
+
+        helper.runAfterDelay(55, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            helper.assertTrue(machine.isBusy(), "fuel cycle should be running");
+            helper.assertTrue(machine.handleMenuButton(null, AbstractGPHostMenu.BUTTON_TOGGLE_RUNNING),
+                    "running toggle should apply");
+            helper.assertTrue(!machine.isRunning(), "host should be switched off");
+            level.setBlock(xCells.get(6), Blocks.AIR.defaultBlockState(), 3);
+            setScanCountdown(machine, 1);
+        });
+
+        helper.runAfterDelay(75, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            helper.assertTrue(!machine.isFormed()
+                            && machine.getStatus() == GPHostStatus.BROKEN_STRUCTURE,
+                    "off host with an active recipe must still self-check, got " + machine.getStatus());
+            helper.succeed();
+        });
+    }
+
+    /** 任意熔炉燃料都可用，热值按煤炭燃烧时间折算，有剩余物的输出剩余物，其余输出淡灰色染料。 */
+    @GameTest(template = "empty", timeoutTicks = 20)
+    public static void furnaceFuelRecipesScaleFromCoal(GameTestHelper helper) {
+        assertFuelRecipe(helper, Items.COAL, 20480L, Items.LIGHT_GRAY_DYE);
+        assertFuelRecipe(helper, Items.OAK_PLANKS, 3840L, Items.LIGHT_GRAY_DYE);
+        assertFuelRecipe(helper, Items.BLAZE_ROD, 30720L, Items.LIGHT_GRAY_DYE);
+        assertFuelRecipe(helper, Items.LAVA_BUCKET, 256000L, Items.BUCKET);
+        helper.assertTrue(GPCoalGeneratorFuel.recipeFor(new ItemStack(Items.DIAMOND)) == null,
+                "non-fuel items must not produce a coal generator recipe");
+
+        boolean listedCoal = false;
+        boolean listedLava = false;
+        for (var holder : GPCoalGeneratorFuel.fuelRecipes()) {
+            if (!(holder.value() instanceof GPCoalGeneratorRecipe recipe)) {
+                continue;
+            }
+            if (recipe.inputs().getFirst().item() == Items.COAL) {
+                listedCoal = true;
+            }
+            if (recipe.inputs().getFirst().item() == Items.LAVA_BUCKET) {
+                listedLava = true;
+                helper.assertTrue(recipe.outputs().getFirst().toItemStack().is(Items.BUCKET),
+                        "lava bucket recipe page should show the bucket remainder");
+            }
+        }
+        helper.assertTrue(listedCoal && listedLava,
+                "viewer fuel list should include coal and lava bucket");
+
+        GPCoalGeneratorRecipe coal = GPCoalGeneratorFuel.recipeFor(new ItemStack(Items.COAL));
+        ResourceLocation recipeId = GPCoalGeneratorFuel.recipeIdOf(coal);
+        helper.assertTrue(recipeId != null
+                        && GPCoalGeneratorFuel.fuelIdOf(recipeId)
+                        .equals(BuiltInRegistries.ITEM.getKey(Items.COAL))
+                        && GPCoalGeneratorFuel.recipeForId(recipeId) != null,
+                "dynamic fuel recipe id should round-trip to the same fuel item");
+        helper.succeed();
+    }
+
+    /** 非煤炭燃料也按动态配方运行，并输出对应的余料。 */
+    @GameTest(template = "empty", timeoutTicks = 140)
+    public static void burnsNonCoalFuel(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos master = helper.absolutePos(MASTER_RELATIVE);
+        GPStructurePattern pattern = GPStructureTestSupport.pattern(STRUCTURE);
+        BlockPos anchor = anchor(master, pattern);
+        List<BlockPos> xCells = new ArrayList<>();
+        placeShellStructure(level, pattern, anchor, xCells);
+
+        BlockPos dynamoPos = xCells.get(0);
+        BlockPos itemInPos = xCells.get(1);
+        BlockPos itemOutPos = xCells.get(2);
+        placePort(level, dynamoPos, GPPortKind.ENERGY, GPPortMode.OUTPUT, GPPortTier.HV);
+        placePort(level, itemInPos, GPPortKind.ITEM, GPPortMode.INPUT, GPPortTier.LV);
+        placePort(level, itemOutPos, GPPortKind.ITEM, GPPortMode.OUTPUT, GPPortTier.ULV);
+
+        helper.runAfterDelay(10, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            helper.assertTrue(machine.formStructure(null), "structure must form");
+            machine.refreshStructure();
+        });
+
+        helper.runAfterDelay(20, () -> {
+            port(level, itemInPos).itemHandler().insertItem(
+                    0, new ItemStack(Items.OAK_PLANKS, 1), false);
+            if (level.getBlockEntity(master) instanceof AbstractGPHostBE machine) {
+                machine.refreshStructure();
+            }
+        });
+
+        helper.runAfterDelay(120, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            AbstractGPPortBE output = port(level, itemOutPos);
+            ItemStack produced = output.itemHandler().getStackInSlot(0);
+            helper.assertTrue(produced.is(Items.LIGHT_GRAY_DYE),
+                    "non-coal fuel should output light gray dye, got " + produced);
+            helper.assertTrue(port(level, itemInPos).itemHandler().getStackInSlot(0).isEmpty(),
+                    "planks should be consumed");
+            helper.assertTrue(machine.fuelBuffer() == 0L,
+                    "fuel buffer should be empty after burning planks");
+            helper.assertTrue(port(level, dynamoPos).energyStorage().getEnergyStored() == 3840,
+                    "planks should yield 3840 FE, got "
+                            + port(level, dynamoPos).energyStorage().getEnergyStored());
+            helper.succeed();
+        });
+    }
+
+    private static void assertFuelRecipe(GameTestHelper helper, Item fuel,
+                                         long expectedFuelValue, Item expectedOutput) {
+        GPCoalGeneratorRecipe recipe = GPCoalGeneratorFuel.recipeFor(new ItemStack(fuel));
+        helper.assertTrue(recipe != null, "expected a recipe for " + fuel);
+        helper.assertTrue(recipe.fuelValue() == expectedFuelValue,
+                "expected fuel value " + expectedFuelValue + " for " + fuel
+                        + ", got " + recipe.fuelValue());
+        ItemStack output = recipe.outputs().getFirst().toItemStack();
+        helper.assertTrue(output.is(expectedOutput),
+                "expected output " + expectedOutput + " for " + fuel + ", got " + output);
+    }
+
     private static BlockPos anchor(BlockPos master, GPStructurePattern pattern) {
         Direction forwards = GPStructureOrientation.patternForwards(Direction.NORTH);
         Direction up = Direction.UP;
@@ -805,6 +1132,16 @@ public final class GPCoalGeneratorGameTests {
             field.setLong(machine, value);
         } catch (ReflectiveOperationException error) {
             throw new AssertionError("cannot set fuel buffer", error);
+        }
+    }
+
+    private static void setScanCountdown(AbstractGPHostBE machine, int value) {
+        try {
+            Field field = AbstractGPHostBE.class.getDeclaredField("scanCountdown");
+            field.setAccessible(true);
+            field.setInt(machine, value);
+        } catch (ReflectiveOperationException error) {
+            throw new AssertionError("cannot set scan countdown", error);
         }
     }
 }

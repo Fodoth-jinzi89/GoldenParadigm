@@ -22,6 +22,7 @@ public class GPCoalGeneratorItem extends AbstractGPHostItem {
         return 5;
     }
 
+    @SuppressWarnings("RedundantMethodOverride")
     @Override
     protected int sizeY() {
         return 3;
@@ -48,6 +49,12 @@ public class GPCoalGeneratorItem extends AbstractGPHostItem {
         return false;
     }
 
+    /** 不接受能源仓，不显示双仓升压说明。 */
+    @Override
+    protected boolean showsBoostLine() {
+        return false;
+    }
+
     /** 没有批量模式，内置控件清单里不列出它。 */
     @Override
     protected String controlsListKey() {
@@ -58,8 +65,8 @@ public class GPCoalGeneratorItem extends AbstractGPHostItem {
     protected List<GPHostItemPart> parts() {
         return List.of(
                 new GPHostItemPart(MIN_SHELLS, casingKey()),
-                new GPHostItemPart(0, "tooltip.goldenparadigm.chemical_reactor.part.input_bus"),
-                new GPHostItemPart(0, "tooltip.goldenparadigm.chemical_reactor.part.output_bus"),
-                new GPHostItemPart(0, "tooltip.goldenparadigm.coal_generator.part.dynamo"));
+                new GPHostItemPart(0, "tooltip.goldenparadigm.chemical_reactor.part.input_any"),
+                new GPHostItemPart(0, "tooltip.goldenparadigm.chemical_reactor.part.output_any"),
+                new GPHostItemPart(1, "tooltip.goldenparadigm.coal_generator.part.dynamo"));
     }
 }

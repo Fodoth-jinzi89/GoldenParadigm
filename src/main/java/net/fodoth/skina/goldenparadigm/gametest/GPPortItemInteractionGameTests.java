@@ -197,6 +197,62 @@ public final class GPPortItemInteractionGameTests {
         helper.succeed();
     }
 
+    /** 输出总线与输出总成也支持光标手动放入以及背包 shift 转入。 */
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void outputAndGeneralAcceptManualInsertion(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+
+        BlockPos outputPos = helper.absolutePos(new BlockPos(1, 2, 2));
+        level.setBlock(outputPos, portState(GPPortKind.ITEM, GPPortMode.OUTPUT,
+                GPPortTier.LV), 3);
+        AbstractGPPortBE output = port(level, outputPos);
+        GPPortMenu menu = new GPPortMenu(0, player.getInventory(),
+                outputPos, GPPortKind.ITEM, output.itemHandler().getSlots());
+
+        menu.setCarried(new ItemStack(Items.IRON_INGOT, 12));
+        helper.assertTrue(menu.clickPortItem(player, -1, 0, false),
+                "placing carried items into an empty output grid should work");
+        helper.assertTrue(countItems(output, Items.IRON_INGOT) == 12,
+                "output bus should receive the placed stack, got "
+                        + countItems(output, Items.IRON_INGOT));
+        helper.assertTrue(menu.getCarried().isEmpty(),
+                "cursor should be empty after placing into output bus");
+
+        player.getInventory().setItem(0, new ItemStack(Items.GOLD_INGOT, 5));
+        helper.assertTrue(!menu.quickMoveStack(player, 29).isEmpty(),
+                "shift click into the output bus should be handled");
+        helper.assertTrue(countItems(output, Items.GOLD_INGOT) == 5,
+                "output bus should receive shift-clicked items, got "
+                        + countItems(output, Items.GOLD_INGOT));
+        helper.assertTrue(player.getInventory().getItem(0).isEmpty(),
+                "player slot should be emptied after shift into output bus");
+
+        BlockPos generalPos = helper.absolutePos(new BlockPos(3, 2, 2));
+        level.setBlock(generalPos, portState(GPPortKind.GENERAL, GPPortMode.OUTPUT,
+                GPPortTier.ULV), 3);
+        AbstractGPPortBE general = port(level, generalPos);
+        GPPortMenu generalMenu = new GPPortMenu(0, player.getInventory(),
+                generalPos, GPPortKind.GENERAL, general.itemHandler().getSlots());
+
+        generalMenu.setCarried(new ItemStack(Items.COAL, 7));
+        helper.assertTrue(generalMenu.clickPortItem(player, -1, 1, false),
+                "right click on an empty general output cell should place one item");
+        helper.assertTrue(countItems(general, Items.COAL) == 1,
+                "general output should receive exactly one placed item, got "
+                        + countItems(general, Items.COAL));
+        helper.assertTrue(generalMenu.getCarried().getCount() == 6,
+                "cursor should keep the remaining stack after right click placement");
+
+        player.getInventory().setItem(1, new ItemStack(Items.IRON_INGOT, 4));
+        helper.assertTrue(!generalMenu.quickMoveStack(player, 30).isEmpty(),
+                "shift click into the general output should be handled");
+        helper.assertTrue(countItems(general, Items.IRON_INGOT) == 4,
+                "general output should receive shift-clicked items, got "
+                        + countItems(general, Items.IRON_INGOT));
+        helper.succeed();
+    }
+
     private static AbstractGPPortBE port(ServerLevel level, BlockPos pos) {
         return (AbstractGPPortBE) level.getBlockEntity(pos);
     }

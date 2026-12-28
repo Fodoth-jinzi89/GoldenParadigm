@@ -5,6 +5,8 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureMaste
 
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.*;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructure;
+import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureBuilder;
+import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureCandidates;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureOrientation;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePattern;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePatterns;
@@ -30,12 +32,16 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Nameable;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -160,6 +166,16 @@ public abstract class AbstractGPHostBE extends BlockEntity
      */
     protected int batchMinTicks() {
         return DEFAULT_BATCH_MIN_TICKS;
+    }
+
+    /**
+     * 批量运行份数超过多少后，概率条目改按期望值结算。
+     *
+     * <p>默认 {@link GPRecipeRoll#EXACT_ROLL_LIMIT}；同 {@link #structureScanIntervalTicks()}，
+     * 由实现方覆盖以跟随配置。</p>
+     */
+    protected int batchExpectationThreshold() {
+        return GPRecipeRoll.EXACT_ROLL_LIMIT;
     }
 
     /**
@@ -382,6 +398,13 @@ public abstract class AbstractGPHostBE extends BlockEntity
      */
     @Nullable
     private Boolean coilLight;
+
+    /**
+     * 最近一次结构检查的具体失败原因，供界面状态行解释为什么结构不完整。
+     *
+     * <p>只保存在服务端并由菜单数据槽镜像到客户端；成型成功时清空，扫描或手动成型失败时刷新。</p>
+     */
+    private GPHostStructureProblem structureProblem = GPHostStructureProblem.NONE;
 
     private boolean lockRecipe;
 
@@ -1065,13 +1088,10 @@ public abstract class AbstractGPHostBE extends BlockEntity
     private int refusedCost;
 
     /**
-     * 配方基础能耗的上限，单位 FE/t。
+     * 机器每 tick 的最大功率上限，单位 FE/t；配方基础能耗、并行与超频都不得越过它。
      *
-     * <p>"双仓加成"：一个仓提供 2 A，但一条配方只允许以 1 A 抽取，因此单个 MV 仓只覆盖 MV 通量的
-     * 一半，而同等级再加一个才能解锁全部——也就是高一级电压的量。</p>
-     *
-     * <p>所以这个加成不是仓库定值之上再额外送的：它正是让一对仓能按自身标称电压使用的原因。
-     * 单个仓则以一半的速率跑同样的配方。</p>
+     * <p>最高等级的能源输入端口决定它：单个仓为标称输入功率的一半（例如 ULV 仓为 32 FE/t），
+     * 两个及以上同级仓为标称输入功率的两倍（例如两个 ULV 仓为 128 FE/t）。</p>
      */
     public BigInteger maxRecipeCost() {
         GPEnergyCensus census = energyPortCensus();
@@ -1079,7 +1099,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
             return BigInteger.ZERO;
         }
         BigInteger single = GPPortTier.byLevel(census.topTier()).energyTransferExact();
-        // 最高等级有两个及以上时翻倍；单个只到那次翻倍的一半。
+        // 最高等级有两个及以上时翻倍；单个只到标称输入功率的一半。
         return census.topCount() >= 2 ? single.shiftLeft(1) : single.shiftRight(1);
     }
 
@@ -1217,7 +1237,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
             this.runCost = BigInteger.valueOf(recipe.energyPerTick());
         }
 
-        BigInteger ceiling = maxParallelPower();
+        BigInteger ceiling = maxRecipeCost();
         int steps = reachableOverclock();
         while (steps > 0 && overclockedCost(this.runCost, steps).compareTo(ceiling) > 0) {
             steps--;
@@ -1455,6 +1475,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
         this.runCopies = 1;
         this.progress = 0;
         this.maxProgress = 0;
+        clearRollState();
         // 玩家重新开机后强制做一次新的搜索。
         this.lastRecipeSearchVersion = -1;
         this.lastInputSignature = Integer.MIN_VALUE;
@@ -1472,6 +1493,10 @@ public abstract class AbstractGPHostBE extends BlockEntity
         this.activeProducts = List.of();
         this.activeProcessingTime = 0;
         broadcastProducts();
+    }
+
+    public GPHostStructureProblem structureProblem() {
+        return this.structureProblem;
     }
 
     /**
@@ -1592,14 +1617,6 @@ public abstract class AbstractGPHostBE extends BlockEntity
             // 而不是逐份分别抽取。
             rollChances(batched);
             consumeInputs(batched);
-            // 锁定但尚无目标的机器会采纳它接下来启动的那条配方，
-            // 这就是"先锁定、之后再决定"能成立的原因。
-            if (this.lockRecipe && this.lockedRecipeId == null) {
-                this.lockedRecipeId = recipeIdOf(batched);
-                setChanged();
-                syncToClient();
-                broadcastRecipeLock();
-            }
             // 现在反应才真正开始运行，因此客户端从此刻起显示它。
             // 上报的是批次后的配方，使列出的数量与速率与本次运行实际消耗和产出的相符，
             // 而不是单份的数字。
@@ -1710,7 +1727,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
             }
             this.recipeSearchCooldown = recipeSearchIntervalTicks();
             invalidateIfGroupingChanged();
-            if (!this.structure.isFullyLoaded(level)) {
+            if (this.structure != null && !this.structure.isFullyLoaded(level)) {
                 return;
             }
             startGeneratorCycle(level, true);
@@ -1744,10 +1761,10 @@ public abstract class AbstractGPHostBE extends BlockEntity
             if (this.fuelBuffer <= 0L) {
                 // 上一份燃料已经耗尽：先交余料，再立即尝试下一份，可能来自其他频道与优先级。
                 completeRecipe();
-                if (!mayStartRecipe()
+                if (this.structure != null && (!mayStartRecipe()
                         || !this.structure.isFullyLoaded(level)
                         || !this.structure.stillValid(level)
-                        || !startGeneratorCycle(level, false)) {
+                        || !startGeneratorCycle(level, false))) {
                     break;
                 }
             }
@@ -1778,19 +1795,19 @@ public abstract class AbstractGPHostBE extends BlockEntity
             if (this.fuelBuffer <= 0L) {
                 completeRecipe();
                 if (remaining > 0) {
-                    if (!mayStartRecipe()
+                    if (this.structure != null && (!mayStartRecipe()
                             || !this.structure.isFullyLoaded(level)
                             || !this.structure.stillValid(level)
-                            || !startGeneratorCycle(level, false)) {
+                            || !startGeneratorCycle(level, false))) {
                         break;
                     }
                 }
             }
         }
 
-        if (this.activeRecipe == null && remaining == 0 && burnedAny) {
+        if (this.activeRecipe == null && remaining == 0) {
             // 正好在 tick 边界耗尽：立即接下一轮，避免多一 tick 空闲。
-            if (mayStartRecipe()
+            if (this.structure != null && mayStartRecipe()
                     && this.structure.isFullyLoaded(level)
                     && this.structure.stillValid(level)) {
                 startGeneratorCycle(level, true);
@@ -1906,7 +1923,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
                 return false;
             }
         }
-        if (!this.structure.isFullyLoaded(level) || !this.structure.stillValid(level)) {
+        if (this.structure != null && (!this.structure.isFullyLoaded(level) || !this.structure.stillValid(level))) {
             this.selectedChannel = null;
             this.selectedMode = null;
             return false;
@@ -1926,12 +1943,6 @@ public abstract class AbstractGPHostBE extends BlockEntity
         this.runCost = BigInteger.ZERO;
         rollChances(found);
         consumeInputs(found);
-        if (this.lockRecipe && this.lockedRecipeId == null) {
-            this.lockedRecipeId = recipeIdOf(found);
-            setChanged();
-            syncToClient();
-            broadcastRecipeLock();
-        }
         long burnTicks = Math.max(1L, (fuelValue + power - 1L) / power);
         this.activeProducts = productsOf(found);
         this.activeProcessingTime = (int) Math.min(Integer.MAX_VALUE, burnTicks);
@@ -1956,11 +1967,34 @@ public abstract class AbstractGPHostBE extends BlockEntity
             return null;
         }
         for (GPPortBinding port : this.structure.getPorts()) {
-            if (port.isDynamo()) {
+            if (isGeneratorEnergyOutlet(port)) {
                 return port;
             }
         }
         return null;
+    }
+
+    /**
+     * 这个输出端口是否作为产能机器的能量出口。
+     *
+     * <p>专用动力仓总是；通用总成只有开启"参与频道能源"时才算，关闭后它只承接物品与流体，
+     * 不再被本机当作能量出口。</p>
+     */
+    protected boolean isGeneratorEnergyOutlet(GPPortBinding port) {
+        if (port.mode() != GPPortMode.OUTPUT) {
+            return false;
+        }
+        if (port.kind() == GPPortKind.ENERGY) {
+            return true;
+        }
+        if (port.kind() != GPPortKind.GENERAL) {
+            return false;
+        }
+        if (this.level == null
+                || !(this.level.getBlockEntity(port.pos()) instanceof AbstractGPPortBE entity)) {
+            return true;
+        }
+        return entity.joinsEnergyChannel();
     }
 
     /**
@@ -2122,8 +2156,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
             deliverTyped(typedOutputsOf(finished));
         }
         this.runCopies = 1;
-        this.rolledInputs = null;
-        this.rolledOutputs = null;
+        clearRollState();
         this.setChanged();
         syncToClient();
         // 机器关闭期间完成的批次必须立刻去掉运行外观。
@@ -2159,21 +2192,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
         }
 
         ResourceLocation wanted = this.pendingRecipe;
-        // 遍历而不是按键查找：这就是匹配器已经做过的同一次搜索，
-        // 也使这里不依赖配方管理器的各个查找重载。
-        GPRecipe found = null;
-        for (RecipeType<GPRecipe> type : recipeTypes()) {
-            for (RecipeHolder<GPRecipe> holder : level.getRecipeManager()
-                    .getAllRecipesFor(type)) {
-                if (holder.id().equals(wanted)) {
-                    found = holder.value();
-                    break;
-                }
-            }
-            if (found != null) {
-                break;
-            }
-        }
+        GPRecipe found = this.resolveRecipe(level, wanted);
         if (found == null) {
             // 有意不清除。载入在配方管理器可能尚未同步时就返回实体，
             // 因此此处的空结果意味着"再问一次"，而不是"配方没了"——
@@ -2271,8 +2290,8 @@ public abstract class AbstractGPHostBE extends BlockEntity
             return findRecipeForMode(level);
         }
 
-        RecipeHolder<?> holder = level.getRecipeManager().byKey(this.lockedRecipeId).orElse(null);
-        if (holder == null || !(holder.value() instanceof GPRecipe recipe)) {
+        GPRecipe recipe = this.resolveRecipe(level, this.lockedRecipeId);
+        if (recipe == null) {
             return null;
         }
         // 锁定的配方仍须属于正在尝试的模式：锁定指的是某条配方，
@@ -2374,43 +2393,65 @@ public abstract class AbstractGPHostBE extends BlockEntity
         for (RecipeType<GPRecipe> type : recipeTypes()) {
             for (RecipeHolder<GPRecipe> holder : level.getRecipeManager()
                     .getAllRecipesFor(type)) {
-                GPRecipe recipe = holder.value();
-                if (!anyMode && (wanted == null || recipe.mode() != wanted)) {
-                    continue;
+                GPMatchedRecipe matched = matchCandidate(
+                        level, input, holder.value(), wanted, anyMode);
+                if (matched != null) {
+                    return matched;
                 }
-                // 端口供不起电的配方根本不是候选。在此检查而不是在启动时检查，
-                // 使搜索略过它并找到机器真正能运行的东西。
-                boolean budget = withinEnergyBudget(recipe.getEnergyPerTick());
-                boolean matches = budget && recipe.matches(input, level);
-                boolean typed = matches && typedInputsAvailable(recipe, 1);
-                if (!budget) {
-                    // 记下来，好让状态行说明为何没启动。此处被跳过的配方，
-                    // 否则与"根本没有配方"无法区分。
-                    this.refusedForCost = true;
-                    // 零同时表示"还没记录"，因此第一个被拒者直接胜出。
-                    this.refusedCost = this.refusedCost == 0
-                            ? recipe.getEnergyPerTick()
-                            : Math.min(this.refusedCost, recipe.getEnergyPerTick());
-                    continue;
-                }
-                if (!matches) {
-                    continue;
-                }
-                // 物品和流体在上一行已经查过，但配方还可能要求要素或化学品，而基类的匹配器
-                // 只认前两者。漏掉这一句，端口里没有要素时配方照样会开始，然后在
-                // consumeTypedInputs 里找不到货、静默跳过，最后把成品交出来 —— 表现就是
-                // 「机器忽略了要素把配方跑完」。这里和 matchOneGroup 必须用同一个判据。
-                if (!typed) {
-                    continue;
-                }
-                GPMatchedRecipe matched = GPMatchedRecipe.of(recipe);
-                if (!generatorGroupStartFeasible(matched)) {
-                    continue;
-                }
+            }
+        }
+        for (GPRecipe recipe : extraRecipes(level, input)) {
+            GPMatchedRecipe matched = matchCandidate(level, input, recipe, wanted, anyMode);
+            if (matched != null) {
                 return matched;
             }
         }
         return null;
+    }
+
+    /**
+     * 某一台机器在配方管理器之外额外提供的候选配方。
+     *
+     * <p>燃煤发电机用它把任意熔炉燃料动态生成成配方；基类没有额外候选。</p>
+     */
+    protected List<GPRecipe> extraRecipes(Level level, GPRecipeInput input) {
+        return List.of();
+    }
+
+    /** 校验单个候选配方，并按搜索过程的要求记录被能量预算拒绝的情况。 */
+    @Nullable
+    private GPMatchedRecipe matchCandidate(Level level, GPRecipeInput input, GPRecipe recipe,
+                                           @Nullable Integer wanted, boolean anyMode) {
+        if (!anyMode && (wanted == null || recipe.mode() != wanted)) {
+            return null;
+        }
+        // 端口供不起电的配方根本不是候选。在此检查而不是在启动时检查，
+        // 使搜索略过它并找到机器真正能运行的东西。
+        if (!withinEnergyBudget(recipe.getEnergyPerTick())) {
+            // 记下来，好让状态行说明为何没启动。此处被跳过的配方，
+            // 否则与"根本没有配方"无法区分。
+            this.refusedForCost = true;
+            // 零同时表示"还没记录"，因此第一个被拒者直接胜出。
+            this.refusedCost = this.refusedCost == 0
+                    ? recipe.getEnergyPerTick()
+                    : Math.min(this.refusedCost, recipe.getEnergyPerTick());
+            return null;
+        }
+        if (!recipe.matches(input, level)) {
+            return null;
+        }
+        // 物品和流体在上一行已经查过，但配方还可能要求要素或化学品，而基类的匹配器
+        // 只认前两者。漏掉这一句，端口里没有要素时配方照样会开始，然后在
+        // consumeTypedInputs 里找不到货、静默跳过，最后把成品交出来 —— 表现就是
+        // 「机器忽略了要素把配方跑完」。这里和 matchOneGroup 必须用同一个判据。
+        if (!typedInputsAvailable(recipe, 1)) {
+            return null;
+        }
+        GPMatchedRecipe matched = GPMatchedRecipe.of(recipe);
+        if (!generatorGroupStartFeasible(matched)) {
+            return null;
+        }
+        return matched;
     }
 
     /**
@@ -2427,10 +2468,21 @@ public abstract class AbstractGPHostBE extends BlockEntity
     }
 
     /**
+     * 按 id 查找配方；默认只在配方管理器里查找。
+     *
+     * <p>动态生成配方的机器（如燃煤发电机）可以覆盖它，用同一个 id 还原配方实例。</p>
+     */
+    @Nullable
+    protected GPRecipe resolveRecipe(Level level, ResourceLocation id) {
+        RecipeHolder<?> holder = level.getRecipeManager().byKey(id).orElse(null);
+        return holder != null && holder.value() instanceof GPRecipe recipe ? recipe : null;
+    }
+
+    /**
      * 已匹配配方的 id，管理器不认识它时为 {@code null}。
      */
     @Nullable
-    private ResourceLocation recipeIdOf(GPMatchedRecipe matched) {
+    protected ResourceLocation recipeIdOf(GPMatchedRecipe matched) {
         // 这里的身份比较是安全的：管理器对每条配方只持有一个实例直到下次重载，
         // 而重载也清掉了旧实例的锁定意义。
         if (this.level != null) {
@@ -2479,10 +2531,10 @@ public abstract class AbstractGPHostBE extends BlockEntity
                     // 只是不为这条线贡献电力。
                     continue;
                 }
-            }
-            Object capability = GPPortKind.ENERGY.capability(this.level, port.pos());
-            if (capability instanceof IEnergyStorage handler) {
-                handlers.add(handler);
+                IEnergyStorage handler = entity.energyStorage();
+                if (handler != null) {
+                    handlers.add(handler);
+                }
             }
         }
         return handlers;
@@ -2544,7 +2596,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
      * 抽取在所有份数之间共享：十份的批次要么消耗十份量的某条目，要么一点都不消耗，
      * 这使稀有产物在批次下仍然稀有，而不是变成几乎必然。</p>
      *
-     * <p>份数超过 {@link GPRecipeRoll#EXACT_ROLL_LIMIT} 后这种约定不再合理：
+     * <p>份数超过 {@link #batchExpectationThreshold()} 后这种约定不再合理：
      * 少量稀有条目会在一次抛硬币中全部到齐或全部消失，而运行的量已大到玩家看的是总量而非结果。
      * 这样的运行改按期望值结算，保留平均值而去掉噪声。那些用量已包含份数，
      * 因此会置上 {@link #rolledByExpectation} 并让 {@link #copiesOf} 停止缩放它们。</p>
@@ -2563,7 +2615,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
         RandomSource random = this.level == null
                 ? RandomSource.create()
                 : this.level.getRandom();
-        if (copies > GPRecipeRoll.EXACT_ROLL_LIMIT) {
+        if (copies > batchExpectationThreshold()) {
             // 每个期望值的整数部分必然发生，只抽取剩余的小数部分，
             // 因此期望不足一个单位的产物仍会偶尔出现，而不是永远不出现。
             this.rolledInputs = GPRecipeRoll.settledInputs(reaction.inputs(), copies, random);
@@ -2901,19 +2953,15 @@ public abstract class AbstractGPHostBE extends BlockEntity
     /**
      * 能源仓一次能供多少份配方并行运行。
      *
-     * <p><b>并行提高的是电流，不是电压。</b> 等级决定机器能运行哪些配方——那是 {@link #maxRecipeCost()}，
-     * 对单个仓而言只有标称功率的一半，因为 tick 的其余部分是合成自身的抽取。
-     * 同时运行 N 份并不会让机器更擅长高等级配方，它只是在同一电压下抽取更大电流。
-     * 因此这里的预算是仓库的完整标称通量：单个仓是 {@code maxRecipeCost} 的两倍，一对仓则是同一个数。</p>
-     *
-     * <p>这个区别正是将来 64 A 仓可以利用的地方：它永远不能允许更高等级的配方，
-     * 但可以并行运行大量廉价配方。</p>
+     * <p>并行提高的是电流，不是电压：等级决定机器能运行哪些配方，而并行份数与超频一起
+     * 共享同一个每 tick 功率上限 {@link #maxRecipeCost()}——单仓为标称功率的一半，
+     * 两个及以上同级仓为标称功率的两倍。</p>
      */
     private int affordableParallelism(int baseCostPerTick) {
         if (baseCostPerTick <= 0) {
             return Integer.MAX_VALUE;
         }
-        BigInteger budget = maxParallelPower();
+        BigInteger budget = maxRecipeCost();
         if (budget.signum() <= 0) {
             return 1;
         }
@@ -2925,21 +2973,6 @@ public abstract class AbstractGPHostBE extends BlockEntity
      * {@code Integer.MAX_VALUE} 的 {@code BigInteger} 形式，便于比较读得清楚。
      */
     private static final BigInteger BIG_INT_MAX = BigInteger.valueOf(Integer.MAX_VALUE);
-
-    /**
-     * 能源仓可供给并行份数的通量，单位 FE/t。
-     *
-     * <p>一个最高等级的仓在这里值其完整标称传输，而配方上限只算其中一半；
-     * 两个及以上则值其两倍，与 {@link #maxRecipeCost()} 的双仓加成一致，使二者保持一致。</p>
-     */
-    public BigInteger maxParallelPower() {
-        GPEnergyCensus census = energyPortCensus();
-        if (census.topTier() == 0) {
-            return BigInteger.ZERO;
-        }
-        BigInteger single = GPPortTier.byLevel(census.topTier()).energyTransferExact();
-        return census.topCount() >= 2 ? single.shiftLeft(1) : single;
-    }
 
     /**
      * 把一段短反应放大，使一次运行至少达到配置的最小时长。
@@ -3484,6 +3517,18 @@ public abstract class AbstractGPHostBE extends BlockEntity
 
 
     /**
+     * 清空本次运行的掷点结果与期望值结算标志。
+     *
+     * <p>结束、跳闸或拆掉运行之后必须调用：残留的标志会让下一次开工的空间检查
+     * 误以为抽取结果已经含份数，从而按一份来检查多份产物。</p>
+     */
+    private void clearRollState() {
+        this.rolledInputs = null;
+        this.rolledOutputs = null;
+        this.rolledByExpectation = false;
+    }
+
+    /**
      * 一次已匹配运行代表多少份配方。
      *
      * <p>读自 {@link #runCopies}，并行与批次在缩放时各自乘过它。改从物品列表推导——之前的做法——
@@ -3688,11 +3733,10 @@ public abstract class AbstractGPHostBE extends BlockEntity
     private void toggleRecipeLock() {
         this.lockRecipe = !this.lockRecipe;
         if (this.lockRecipe) {
-            // 只有运行中的合成才能指出要固定哪条配方；空闲机器在下次启动时决定，
-            // 由 tickRecipe 在 id 仍为 null 时处理。
-            if (this.activeRecipe != null) {
-                this.lockedRecipeId = recipeIdOf(this.activeRecipe);
-            }
+            // 有配方在运作时锁定它；空闲时清空目标，由下一条启动的配方接替。
+            this.lockedRecipeId = this.activeRecipe == null
+                    ? null
+                    : recipeIdOf(this.activeRecipe);
         } else {
             this.lockedRecipeId = null;
         }
@@ -3960,7 +4004,9 @@ public abstract class AbstractGPHostBE extends BlockEntity
         for (BlockPos pos : area) {
             removeDismantledBlock(pos);
         }
-        this.level.removeBlock(this.worldPosition, false);
+        if (this.level != null) {
+            this.level.removeBlock(this.worldPosition, false);
+        }
         return true;
     }
 
@@ -4277,7 +4323,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
     /**
      * 图案匹配后的额外校验：机壳数量、空单元与电机仓。
      */
-    protected @Nullable Component validateStructure(GPStructure structure) {
+    protected @Nullable GPHostStructureProblem validateStructure(GPStructure structure) {
         return checkShapeMaterials(structure);
     }
 
@@ -4413,7 +4459,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
      */
     @SuppressWarnings("unused")
     @Nullable
-    private Component checkShapeMaterials(GPStructure structure) {
+    private GPHostStructureProblem checkShapeMaterials(GPStructure structure) {
         GPStructurePattern layout = GPStructurePatterns.layout(getPatternId());
         if (this.level == null || layout == null) {
             return null;
@@ -4455,8 +4501,10 @@ public abstract class AbstractGPHostBE extends BlockEntity
                         // 只在机壳单元中可达："any" 单元已被跳过，
                         // 因此这里的发电机确实是在顶替机壳。
                         if (!isGenerator()) {
-                            return Component.translatable(
-                                    "message.goldenparadigm.chemical_reactor.no_dynamo");
+                            return GPHostStructureProblem.expectedBlock(pos,
+                                    expectedBlockFor(layout, symbol),
+                                    Component.translatable(
+                                            "message.goldenparadigm.chemical_reactor.no_dynamo"));
                         }
                     } else if (here.is(casingBlock())) {
                         casings++;
@@ -4465,9 +4513,70 @@ public abstract class AbstractGPHostBE extends BlockEntity
             }
         }
         if (casings < MIN_CASINGS) {
-            return Component.translatable(
-                    "message.goldenparadigm.chemical_reactor.not_enough_casing",
-                    MIN_CASINGS);
+            return GPHostStructureProblem.casingCount(casings, MIN_CASINGS, casingBlock(),
+                    Component.translatable(
+                            "message.goldenparadigm.chemical_reactor.not_enough_casing",
+                            MIN_CASINGS));
+        }
+        return null;
+    }
+
+    /**
+     * 图案顺序中第一个不匹配的格子的预期方块；全部匹配时返回 {@link GPHostStructureProblem#NONE}。
+     */
+    private GPHostStructureProblem diagnosePatternMismatch(GPStructurePattern layout) {
+        if (this.level == null) {
+            return GPHostStructureProblem.NONE;
+        }
+        BlockState state = getBlockState();
+        Direction facing = state.getValue(AbstractGPHostBlock.FACING);
+        int roll = state.getValue(AbstractGPHostBlock.ROLL);
+        boolean mirrored = state.getValue(AbstractGPHostBlock.MIRRORED);
+        Direction forwards = GPStructureOrientation.patternForwards(facing);
+        Direction up = GPStructureOrientation.up(facing, roll);
+        GPStructureMaster master = layout.master();
+        BlockPos anchor = GPStructureOrientation.frontTopLeft(
+                this.worldPosition, forwards, up, mirrored,
+                master.column(),
+                layout.height() - 1 - master.layer(),
+                layout.depth() - 1 - master.row());
+
+        for (int layer = 0; layer < layout.height(); layer++) {
+            for (int row = 0; row < layout.depth(); row++) {
+                for (int column = 0; column < layout.width(); column++) {
+                    char symbol = layout.symbolAt(column, layer, row);
+                    if (layout.isWildcard(symbol)) {
+                        continue;
+                    }
+                    BlockPos pos = GPStructureOrientation.cell(
+                            anchor, forwards, up, mirrored,
+                            layout.height(), layout.depth(), column, layer, row);
+                    if (layout.matches(symbol, this.level.getBlockState(pos))) {
+                        continue;
+                    }
+                    return GPHostStructureProblem.expectedBlock(
+                            pos.immutable(), expectedBlockFor(layout, symbol));
+                }
+            }
+        }
+        return GPHostStructureProblem.NONE;
+    }
+
+    /**
+     * 某个结构符号对应的默认展示方块：与结构页一致，显式 id 就是它自己，标签取第一个非端口成员；
+     * 只剩端口标签时退回候选列表中的第一个方块。
+     */
+    @Nullable
+    private static Block expectedBlockFor(GPStructurePattern layout, char symbol) {
+        Block casing = GPStructureBuilder.casingFor(layout, symbol);
+        if (casing != null) {
+            return casing;
+        }
+        String key = layout.keyAt(symbol);
+        List<ItemStack> candidates = GPStructureCandidates.forKey(key);
+        if (!candidates.isEmpty()
+                && candidates.getFirst().getItem() instanceof BlockItem item) {
+            return item.getBlock();
         }
         return null;
     }
@@ -4508,8 +4617,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
         this.fuelPauseCheckCooldown = 0;
         this.runCopies = 1;
         this.runCost = BigInteger.ZERO;
-        this.rolledInputs = null;
-        this.rolledOutputs = null;
+        clearRollState();
         this.activeProducts = List.of();
         this.activeProcessingTime = 0;
     }
@@ -4535,11 +4643,12 @@ public abstract class AbstractGPHostBE extends BlockEntity
         if (!isGenerator()) {
             this.activeChannel = null;
             this.activeMode = null;
-        } else {
-            // 产能机器保留正在使用的频道与模式，重新成型后仍在同一组里继续。
         }
 
         this.structure = null;
+        GPStructurePattern layout = GPStructurePatterns.layout(getPatternId());
+        this.structureProblem = layout == null
+                ? GPHostStructureProblem.NONE : diagnosePatternMismatch(layout);
         // 复现基类自己的记账：留下其中任何一项，都会让一台已无形状的机器
         // 继续持有一个已匹配的配方（及其进度）。
         this.lastRecipeSearchVersion = -1;
@@ -4548,6 +4657,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
             this.activeRecipe = null;
             this.progress = 0;
             this.maxProgress = 0;
+            clearRollState();
         } else {
             // 产能机器保留热值缓存与正在运行的配方，重新成型后继续工作。
             this.fuelPauseCheckCooldown = 0;
@@ -4815,6 +4925,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
     @Override
     public @NotNull CompoundTag getUpdateTag(HolderLookup.@NotNull Provider registries) {
         CompoundTag tag = super.getUpdateTag(registries);
+        writeCustomName(tag, registries);
         tag.putBoolean(TAG_RUNNING, this.running);
         tag.putInt(TAG_OVERCLOCK_LIMIT, this.overclockLimit);
         tag.putInt(TAG_PARALLEL_LIMIT, this.parallelLimit);
@@ -4822,6 +4933,11 @@ public abstract class AbstractGPHostBE extends BlockEntity
         // 无论哪种方式形状本身都在服务器端解析。
         tag.putInt(TAG_STRUCTURE_TIER, this.structureTier);
         return tag;
+    }
+
+    @Override
+    public @Nullable Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
     }
 
     @Override
@@ -4935,10 +5051,12 @@ public abstract class AbstractGPHostBE extends BlockEntity
         }
         var patternId = getPatternId();
         if (patternId == null) {
+            this.structureProblem = GPHostStructureProblem.NONE;
             return false;
         }
         GPStructurePattern pattern = GPStructurePatterns.layout(patternId);
         if (pattern == null) {
+            this.structureProblem = GPHostStructureProblem.NONE;
             return false;
         }
         GPStructure matched = GPStructure.match(
@@ -4946,20 +5064,23 @@ public abstract class AbstractGPHostBE extends BlockEntity
                 GPStructureOrientation.patternForwards(facing()),
                 GPStructureOrientation.up(facing(), roll()), mirrored());
         if (matched == null) {
+            this.structureProblem = diagnosePatternMismatch(pattern);
             if (player != null) {
                 player.displayClientMessage(
                         Component.translatable("message.goldenparadigm.multiblock.unformed"), true);
             }
             return false;
         }
-        Component problem = validateStructure(matched);
+        GPHostStructureProblem problem = validateStructure(matched);
         if (problem != null) {
-            if (player != null) {
-                player.displayClientMessage(problem, true);
+            this.structureProblem = problem;
+            if (player != null && problem.message() != null) {
+                player.displayClientMessage(problem.message(), true);
             }
             return false;
         }
         this.structure = matched;
+        this.structureProblem = GPHostStructureProblem.NONE;
         this.patternVersion = GPStructurePatterns.getVersion();
         this.structureCheckTick = structureScanIntervalTicks();
         onStructureFormed();
@@ -4983,22 +5104,27 @@ public abstract class AbstractGPHostBE extends BlockEntity
         if (level.isClientSide) {
             return;
         }
-        if (this.structure != null) {
-            if (!this.structure.isFullyLoaded(level)) {
-                return;
-            }
-            if (--this.scanCountdown <= 0) {
-                this.scanCountdown = structureScanIntervalTicks();
-                if (!this.structure.stillValid(level)) {
-                    invalidateStructure();
-                } else {
-                    this.structure = this.structure.refreshPorts(level);
-                    onStructureMaintained();
+        // 关机且没有在跑配方时不做结构自检与成型检测；玩家重新开机或手动刷新时才恢复检查。
+        // 关机后仍在收尾的批次依然需要自检，避免在已经损坏的结构里继续运行。
+        boolean selfCheck = this.running || this.activeRecipe != null;
+        if (selfCheck) {
+            if (this.structure != null) {
+                if (!this.structure.isFullyLoaded(level)) {
+                    return;
                 }
+                if (--this.scanCountdown <= 0) {
+                    this.scanCountdown = structureScanIntervalTicks();
+                    if (!this.structure.stillValid(level)) {
+                        invalidateStructure();
+                    } else {
+                        this.structure = this.structure.refreshPorts(level);
+                        onStructureMaintained();
+                    }
+                }
+            } else if (--this.scanCountdown <= 0) {
+                this.scanCountdown = structureScanIntervalTicks();
+                formStructure(null);
             }
-        } else if (--this.scanCountdown <= 0) {
-            this.scanCountdown = structureScanIntervalTicks();
-            formStructure(null);
         }
         if (isFormed()) {
             tickRecipe(level);
@@ -5031,6 +5157,12 @@ public abstract class AbstractGPHostBE extends BlockEntity
         this.activeRecipe = recipe;
         this.maxProgress = Math.max(1, recipe.processingTime());
         this.progress = 0;
+        // 锁定但尚无目标的机器在这里采纳刚启动的配方，
+        // 空闲启动与完成后的无缝接续都经过这里。
+        if (this.lockRecipe && this.lockedRecipeId == null) {
+            this.lockedRecipeId = recipeIdOf(recipe);
+            broadcastRecipeLock();
+        }
         setChanged();
         syncToClient();
         return true;

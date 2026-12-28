@@ -20,8 +20,11 @@ import net.minecraft.core.Vec3i;
  * 贴图在面上再转 180°，因此 {@code facing=up}（{@code x: 270}）时正面的上边缘指向北，
  * {@code facing=down}（{@code x: 90}）时指向南。这里按实际渲染结果取值，与模型保持一致。</p>
  *
- * <p><b>roll 的方向。</b>{@code uvlock} 同时把 90°/270° 的面上旋转方向反过来，所以
- * {@code roll} 每加一，正面的上方向沿 {@code cross(facing, up)} 转四分之一圈，而不是反向。</p>
+ * <p><b>roll 的方向。</b>{@code uvlock} 会把带 {@code y}/{@code x} 旋转的变体上的 roll 转向
+ * 反过来：朝向为东、南、西以及上、下时，{@code roll} 每加一，正面的上方向沿
+ * {@code cross(facing, up)} 转四分之一圈。但 {@code facing=north} 的变体没有旋转也没有
+ * {@code uvlock}，模型正面直接按顺时针转 roll，方向与此相反；不区分这一条会在机器侧躺
+ * （roll 为奇数）时把结构沿侧向镜像。</p>
  */
 public final class GPStructureOrientation {
 
@@ -45,7 +48,8 @@ public final class GPStructureOrientation {
      */
     public static Direction up(Direction facing, int roll) {
         Direction up = baseUp(facing);
-        int turns = Math.floorMod(roll, QUARTER_TURNS);
+        // 北向变体没有 uvlock，roll 的转向与带旋转的变体相反（见类注释）。
+        int turns = Math.floorMod(facing == Direction.NORTH ? -roll : roll, QUARTER_TURNS);
         for (int turn = 0; turn < turns; turn++) {
             up = cross(facing, up);
         }

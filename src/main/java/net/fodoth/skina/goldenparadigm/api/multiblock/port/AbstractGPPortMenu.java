@@ -444,7 +444,6 @@ public abstract class AbstractGPPortMenu extends AbstractContainerMenu {
         return this.port != null
                 && (this.port.kind() == GPPortKind.ITEM
                         || this.port.kind() == GPPortKind.GENERAL)
-                && this.port.mode() == GPPortMode.INPUT
                 && this.port.itemHandler() != null;
     }
 
@@ -494,6 +493,9 @@ public abstract class AbstractGPPortMenu extends AbstractContainerMenu {
 
     /**
      * 服务端处理一次端口物品点击：展示堆叠上的左/右键、空网格上的放置与 shift 转移。
+     *
+     * <p>输入与输出端口都允许手动放入物品；输出端口只是机器向外输送的默认方向，
+     * 玩家仍然可以整理它里面装的东西。</p>
      *
      * @param player   操作玩家
      * @param portSlot 真实 handler 槽位；{@code -1} 表示点击空网格
@@ -555,9 +557,6 @@ public abstract class AbstractGPPortMenu extends AbstractContainerMenu {
     }
 
     private boolean placeCarriedIntoPort(IItemHandler handler, int button) {
-        if (this.port.mode() != GPPortMode.INPUT) {
-            return false;
-        }
         ItemStack carried = this.getCarried();
         if (carried.isEmpty()) {
             return false;
@@ -574,19 +573,12 @@ public abstract class AbstractGPPortMenu extends AbstractContainerMenu {
     private boolean clickPortSlot(IItemHandler handler, int portSlot, int button) {
         ItemStack carried = this.getCarried();
         ItemStack existing = handler.getStackInSlot(portSlot);
-        boolean input = this.port.mode() == GPPortMode.INPUT;
 
         if (existing.isEmpty()) {
-            if (!input || carried.isEmpty()) {
+            if (carried.isEmpty()) {
                 return false;
             }
-            int wanted = button == 0 ? carried.getCount() : 1;
-            int accepted = insertCarriedInto(handler, portSlot, carried, wanted);
-            if (accepted <= 0) {
-                return false;
-            }
-            this.setCarried(removeFromCarried(carried, accepted));
-            return true;
+            return prepareCarried(handler, portSlot, button, carried);
         }
         if (carried.isEmpty()) {
             int wanted = existing.getCount();
@@ -600,19 +592,20 @@ public abstract class AbstractGPPortMenu extends AbstractContainerMenu {
             this.setCarried(taken);
             return true;
         }
-        if (!input) {
-            return false;
-        }
         if (ItemStack.isSameItemSameComponents(existing, carried)) {
-            int wanted = button == 0 ? carried.getCount() : 1;
-            int accepted = insertCarriedInto(handler, portSlot, carried, wanted);
-            if (accepted <= 0) {
-                return false;
-            }
-            this.setCarried(removeFromCarried(carried, accepted));
-            return true;
+            return prepareCarried(handler, portSlot, button, carried);
         }
         return button == 0 && this.swapPortSlot(handler, portSlot, carried);
+    }
+
+    private boolean prepareCarried(IItemHandler handler, int portSlot, int button, ItemStack carried) {
+        int wanted = button == 0 ? carried.getCount() : 1;
+        int accepted = insertCarriedInto(handler, portSlot, carried, wanted);
+        if (accepted <= 0) {
+            return false;
+        }
+        this.setCarried(removeFromCarried(carried, accepted));
+        return true;
     }
 
     private static int insertCarriedInto(IItemHandler handler, int targetSlot,

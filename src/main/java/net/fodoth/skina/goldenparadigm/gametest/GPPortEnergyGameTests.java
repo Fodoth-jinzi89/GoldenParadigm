@@ -9,11 +9,16 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortTier;
 import net.fodoth.skina.goldenparadigm.registry.GPBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -62,6 +67,83 @@ public final class GPPortEnergyGameTests {
                                 + output.energyStorage().getEnergyStored());
                 helper.succeed();
             });
+        });
+    }
+
+    /** 输入端口的正面能力只收不放，输出端口的正面只放不收；其他面仍双向。 */
+    @GameTest(template = "empty", timeoutTicks = 20)
+    public static void energyPortCapabilitiesAreOneWay(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos outputPos = helper.absolutePos(new BlockPos(1, 2, 2));
+        BlockPos inputPos = helper.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlock(outputPos, portState(GPPortMode.OUTPUT)
+                .setValue(AbstractGPPortBlock.FACING, Direction.EAST), 3);
+        level.setBlock(inputPos, portState(GPPortMode.INPUT)
+                .setValue(AbstractGPPortBlock.FACING, Direction.WEST), 3);
+
+        IEnergyStorage outputFront = level.getCapability(
+                Capabilities.EnergyStorage.BLOCK, outputPos, Direction.EAST);
+        IEnergyStorage inputFront = level.getCapability(
+                Capabilities.EnergyStorage.BLOCK, inputPos, Direction.WEST);
+        helper.assertTrue(outputFront != null && inputFront != null, "energy capabilities missing");
+        helper.assertTrue(!outputFront.canReceive() && outputFront.canExtract(),
+                "output port front capability should extract only");
+        helper.assertTrue(inputFront.canReceive() && !inputFront.canExtract(),
+                "input port front capability should receive only");
+        helper.assertTrue(outputFront.receiveEnergy(64, false) == 0,
+                "output port front capability must reject external energy");
+        helper.assertTrue(inputFront.extractEnergy(64, false) == 0,
+                "input port front capability must reject external extraction");
+
+        IEnergyStorage outputSide = level.getCapability(
+                Capabilities.EnergyStorage.BLOCK, outputPos, Direction.NORTH);
+        IEnergyStorage inputSide = level.getCapability(
+                Capabilities.EnergyStorage.BLOCK, inputPos, Direction.SOUTH);
+        helper.assertTrue(outputSide != null && outputSide.canReceive() && outputSide.canExtract(),
+                "output port non-front faces should remain bidirectional");
+        helper.assertTrue(inputSide != null && inputSide.canReceive() && inputSide.canExtract(),
+                "input port non-front faces should remain bidirectional");
+        helper.assertTrue(outputSide.receiveEnergy(32, false) == 32,
+                "output port non-front faces should accept passive energy");
+        helper.succeed();
+    }
+
+    /**
+     * 主动动力仓经 Mekanism 通用线缆充电远处能源仓。
+     *
+     * <p>线缆保持默认连接模式，不做拉取配置；若动力仓仍声明可接收，线缆网络会当成受能端，
+     * 把一部分能量回灌给动力仓。</p>
+     */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void activeOutputChargesMekanismCableWithoutPullingSide(GameTestHelper helper) {
+        Block cableBlock = BuiltInRegistries.BLOCK.get(
+                ResourceLocation.fromNamespaceAndPath("mekanism", "basic_universal_cable"));
+        if (cableBlock == Blocks.AIR) {
+            helper.succeed();
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        BlockPos outputPos = helper.absolutePos(new BlockPos(1, 2, 2));
+        BlockPos cablePos = helper.absolutePos(new BlockPos(2, 2, 2));
+        BlockPos sinkPos = helper.absolutePos(new BlockPos(3, 2, 2));
+        level.setBlock(outputPos, portState(GPPortMode.OUTPUT)
+                .setValue(AbstractGPPortBlock.FACING, Direction.EAST), 3);
+        level.setBlock(cablePos, cableBlock.defaultBlockState(), 3);
+        level.setBlock(sinkPos, portState(GPPortMode.INPUT)
+                .setValue(AbstractGPPortBlock.FACING, Direction.WEST), 3);
+
+        AbstractGPPortBE output = (AbstractGPPortBE) level.getBlockEntity(outputPos);
+        AbstractGPPortBE sink = (AbstractGPPortBE) level.getBlockEntity(sinkPos);
+        helper.assertTrue(output != null && sink != null, "energy port block entities missing");
+        helper.assertTrue(charge(output, 640) == 640,
+                "output port should accept a charge for the test");
+
+        helper.runAfterDelay(20, () -> {
+            int sinkStored = sink.energyStorage().getEnergyStored();
+            helper.assertTrue(sinkStored >= 480,
+                    "active output port should charge the Mekanism cable sink at full rate, sink holds "
+                            + sinkStored + ", port holds " + output.energyStorage().getEnergyStored());
+            helper.succeed();
         });
     }
 

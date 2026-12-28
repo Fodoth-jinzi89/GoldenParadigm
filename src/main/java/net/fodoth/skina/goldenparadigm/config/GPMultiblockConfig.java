@@ -10,6 +10,9 @@ public final class GPMultiblockConfig {
     /** 短配方被批次放大到至少这么多 tick。 */
     public static final ModConfigSpec.IntValue CHEMICAL_REACTOR_BATCH_MIN_TICKS;
 
+    /** 批量运行份数超过该值时，概率条目改按期望值结算。 */
+    public static final ModConfigSpec.IntValue BATCH_EXPECTATION_THRESHOLD;
+
     /** 结构自检间隔（tick）。 */
     public static final ModConfigSpec.IntValue STRUCTURE_SCAN_INTERVAL_TICKS;
 
@@ -25,7 +28,10 @@ public final class GPMultiblockConfig {
 
         CHEMICAL_REACTOR_BATCH_MIN_TICKS = builder
                 .comment("短配方被批次放大到至少这么多 tick")
-                .defineInRange("batch_min_ticks", 128, 1, 100000);
+                .defineInRange("batch_min_ticks", 128, 1, Integer.MAX_VALUE);
+        BATCH_EXPECTATION_THRESHOLD = builder
+                .comment("批量运行份数超过该值时，概率条目改按期望值结算")
+                .defineInRange("batch_expectation_threshold", 100, 1, Integer.MAX_VALUE);
         STRUCTURE_SCAN_INTERVAL_TICKS = builder
                 .comment("多方块结构自检间隔（tick）；越小越灵敏，越大越省性能")
                 .defineInRange("structure_scan_interval_ticks", 200, 20, 2400);
@@ -56,6 +62,11 @@ public final class GPMultiblockConfig {
     /** 配置就绪前的安全值：批次最短 128 tick。 */
     public static int batchMinTicks() {
         return GPConfigState.isReady() ? CHEMICAL_REACTOR_BATCH_MIN_TICKS.get() : 128;
+    }
+
+    /** 配置就绪前的安全值：期望结算阈值 100。 */
+    public static int batchExpectationThreshold() {
+        return GPConfigState.isReady() ? BATCH_EXPECTATION_THRESHOLD.get() : 100;
     }
 
     /** 配置就绪前的安全值：投影保留 10 秒。 */

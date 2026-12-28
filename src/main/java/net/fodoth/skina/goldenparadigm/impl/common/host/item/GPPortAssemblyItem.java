@@ -15,6 +15,7 @@ public class GPPortAssemblyItem extends AbstractGPHostItem {
     }
 
     @Override
+    @SuppressWarnings("RedundantMethodOverride")
     protected int sizeX() {
         return 3;
     }
@@ -25,6 +26,7 @@ public class GPPortAssemblyItem extends AbstractGPHostItem {
     }
 
     @Override
+    @SuppressWarnings("RedundantMethodOverride")
     protected int sizeZ() {
         return 3;
     }

@@ -144,6 +144,12 @@ public class GPAdvancedChemicalReactorBlockBE extends AbstractGPHostBE {
         return GPMultiblockConfig.batchMinTicks();
     }
 
+    /** 期望结算阈值跟随配置。 */
+    @Override
+    protected int batchExpectationThreshold() {
+        return GPMultiblockConfig.batchExpectationThreshold();
+    }
+
     /** 拆下来的部件走本模组的拾取流程：直接进背包，装不下的留在原地。 */
     @Override
     protected void collectForPlayer(Player player, ItemStack stack, Vec3 origin) {

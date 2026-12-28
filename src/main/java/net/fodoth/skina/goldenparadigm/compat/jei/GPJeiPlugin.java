@@ -20,6 +20,7 @@ import net.fodoth.skina.goldenparadigm.compat.jei.structure.GPStructureJeiRecipe
 import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructurePageSource;
 import net.fodoth.skina.goldenparadigm.compat.mioicif.GPMioIcifBridge;
 import net.fodoth.skina.goldenparadigm.compat.valkyrie.GPValkyrieBridge;
+import net.fodoth.skina.goldenparadigm.impl.common.recipe.GPCoalGeneratorFuel;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.tool.GPJizhiStaffScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
@@ -270,7 +271,7 @@ public final class GPJeiPlugin implements IModPlugin {
         registration.addRecipes(type(GPRecipeTypes.PORT_ASSEMBLY.get()),
                 level.getRecipeManager().getAllRecipesFor(GPRecipeTypes.PORT_ASSEMBLY.get()));
         registration.addRecipes(type(GPRecipeTypes.COAL_GENERATOR.get()),
-                level.getRecipeManager().getAllRecipesFor(GPRecipeTypes.COAL_GENERATOR.get()));
+                GPCoalGeneratorFuel.fuelRecipes());
         List<GPStructureJeiRecipe> structures = structureRecipes();
         registration.addRecipes(GPStructureJeiCategory.TYPE, List.of(structures.get(0)));
         registration.addRecipes(GPStructureJeiCategory.ADVANCED_TYPE, List.of(structures.get(1)));

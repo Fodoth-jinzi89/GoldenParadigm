@@ -26,11 +26,11 @@
       "block": "goldenparadigm:coal_generator_controller"
     },
     "x": "#goldenparadigm:multiblock/coal_generator_casing",
-    "b": "minecraft:chiseled_copper",
-    "c": "minecraft:cut_copper",
+    "b": "#goldenparadigm:multiblock/coal_generator_chiseled_copper",
+    "c": "#goldenparadigm:multiblock/coal_generator_cut_copper",
     "d": "minecraft:granite",
     "e": {
-      "block": "minecraft:cut_copper_slab",
+      "block": "#goldenparadigm:multiblock/coal_generator_slab",
       "state": "minecraft:cut_copper_slab[waterlogged=false,type=bottom]"
     },
     "f": {
