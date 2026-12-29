@@ -12,6 +12,7 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPMatchedRecipe;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipe;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeInput;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStackKind;
 import net.fodoth.skina.goldenparadigm.impl.common.recipe.GPCoalGeneratorFuel;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructure;
 import net.fodoth.skina.goldenparadigm.api.util.GPColorTier;
@@ -43,6 +44,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -95,20 +97,40 @@ public class GPCoalGeneratorBlockBE extends AbstractGPHostBE {
         return List.of(GPRecipeTypes.COAL_GENERATOR.get());
     }
 
-    /** 每一份出现在输入端口里的熔炉燃料生成一条候选配方。 */
+    /** 每一份出现在输入端口里的熔炉燃料或流体燃料生成一条兜底候选配方。 */
     @Override
     protected List<GPRecipe> extraRecipes(Level level, GPRecipeInput input) {
         List<GPRecipe> recipes = new ArrayList<>();
-        Set<ResourceLocation> seen = new HashSet<>();
+        Set<GPCoalGeneratorFuel.FuelKey> overridden =
+                GPCoalGeneratorFuel.overrideKeys(level.getRecipeManager());
+        Set<ResourceLocation> seenItems = new HashSet<>();
         for (ItemStack stack : input.items()) {
             if (stack.isEmpty()) {
                 continue;
             }
             ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
-            if (!seen.add(itemId)) {
+            if (!seenItems.add(itemId)
+                    || overridden.contains(new GPCoalGeneratorFuel.FuelKey(
+                            GPRecipeStackKind.ITEM, itemId))) {
                 continue;
             }
             GPCoalGeneratorRecipe recipe = GPCoalGeneratorFuel.recipeFor(stack);
+            if (recipe != null) {
+                recipes.add(recipe);
+            }
+        }
+        Set<ResourceLocation> seenFluids = new HashSet<>();
+        for (FluidStack stack : input.fluids()) {
+            if (stack.isEmpty()) {
+                continue;
+            }
+            ResourceLocation fluidId = BuiltInRegistries.FLUID.getKey(stack.getFluid());
+            if (fluidId == null || !seenFluids.add(fluidId)
+                    || overridden.contains(new GPCoalGeneratorFuel.FuelKey(
+                            GPRecipeStackKind.FLUID, fluidId))) {
+                continue;
+            }
+            GPCoalGeneratorRecipe recipe = GPCoalGeneratorFuel.fluidRecipeFor(fluidId);
             if (recipe != null) {
                 recipes.add(recipe);
             }

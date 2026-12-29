@@ -1,6 +1,7 @@
 package net.fodoth.skina.goldenparadigm.compat.jei;
 
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
+import mezz.jei.api.gui.builder.IRecipeSlotBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
 import mezz.jei.api.gui.widgets.IRecipeWidget;
@@ -10,8 +11,10 @@ import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPCoalGeneratorRecipe;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipe;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
 import net.fodoth.skina.goldenparadigm.api.util.GPEnergyFormat;
 import net.fodoth.skina.goldenparadigm.compat.emi.GPCoalGeneratorLayout;
+import net.fodoth.skina.goldenparadigm.impl.common.recipe.GPCoalGeneratorFuel;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.navigation.ScreenPosition;
 import net.minecraft.network.chat.Component;
@@ -19,6 +22,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -36,9 +40,9 @@ public final class GPCoalGeneratorJeiCategory implements IRecipeCategory<RecipeH
     private final Component title;
 
     public GPCoalGeneratorJeiCategory(IGuiHelper helper,
-                                      Item icon, String titleKey) {
-        this.recipeType = GPJeiPlugin.type(
-                net.fodoth.skina.goldenparadigm.registry.GPRecipeTypes.COAL_GENERATOR.get());
+                                      Item icon, String titleKey,
+                                      RecipeType<RecipeHolder<GPRecipe>> recipeType) {
+        this.recipeType = recipeType;
         this.icon = helper.createDrawableItemStack(new ItemStack(icon));
         this.title = Component.translatable(titleKey);
     }
@@ -73,17 +77,35 @@ public final class GPCoalGeneratorJeiCategory implements IRecipeCategory<RecipeH
                           RecipeHolder<GPRecipe> holder,
                           @NotNull IFocusGroup focuses) {
         GPCoalGeneratorRecipe recipe = (GPCoalGeneratorRecipe) holder.value();
-        if (recipe.inputs().isEmpty()) {
-            builder.addInputSlot(GPCoalGeneratorLayout.INPUT_X, GPCoalGeneratorLayout.INPUT_Y);
-        } else {
-            builder.addInputSlot(GPCoalGeneratorLayout.INPUT_X, GPCoalGeneratorLayout.INPUT_Y)
-                    .addItemStack(recipe.inputs().getFirst().toItemStack());
+        IRecipeSlotBuilder inputSlot =
+                builder.addInputSlot(GPCoalGeneratorLayout.INPUT_X, GPCoalGeneratorLayout.INPUT_Y);
+        if (!recipe.inputs().isEmpty()) {
+            addStack(inputSlot, recipe.inputs().getFirst());
         }
-        if (recipe.outputs().isEmpty()) {
-            builder.addOutputSlot(GPCoalGeneratorLayout.OUTPUT_X, GPCoalGeneratorLayout.OUTPUT_Y);
-        } else {
-            builder.addOutputSlot(GPCoalGeneratorLayout.OUTPUT_X, GPCoalGeneratorLayout.OUTPUT_Y)
-                    .addItemStack(recipe.outputs().getFirst().toItemStack());
+        IRecipeSlotBuilder outputSlot =
+                builder.addOutputSlot(GPCoalGeneratorLayout.OUTPUT_X, GPCoalGeneratorLayout.OUTPUT_Y);
+        if (!recipe.outputs().isEmpty()) {
+            addStack(outputSlot, recipe.outputs().getFirst());
+        }
+    }
+
+    private static void addStack(IRecipeSlotBuilder slot, GPRecipeStack stack) {
+        switch (stack.kind()) {
+            case ITEM -> {
+                ItemStack item = stack.toItemStack();
+                if (!item.isEmpty()) {
+                    slot.addItemStack(item);
+                }
+            }
+            case FLUID -> {
+                FluidStack fluid = stack.toFluidStack();
+                if (!fluid.isEmpty()) {
+                    slot.addFluidStack(fluid.getFluid(), fluid.getAmount());
+                    slot.setFluidRenderer(Math.max(1L, fluid.getAmount()), false, 16, 16);
+                }
+            }
+            default -> {
+            }
         }
     }
 
@@ -95,8 +117,11 @@ public final class GPCoalGeneratorJeiCategory implements IRecipeCategory<RecipeH
         builder.addWidget(new FlameWidget(GPCoalGeneratorLayout.flameMillis(recipe.fuelValue())));
         builder.addAnimatedRecipeArrowWidget(GPCoalGeneratorLayout.arrowTicks(recipe.fuelValue()))
                 .setPosition(GPCoalGeneratorLayout.ARROW_X, GPCoalGeneratorLayout.ARROW_Y);
+        String fuelTextKey = GPCoalGeneratorFuel.isFluidFuel(recipe)
+                ? "goldenparadigm.coal_generator.fluid_fuel_value"
+                : "goldenparadigm.coal_generator.fuel_value";
         builder.addText(List.of(Component.translatable(
-                        "goldenparadigm.coal_generator.fuel_value",
+                        fuelTextKey,
                         GPEnergyFormat.formatExpandedWithUnit(recipe.fuelValue(), "FE"))),
                         GPCoalGeneratorLayout.WIDTH - GPCoalGeneratorLayout.TEXT_X,
                         GPCoalGeneratorLayout.TEXT_HEIGHT)

@@ -285,6 +285,8 @@ public abstract class AbstractGPHostBE extends BlockEntity
      * <p>与 {@link #activeRecipe} 一起跨结构失效保留；主机被拆除时才清空。</p>
      */
     private long fuelBuffer;
+    /** 当前燃料周期开始时的热值总量（含为补足 1 秒窗口而燃烧的多份燃料与结转缓存）。 */
+    private long fuelBufferTotalValue;
 
     /**
      * 产能机器是否因动力仓装不下 1 tick 输出而暂停。
@@ -375,6 +377,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
      */
     private static final String TAG_STRUCTURE_TIER = "StructureTier";
     private static final String TAG_FUEL_BUFFER = "FuelBuffer";
+    private static final String TAG_FUEL_BUFFER_TOTAL = "FuelBufferTotal";
     private static final String TAG_FUEL_PAUSED = "FuelPaused";
     private static final int FUEL_PAUSE_CHECK_TICKS = 20;
 
@@ -1755,6 +1758,14 @@ public abstract class AbstractGPHostBE extends BlockEntity
             }
         }
 
+        long oneSecondOutput = (long) power * 20L;
+        while (this.activeRecipe != null
+                && this.fuelBuffer < oneSecondOutput
+                && mayStartRecipe()
+                && tryRefillGeneratorBuffer(level, power)) {
+            // 继续检测下一份燃料，直到缓存超过 1 秒输出功或没有可用燃料与输出空间。
+        }
+
         int remaining = power;
         boolean burnedAny = false;
         while (remaining > 0 && this.activeRecipe != null) {
@@ -1891,11 +1902,14 @@ public abstract class AbstractGPHostBE extends BlockEntity
      *                         为 {@code false}，只检查本组存在可用的能量出口
      */
     private boolean startGeneratorCycle(Level level, boolean requirePowerRoom) {
+        return startGeneratorCycle(level, requirePowerRoom, 0L);
+    }
+
+    private boolean startGeneratorCycle(Level level, boolean requirePowerRoom, long carriedBuffer) {
         int power = generatorRatedPower();
         if (power <= 0) {
             return false;
         }
-
         this.generatorAllowPartialRoom = !requirePowerRoom;
         GPMatchedRecipe found;
         try {
@@ -1903,7 +1917,19 @@ public abstract class AbstractGPHostBE extends BlockEntity
         } finally {
             this.generatorAllowPartialRoom = false;
         }
-        if (found == null || !(found.recipe() instanceof GPCoalGeneratorRecipe fuelRecipe)) {
+        if (found == null) {
+            this.selectedChannel = null;
+            this.selectedMode = null;
+            return false;
+        }
+        return beginGeneratorCycle(level, found, requirePowerRoom, carriedBuffer,
+                this.selectedChannel, this.selectedMode);
+    }
+
+    private boolean beginGeneratorCycle(Level level, GPMatchedRecipe found, boolean requirePowerRoom,
+                                        long carriedBuffer, @Nullable Integer channel, @Nullable Integer mode) {
+        int power = generatorRatedPower();
+        if (power <= 0 || !(found.recipe() instanceof GPCoalGeneratorRecipe fuelRecipe)) {
             this.selectedChannel = null;
             this.selectedMode = null;
             return false;
@@ -1928,32 +1954,151 @@ public abstract class AbstractGPHostBE extends BlockEntity
             this.selectedMode = null;
             return false;
         }
-        if (!startRecipe(found)) {
+        int copies = generatorFuelCopies(found, fuelValue, power, carriedBuffer);
+        GPMatchedRecipe cycle = copies > 1
+                ? scaleGeneratorRecipe(found, copies) : found;
+        this.activeChannel = channel;
+        this.activeMode = mode;
+        this.selectedChannel = channel;
+        this.selectedMode = mode;
+        this.runCopies = copies;
+        this.runCost = BigInteger.ZERO;
+        if (!startRecipe(cycle)) {
+            this.runCopies = 1;
+            this.activeChannel = null;
+            this.activeMode = null;
             this.selectedChannel = null;
             this.selectedMode = null;
             return false;
         }
 
-        this.activeChannel = this.selectedChannel;
-        this.activeMode = this.selectedMode;
         this.portShuffle = new Random(level.getRandom().nextLong());
         invalidatePortOrder();
         setChannelsLocked(true);
-        this.runCopies = 1;
-        this.runCost = BigInteger.ZERO;
-        rollChances(found);
-        consumeInputs(found);
-        long burnTicks = Math.max(1L, (fuelValue + power - 1L) / power);
-        this.activeProducts = productsOf(found);
+        rollChances(cycle);
+        consumeInputs(cycle);
+        long totalFuelValue = carriedBuffer + fuelValue * copies;
+        long burnTicks = Math.max(1L, (totalFuelValue + power - 1L) / power);
+        this.activeProducts = productsOf(cycle);
         this.activeProcessingTime = (int) Math.min(Integer.MAX_VALUE, burnTicks);
         this.maxProgress = (int) Math.min(Integer.MAX_VALUE, burnTicks);
         this.progress = 0;
-        this.fuelBuffer = fuelValue;
+        this.fuelBuffer = totalFuelValue;
+        this.fuelBufferTotalValue = totalFuelValue;
         this.fuelPaused = false;
         this.fuelPauseCheckCooldown = 0;
         applyRunningState();
         broadcastProducts();
         return true;
+    }
+
+    /**
+     * 缓存低于 1 秒输出功时，立即寻找下一份燃料并结转剩余缓存启动新燃料周期。
+     *
+     * <p>先确认新燃料与当前周期尚未交付的余料能同时放进输出仓，再结算旧周期产物；
+     * 新周期的目标热值严格高于 1 秒输出功，份数仍受燃料数量与输出仓剩余空间限制。</p>
+     */
+    private boolean tryRefillGeneratorBuffer(Level level, int power) {
+        if (this.activeRecipe == null || !mayStartRecipe()) {
+            return false;
+        }
+        long oneSecondOutput = (long) power * 20L;
+        if (this.fuelBuffer <= 0L || this.fuelBuffer >= oneSecondOutput) {
+            return false;
+        }
+        if (this.structure == null
+                || !this.structure.isFullyLoaded(level)
+                || !this.structure.stillValid(level)) {
+            return false;
+        }
+        Integer runningChannel = this.activeChannel;
+        Integer runningMode = this.activeMode;
+        Integer savedSelectedChannel = this.selectedChannel;
+        Integer savedSelectedMode = this.selectedMode;
+        this.generatorAllowPartialRoom = true;
+        GPMatchedRecipe found;
+        try {
+            found = findLockedRecipe(level);
+        } finally {
+            this.generatorAllowPartialRoom = false;
+        }
+        Integer foundChannel = this.selectedChannel;
+        Integer foundMode = this.selectedMode;
+        this.selectedChannel = savedSelectedChannel;
+        this.selectedMode = savedSelectedMode;
+        if (found == null
+                || !(found.recipe() instanceof GPCoalGeneratorRecipe fuelRecipe)
+                || fuelRecipe.fuelValue() <= 0L
+                || !generatorPendingOutputsAllow(found)) {
+            return false;
+        }
+        long carried = this.fuelBuffer;
+        this.completeRecipe();
+        return beginGeneratorCycle(level, found, false, carried,
+                runningChannel != null ? runningChannel : foundChannel,
+                runningMode != null ? runningMode : foundMode);
+    }
+
+    /** 当前周期尚未交付的产物与新燃料产物是否都能放进输出仓。 */
+    private boolean generatorPendingOutputsAllow(GPMatchedRecipe candidate) {
+        if (this.voidOutput) {
+            return true;
+        }
+        List<ItemStack> items = new ArrayList<>();
+        List<FluidStack> fluids = new ArrayList<>();
+        for (GPRecipeStack product : this.activeProducts) {
+            if (product.kind() == GPRecipeStackKind.ITEM) {
+                ItemStack stack = product.toItemStack();
+                if (!stack.isEmpty()) {
+                    items.add(stack);
+                }
+            } else if (product.kind() == GPRecipeStackKind.FLUID) {
+                FluidStack stack = product.toFluidStack();
+                if (!stack.isEmpty()) {
+                    fluids.add(stack);
+                }
+            }
+        }
+        items.addAll(candidate.itemOutputs());
+        fluids.addAll(candidate.fluidOutputs());
+        GPMatchedRecipe combined = new GPMatchedRecipe(candidate.recipe(),
+                candidate.itemInputs(), candidate.fluidInputs(),
+                mergeItems(items), mergeFluids(fluids),
+                candidate.processingTime(), candidate.energyPerTick());
+        return canOutput(combined);
+    }
+
+    /**
+     * 燃料热值不足 1 秒输出功时，一次燃烧多份同种燃料补足缓存。
+     *
+     * <p>启动新周期时按总缓存严格高于 1 秒输出功计算；运行中缓存低于 1 秒而补足时，
+     * 一次尽量额外填补一份等于 1 秒输出功的热值，随后由外层循环继续检测，直到缓存
+     * 高于 1 秒输出功或燃料 / 输出仓空间不足。份数仍受现有燃料数量与输出仓空间限制；
+     * 动力仓只要求能接收 1 tick 输出，因为热量先进入缓存。</p>
+     */
+    private int generatorFuelCopies(GPMatchedRecipe recipe, long fuelValue, int power, long carriedBuffer) {
+        long oneSecondOutput = (long) power * 20L;
+        long target = carriedBuffer > 0L
+                ? carriedBuffer + oneSecondOutput
+                : oneSecondOutput + 1L;
+        if (carriedBuffer + fuelValue >= target) {
+            return 1;
+        }
+        long deficit = target - carriedBuffer;
+        long needed = (deficit - 1L) / fuelValue + 1L;
+        int wanted = (int) Math.min(Integer.MAX_VALUE, needed);
+        this.runCopies = 1;
+        return Math.max(1, maxFeasibleMultiplier(recipe, wanted));
+    }
+
+    /** 把一次燃料周期缩放为多份同种燃料的消耗与输出。 */
+    private GPMatchedRecipe scaleGeneratorRecipe(GPMatchedRecipe recipe, int copies) {
+        List<ItemStack> inputs = mergeItems(scaleItems(recipe.itemInputs(), copies));
+        List<FluidStack> fluidInputs = mergeFluids(scaleFluids(recipe.fluidInputs(), copies));
+        List<ItemStack> outputs = mergeItems(scaleItems(recipe.itemOutputs(), copies));
+        List<FluidStack> fluidOutputs = mergeFluids(scaleFluids(recipe.fluidOutputs(), copies));
+        return new GPMatchedRecipe(recipe.recipe(), inputs, fluidInputs, outputs, fluidOutputs,
+                recipe.processingTime(), recipe.energyPerTick());
     }
 
     private int generatorRatedPower() {
@@ -2169,6 +2314,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
         // 一旦没有东西在运行，界面就不再列出产物。
         this.activeProducts = List.of();
         this.activeProcessingTime = 0;
+        this.fuelBufferTotalValue = 0L;
         broadcastProducts();
     }
 
@@ -2292,6 +2438,9 @@ public abstract class AbstractGPHostBE extends BlockEntity
 
         GPRecipe recipe = this.resolveRecipe(level, this.lockedRecipeId);
         if (recipe == null) {
+            return null;
+        }
+        if (recipe instanceof GPCoalGeneratorRecipe fuelRecipe && fuelRecipe.fuelValue() <= 0L) {
             return null;
         }
         // 锁定的配方仍须属于正在尝试的模式：锁定指的是某条配方，
@@ -2423,6 +2572,9 @@ public abstract class AbstractGPHostBE extends BlockEntity
     private GPMatchedRecipe matchCandidate(Level level, GPRecipeInput input, GPRecipe recipe,
                                            @Nullable Integer wanted, boolean anyMode) {
         if (!anyMode && (wanted == null || recipe.mode() != wanted)) {
+            return null;
+        }
+        if (recipe instanceof GPCoalGeneratorRecipe fuelRecipe && fuelRecipe.fuelValue() <= 0L) {
             return null;
         }
         // 端口供不起电的配方根本不是候选。在此检查而不是在启动时检查，
@@ -4301,8 +4453,8 @@ public abstract class AbstractGPHostBE extends BlockEntity
     /** 当前燃料周期的初始总热值，供 Jade 绘制缓存条；没有在跑配方时为 0。 */
     public long fuelBufferTotal() {
         if (this.activeRecipe != null
-                && this.activeRecipe.recipe() instanceof GPCoalGeneratorRecipe recipe) {
-            return recipe.fuelValue();
+                && this.activeRecipe.recipe() instanceof GPCoalGeneratorRecipe) {
+            return this.fuelBufferTotalValue;
         }
         return 0L;
     }
@@ -4613,6 +4765,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
         this.progress = 0;
         this.maxProgress = 0;
         this.fuelBuffer = 0L;
+        this.fuelBufferTotalValue = 0L;
         this.fuelPaused = false;
         this.fuelPauseCheckCooldown = 0;
         this.runCopies = 1;
@@ -4835,6 +4988,9 @@ public abstract class AbstractGPHostBE extends BlockEntity
         this.pendingChannel = tag.contains(TAG_ACTIVE_CHANNEL) ? tag.getInt(TAG_ACTIVE_CHANNEL) : null;
         this.pendingMode = tag.contains(TAG_ACTIVE_MODE) ? tag.getInt(TAG_ACTIVE_MODE) : null;
         this.fuelBuffer = tag.getLong(TAG_FUEL_BUFFER);
+        this.fuelBufferTotalValue = tag.contains(TAG_FUEL_BUFFER_TOTAL)
+                ? tag.getLong(TAG_FUEL_BUFFER_TOTAL)
+                : this.fuelBuffer;
         this.fuelPaused = tag.getBoolean(TAG_FUEL_PAUSED);
         this.fuelPauseCheckCooldown = this.fuelPaused ? FUEL_PAUSE_CHECK_TICKS : 0;
         // 无条件设置且从不从标签读回：等待是载入所做的事，而不是存档会记录的东西，
@@ -4885,6 +5041,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
         tag.putInt(TAG_STRUCTURE_TIER, this.structureTier);
         if (isGenerator()) {
             tag.putLong(TAG_FUEL_BUFFER, this.fuelBuffer);
+            tag.putLong(TAG_FUEL_BUFFER_TOTAL, this.fuelBufferTotalValue);
             tag.putBoolean(TAG_FUEL_PAUSED, this.fuelPaused);
         }
         // 合成的输入在开始时就被取走，因此未保存的合成就是退出游戏会毁掉材料的合成。

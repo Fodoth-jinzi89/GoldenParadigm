@@ -166,6 +166,12 @@ public final class GPJeiPlugin implements IModPlugin {
                 RecipeType.createFromVanilla(vanilla);
     }
 
+    private static RecipeType<RecipeHolder<GPRecipe>> coalFluidType() {
+        return RecipeType.createRecipeHolderType(
+                ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID,
+                        "coal_generator_fluid"));
+    }
+
     @Override
     public @NotNull ResourceLocation getPluginUid() {
         return UID;
@@ -219,7 +225,12 @@ public final class GPJeiPlugin implements IModPlugin {
                         "jei.goldenparadigm.port_assembly"),
                 new GPCoalGeneratorJeiCategory(helper,
                         GPItems.COAL_GENERATOR_ITEM.get(),
-                        "jei.goldenparadigm.coal_generator"));
+                        "jei.goldenparadigm.coal_generator",
+                        type(GPRecipeTypes.COAL_GENERATOR.get())),
+                new GPCoalGeneratorJeiCategory(helper,
+                        GPItems.COAL_GENERATOR_ITEM.get(),
+                        "jei.goldenparadigm.coal_generator_fluid",
+                        coalFluidType()));
         registration.addRecipeCategories(new GPStructureJeiCategory(helper));
         registration.addRecipeCategories(new GPStructureJeiCategory(helper,
                 GPStructureJeiCategory.ADVANCED_TYPE,
@@ -271,7 +282,9 @@ public final class GPJeiPlugin implements IModPlugin {
         registration.addRecipes(type(GPRecipeTypes.PORT_ASSEMBLY.get()),
                 level.getRecipeManager().getAllRecipesFor(GPRecipeTypes.PORT_ASSEMBLY.get()));
         registration.addRecipes(type(GPRecipeTypes.COAL_GENERATOR.get()),
-                GPCoalGeneratorFuel.fuelRecipes());
+                GPCoalGeneratorFuel.fuelRecipes(level.getRecipeManager()));
+        registration.addRecipes(coalFluidType(),
+                GPCoalGeneratorFuel.fluidFuelRecipes(level.getRecipeManager()));
         List<GPStructureJeiRecipe> structures = structureRecipes();
         registration.addRecipes(GPStructureJeiCategory.TYPE, List.of(structures.get(0)));
         registration.addRecipes(GPStructureJeiCategory.ADVANCED_TYPE, List.of(structures.get(1)));
@@ -341,6 +354,9 @@ public final class GPJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(
                 new ItemStack(GPItems.COAL_GENERATOR_ITEM.get()),
                 type(GPRecipeTypes.COAL_GENERATOR.get()));
+        registration.addRecipeCatalyst(
+                new ItemStack(GPItems.COAL_GENERATOR_ITEM.get()),
+                coalFluidType());
         // 对着主机按 U 打开对应机器的结构页。
         registration.addRecipeCatalyst(
                 new ItemStack(GPItems.BASIC_REACTOR_ITEM.get()),

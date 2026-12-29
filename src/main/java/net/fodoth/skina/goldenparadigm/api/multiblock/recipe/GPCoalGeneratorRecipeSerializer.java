@@ -12,7 +12,10 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * 燃料配方的 JSON 与线路格式：{@code inputs}、{@code outputs}、{@code fuel_value}、{@code mode}。
+ * 燃料配方的 JSON 与线路格式：{@code inputs}、{@code outputs}、{@code fuel_value}、
+ * {@code disabled}、{@code mode}。
+ *
+ * <p>{@code fuel_value} 为 0 或 {@code disabled} 为 true 时禁用该燃料，并覆盖自动兜底配方。</p>
  */
 public class GPCoalGeneratorRecipeSerializer implements RecipeSerializer<GPCoalGeneratorRecipe> {
 
@@ -28,12 +31,15 @@ public class GPCoalGeneratorRecipeSerializer implements RecipeSerializer<GPCoalG
                 GPRecipeStack.CODEC.listOf()
                         .optionalFieldOf("outputs", List.of())
                         .forGetter(GPCoalGeneratorRecipe::outputs),
-                Codec.LONG.fieldOf("fuel_value")
+                Codec.LONG.optionalFieldOf("fuel_value", 0L)
                         .forGetter(GPCoalGeneratorRecipe::fuelValue),
+                Codec.BOOL.optionalFieldOf("disabled", false)
+                        .forGetter(recipe -> recipe.fuelValue() <= 0L),
                 Codec.INT.optionalFieldOf("mode", GPRecipe.ANY_MODE)
                         .forGetter(GPCoalGeneratorRecipe::mode)
-        ).apply(instance, (inputs, outputs, fuelValue, mode) ->
-                new GPCoalGeneratorRecipe(inputs, outputs, fuelValue, mode, type, this)));
+        ).apply(instance, (inputs, outputs, fuelValue, disabled, mode) ->
+                new GPCoalGeneratorRecipe(inputs, outputs, disabled ? 0L : fuelValue,
+                        mode, type, this)));
 
         this.streamCodec = new StreamCodec<>() {
             @Override

@@ -49,6 +49,8 @@ public final class GPEmiPlugin implements EmiPlugin {
             GPItems.PORT_ASSEMBLY_ITEM.get());
     public static final EmiRecipeCategory COAL_GENERATOR_CATEGORY = category("coal_generator",
             GPItems.COAL_GENERATOR_ITEM.get());
+    public static final EmiRecipeCategory COAL_GENERATOR_FLUID_CATEGORY =
+            category("coal_generator_fluid", GPItems.COAL_GENERATOR_ITEM.get());
 
     private static EmiRecipeCategory category(String path, Item icon) {
         return new EmiRecipeCategory(
@@ -79,10 +81,21 @@ public final class GPEmiPlugin implements EmiPlugin {
         registry.addCategory(COAL_GENERATOR_CATEGORY);
         registry.addWorkstation(COAL_GENERATOR_CATEGORY,
                 EmiStack.of(new ItemStack(GPItems.COAL_GENERATOR_ITEM.get())));
-        for (RecipeHolder<GPRecipe> holder : GPCoalGeneratorFuel.fuelRecipes()) {
+        for (RecipeHolder<GPRecipe> holder : GPCoalGeneratorFuel.fuelRecipes(
+                registry.getRecipeManager())) {
             if (holder.value() instanceof GPCoalGeneratorRecipe) {
                 registry.addRecipe(new GPCoalGeneratorEmiRecipe(
                         holder, COAL_GENERATOR_CATEGORY, registries));
+            }
+        }
+        registry.addCategory(COAL_GENERATOR_FLUID_CATEGORY);
+        registry.addWorkstation(COAL_GENERATOR_FLUID_CATEGORY,
+                EmiStack.of(new ItemStack(GPItems.COAL_GENERATOR_ITEM.get())));
+        for (RecipeHolder<GPRecipe> holder : GPCoalGeneratorFuel.fluidFuelRecipes(
+                registry.getRecipeManager())) {
+            if (holder.value() instanceof GPCoalGeneratorRecipe) {
+                registry.addRecipe(new GPCoalGeneratorEmiRecipe(
+                        holder, COAL_GENERATOR_FLUID_CATEGORY, registries));
             }
         }
 

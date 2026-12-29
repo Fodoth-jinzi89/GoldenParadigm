@@ -10,6 +10,7 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPCoalGeneratorReci
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipe;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
 import net.fodoth.skina.goldenparadigm.api.util.GPEnergyFormat;
+import net.fodoth.skina.goldenparadigm.impl.common.recipe.GPCoalGeneratorFuel;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -101,7 +102,10 @@ public class GPCoalGeneratorEmiRecipe implements EmiRecipe {
         widgets.addSlot(this.output,
                 GPCoalGeneratorLayout.OUTPUT_X, GPCoalGeneratorLayout.OUTPUT_Y)
                 .recipeContext(this);
-        widgets.addText(Component.translatable("goldenparadigm.coal_generator.fuel_value",
+        String fuelTextKey = GPCoalGeneratorFuel.isFluidFuel(this.recipe)
+                ? "goldenparadigm.coal_generator.fluid_fuel_value"
+                : "goldenparadigm.coal_generator.fuel_value";
+        widgets.addText(Component.translatable(fuelTextKey,
                         GPEnergyFormat.formatExpandedWithUnit(this.recipe.fuelValue(), "FE")),
                 GPCoalGeneratorLayout.TEXT_X, GPCoalGeneratorLayout.TEXT_Y,
                 GPCoalGeneratorLayout.TEXT_COLOUR, false);

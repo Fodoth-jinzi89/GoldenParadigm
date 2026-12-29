@@ -20,12 +20,20 @@
 | 化学反应页 | `GPReactionEmiRecipe` | `goldenparadigm:chemical_reaction` / `advanced_chemical_reaction` / `vacuum_cooling` | 否，**每个 `RecipeType` 一条类别、每份配方一页** |
 | 多方块结构/材料页 | `compat/emi/structure/GPStructureEmiRecipe` | `goldenparadigm:structure` | 否，**本模组三台机器 + 虚空采矿机 8 级 + 月亮能阵列 6 级各一页，共用一个类别**；分类图标是投影仪 |
 | 多方块说明页 | `GPMultiblockInfoEmiRecipe` | `goldenparadigm:multiblock_info` | 是，**每台机器一条** |
-| 燃煤发电页 | `GPCoalGeneratorEmiRecipe` | `goldenparadigm:coal_generator` | 否，**按 `GPCoalGeneratorFuel.fuelRecipes()` 枚举全部熔炉燃料，每种燃料一页** |
+| 燃煤发电页（物品燃料） | `GPCoalGeneratorEmiRecipe` | `goldenparadigm:coal_generator` | 否，**按 `GPCoalGeneratorFuel.fuelRecipes(recipeManager)` 枚举物品燃料；数据包配方优先，自动生成兜底** |
+| 燃煤发电页（流体燃料） | `GPCoalGeneratorEmiRecipe` | `goldenparadigm:coal_generator_fluid` | 否，**按 `GPCoalGeneratorFuel.fluidFuelRecipes(recipeManager)` 枚举流体燃料，输入格为 1 mB 流体栈，文字为 `热值：xxx FE / 1 mB`** |
 | 端口窗口的查看器桥 | `GPEmiPortBridge` | 无（不是配方页） | 不适用 |
 
 JEI 侧对应这些页面：`GPJeiCategory`（化学反应页）、`GPStructureJeiCategory`（结构页）、
-`GPCoalGeneratorJeiCategory`（燃煤发电页，与 EMI 共用 `GPCoalGeneratorFuel` 的动态燃料列表）与
+两页 `GPCoalGeneratorJeiCategory`（燃煤发电物品/流体页，与 EMI 共用 `GPCoalGeneratorFuel`
+的动态燃料列表；流体页使用独立的 `goldenparadigm:coal_generator_fluid` RecipeType）与
 `GPMultiblockInfoJeiCategory`（说明页，一台机器一个分类）。
+
+两页燃煤发电页的排版一致，只有输入格和文案不同：物品页显示燃料物品、余料输出与
+`燃料热值：xxx FE`；流体页输入格用 EMI/JEI 自己的流体栈渲染 1 mB 流体，无默认产物槽，
+文案为 `热值：xxx FE / 1 mB`。数据包里同输入键（物品 id 或流体 id）的
+`goldenparadigm:coal_generator` 配方会覆盖自动生成页；`fuel_value: 0` 或 `disabled: true`
+的条目视为禁用，页面与自动兜底都不会显示。
 
 ---
 

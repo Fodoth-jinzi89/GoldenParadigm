@@ -1,5 +1,7 @@
 package net.fodoth.skina.goldenparadigm.gametest;
 
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBE;
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBlock;
@@ -13,6 +15,9 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortKind;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortMode;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortTier;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPCoalGeneratorRecipe;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipe;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStack;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeStackKind;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureBuilder;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureMaster;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureOrientation;
@@ -21,6 +26,8 @@ import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureModel;
 import net.fodoth.skina.goldenparadigm.impl.common.recipe.GPCoalGeneratorFuel;
 import net.fodoth.skina.goldenparadigm.gametest.GPStructureTestSupport.Source;
 import net.fodoth.skina.goldenparadigm.registry.GPBlocks;
+import net.fodoth.skina.goldenparadigm.registry.GPRecipeSerializers;
+import net.fodoth.skina.goldenparadigm.registry.GPRecipeTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -37,7 +44,11 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -969,18 +980,20 @@ public final class GPCoalGeneratorGameTests {
         });
     }
 
-    /** 任意熔炉燃料都可用，热值按煤炭燃烧时间折算，有剩余物的输出剩余物，其余输出淡灰色染料。 */
+    /** 任意非流体桶熔炉燃料都可用，热值按煤炭燃烧时间折算；流体桶改走 1 mB 流体燃料。 */
     @GameTest(template = "empty", timeoutTicks = 20)
     public static void furnaceFuelRecipesScaleFromCoal(GameTestHelper helper) {
         assertFuelRecipe(helper, Items.COAL, 20480L, Items.LIGHT_GRAY_DYE);
         assertFuelRecipe(helper, Items.OAK_PLANKS, 3840L, Items.LIGHT_GRAY_DYE);
         assertFuelRecipe(helper, Items.BLAZE_ROD, 30720L, Items.LIGHT_GRAY_DYE);
-        assertFuelRecipe(helper, Items.LAVA_BUCKET, 256000L, Items.BUCKET);
+        assertFuelRecipe(helper, Items.BAMBOO, 640L, Items.LIGHT_GRAY_DYE);
         helper.assertTrue(GPCoalGeneratorFuel.recipeFor(new ItemStack(Items.DIAMOND)) == null,
                 "non-fuel items must not produce a coal generator recipe");
+        helper.assertTrue(GPCoalGeneratorFuel.recipeFor(new ItemStack(Items.LAVA_BUCKET)) == null,
+                "fluid bucket items must not be item-input fuel");
 
         boolean listedCoal = false;
-        boolean listedLava = false;
+        boolean listedLavaBucket = false;
         for (var holder : GPCoalGeneratorFuel.fuelRecipes()) {
             if (!(holder.value() instanceof GPCoalGeneratorRecipe recipe)) {
                 continue;
@@ -989,21 +1002,56 @@ public final class GPCoalGeneratorGameTests {
                 listedCoal = true;
             }
             if (recipe.inputs().getFirst().item() == Items.LAVA_BUCKET) {
-                listedLava = true;
-                helper.assertTrue(recipe.outputs().getFirst().toItemStack().is(Items.BUCKET),
-                        "lava bucket recipe page should show the bucket remainder");
+                listedLavaBucket = true;
             }
         }
-        helper.assertTrue(listedCoal && listedLava,
-                "viewer fuel list should include coal and lava bucket");
+        helper.assertTrue(listedCoal && !listedLavaBucket,
+                "item fuel pages should include coal and exclude fluid buckets");
+
+        ResourceLocation lavaId = BuiltInRegistries.FLUID.getKey(Fluids.LAVA);
+        GPCoalGeneratorRecipe lava =
+                GPCoalGeneratorFuel.fluidRecipeFor(lavaId);
+        helper.assertTrue(lava != null && lava.fuelValue() == 256L,
+                "lava should be 256 FE per 1 mB, got " + lava);
+        GPRecipeStack lavaInput = lava.inputs().getFirst();
+        helper.assertTrue(lavaInput.kind() == GPRecipeStackKind.FLUID
+                        && lavaInput.id().equals(lavaId)
+                        && lavaInput.amount() == 1L,
+                "fluid fuel recipe input should be 1 mB lava");
+        helper.assertTrue(lava.outputs().isEmpty(),
+                "fluid fuel should have no default product");
+        helper.assertTrue(GPCoalGeneratorFuel.isFluidFuel(lava),
+                "lava recipe should be classified as fluid fuel");
+
+        boolean listedLavaFluid = false;
+        for (var holder : GPCoalGeneratorFuel.fluidFuelRecipes()) {
+            if (!(holder.value() instanceof GPCoalGeneratorRecipe recipe)) {
+                continue;
+            }
+            GPRecipeStack input = recipe.inputs().getFirst();
+            if (input.kind() == GPRecipeStackKind.FLUID && input.id().equals(lavaId)) {
+                listedLavaFluid = true;
+                helper.assertTrue(recipe.fuelValue() == 256L
+                                && input.amount() == 1L && recipe.outputs().isEmpty(),
+                        "fluid fuel page should show 1 mB lava at 256 FE and no product");
+            }
+        }
+        helper.assertTrue(listedLavaFluid,
+                "fluid fuel page list should include lava");
 
         GPCoalGeneratorRecipe coal = GPCoalGeneratorFuel.recipeFor(new ItemStack(Items.COAL));
-        ResourceLocation recipeId = GPCoalGeneratorFuel.recipeIdOf(coal);
-        helper.assertTrue(recipeId != null
-                        && GPCoalGeneratorFuel.fuelIdOf(recipeId)
+        ResourceLocation coalRecipeId = GPCoalGeneratorFuel.recipeIdOf(coal);
+        helper.assertTrue(coalRecipeId != null
+                        && GPCoalGeneratorFuel.fuelIdOf(coalRecipeId)
                         .equals(BuiltInRegistries.ITEM.getKey(Items.COAL))
-                        && GPCoalGeneratorFuel.recipeForId(recipeId) != null,
+                        && GPCoalGeneratorFuel.recipeForId(coalRecipeId) != null,
                 "dynamic fuel recipe id should round-trip to the same fuel item");
+        ResourceLocation lavaRecipeId = GPCoalGeneratorFuel.recipeIdOf(lava);
+        helper.assertTrue(lavaRecipeId != null
+                        && lavaRecipeId.equals(GPCoalGeneratorFuel.fluidRecipeId(lavaId))
+                        && GPCoalGeneratorFuel.fluidIdOf(lavaRecipeId).equals(lavaId)
+                        && GPCoalGeneratorFuel.recipeForId(lavaRecipeId) != null,
+                "fluid fuel recipe id should round-trip to the same fluid");
         helper.succeed();
     }
 
@@ -1053,6 +1101,422 @@ public final class GPCoalGeneratorGameTests {
                             + port(level, dynamoPos).energyStorage().getEnergyStored());
             helper.succeed();
         });
+    }
+
+    /** 缓存跌破 1 秒输出功时立即检测下一份燃料，把剩余缓存结转到新周期并补到阈值之上。 */
+    @GameTest(template = "empty", timeoutTicks = 150)
+    public static void refillsGeneratorBufferBelowOneSecond(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos master = helper.absolutePos(MASTER_RELATIVE);
+        GPStructurePattern pattern = GPStructureTestSupport.pattern(STRUCTURE);
+        BlockPos anchor = anchor(master, pattern);
+        List<BlockPos> xCells = new ArrayList<>();
+        placeShellStructure(level, pattern, anchor, xCells);
+
+        BlockPos dynamoPos = xCells.get(0);
+        BlockPos itemInPos = xCells.get(1);
+        BlockPos itemOutPos = xCells.get(2);
+        placePort(level, dynamoPos, GPPortKind.ENERGY, GPPortMode.OUTPUT, GPPortTier.HV);
+        placePort(level, itemInPos, GPPortKind.ITEM, GPPortMode.INPUT, GPPortTier.LV);
+        placePort(level, itemOutPos, GPPortKind.ITEM, GPPortMode.OUTPUT, GPPortTier.ULV);
+
+        helper.runAfterDelay(10, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            helper.assertTrue(machine.formStructure(null), "structure must form");
+            machine.refreshStructure();
+        });
+
+        helper.runAfterDelay(20, () -> {
+            port(level, itemInPos).itemHandler().insertItem(
+                    0, new ItemStack(Items.OAK_PLANKS, 2), false);
+            if (level.getBlockEntity(master) instanceof AbstractGPHostBE machine) {
+                machine.refreshStructure();
+            }
+        });
+
+        helper.runAfterDelay(38, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            AbstractGPPortBE output = port(level, itemOutPos);
+            helper.assertTrue(port(level, itemInPos).itemHandler().getStackInSlot(0).isEmpty(),
+                    "second plank should be consumed as soon as the cache falls below one second");
+            ItemStack produced = output.itemHandler().getStackInSlot(0);
+            helper.assertTrue(produced.is(Items.LIGHT_GRAY_DYE) && produced.getCount() == 1,
+                    "first fuel cycle should deliver its dye before refilling, got " + produced);
+            helper.assertTrue(machine.fuelBuffer() > 2560L,
+                    "refilled cache should exceed one second of output, got "
+                            + machine.fuelBuffer());
+            helper.assertTrue(machine.fuelBufferTotal() == 6272L,
+                    "refilled cycle total should include carried cache and new fuel, got "
+                            + machine.fuelBufferTotal());
+        });
+
+        helper.runAfterDelay(130, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            AbstractGPPortBE output = port(level, itemOutPos);
+            ItemStack produced = output.itemHandler().getStackInSlot(0);
+            helper.assertTrue(produced.is(Items.LIGHT_GRAY_DYE) && produced.getCount() == 2,
+                    "two planks should output two dye, got " + produced);
+            helper.assertTrue(machine.fuelBuffer() == 0L,
+                    "fuel buffer should be empty after both planks");
+            helper.assertTrue(port(level, dynamoPos).energyStorage().getEnergyStored() == 7680,
+                    "two planks should yield 7680 FE, got "
+                            + port(level, dynamoPos).energyStorage().getEnergyStored());
+            helper.succeed();
+        });
+    }
+
+    /** 单份燃料不足 1 秒输出功时，一次燃烧多份补足热值缓存。 */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void burnsMultipleSmallFuelAtOnce(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos master = helper.absolutePos(MASTER_RELATIVE);
+        GPStructurePattern pattern = GPStructureTestSupport.pattern(STRUCTURE);
+        BlockPos anchor = anchor(master, pattern);
+        List<BlockPos> xCells = new ArrayList<>();
+        placeShellStructure(level, pattern, anchor, xCells);
+
+        BlockPos dynamoPos = xCells.get(0);
+        BlockPos itemInPos = xCells.get(1);
+        BlockPos itemOutPos = xCells.get(2);
+        placePort(level, dynamoPos, GPPortKind.ENERGY, GPPortMode.OUTPUT, GPPortTier.HV);
+        placePort(level, itemInPos, GPPortKind.ITEM, GPPortMode.INPUT, GPPortTier.LV);
+        placePort(level, itemOutPos, GPPortKind.ITEM, GPPortMode.OUTPUT, GPPortTier.ULV);
+
+        helper.runAfterDelay(10, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            helper.assertTrue(machine.formStructure(null), "structure must form");
+            machine.refreshStructure();
+        });
+
+        helper.runAfterDelay(20, () -> {
+            port(level, itemInPos).itemHandler().insertItem(
+                    0, new ItemStack(Items.BAMBOO, 4), false);
+            if (level.getBlockEntity(master) instanceof AbstractGPHostBE machine) {
+                machine.refreshStructure();
+            }
+        });
+
+        helper.runAfterDelay(28, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            helper.assertTrue(port(level, itemInPos).itemHandler().getStackInSlot(0).isEmpty(),
+                    "four bamboo should be consumed at once to reach one second of output");
+            helper.assertTrue(machine.fuelBufferTotal() == 2560L,
+                    "fuel buffer total should include all four bamboo, got "
+                            + machine.fuelBufferTotal());
+        });
+
+        helper.runAfterDelay(90, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            ItemStack produced = port(level, itemOutPos).itemHandler().getStackInSlot(0);
+            helper.assertTrue(produced.is(Items.LIGHT_GRAY_DYE) && produced.getCount() == 4,
+                    "four bamboo should output four dye, got " + produced);
+            helper.assertTrue(machine.fuelBuffer() == 0L,
+                    "fuel buffer should be empty after burning four bamboo");
+            helper.assertTrue(port(level, dynamoPos).energyStorage().getEnergyStored() == 2560,
+                    "four bamboo should yield 2560 FE, got "
+                            + port(level, dynamoPos).energyStorage().getEnergyStored());
+            helper.succeed();
+        });
+    }
+
+    /** 多份小燃料仍受输出总线空间限制，只燃烧能放下余料的数量。 */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void smallFuelCopiesLimitedByOutputSpace(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos master = helper.absolutePos(MASTER_RELATIVE);
+        GPStructurePattern pattern = GPStructureTestSupport.pattern(STRUCTURE);
+        BlockPos anchor = anchor(master, pattern);
+        List<BlockPos> xCells = new ArrayList<>();
+        placeShellStructure(level, pattern, anchor, xCells);
+
+        placePort(level, xCells.get(0), GPPortKind.ENERGY, GPPortMode.OUTPUT, GPPortTier.HV);
+        BlockPos itemInPos = xCells.get(1);
+        BlockPos itemOutPos = xCells.get(2);
+        placePort(level, itemInPos, GPPortKind.ITEM, GPPortMode.INPUT, GPPortTier.LV);
+        placePort(level, itemOutPos, GPPortKind.ITEM, GPPortMode.OUTPUT, GPPortTier.ULV);
+
+        helper.runAfterDelay(10, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            helper.assertTrue(machine.formStructure(null), "structure must form");
+            machine.refreshStructure();
+        });
+
+        helper.runAfterDelay(20, () -> {
+            port(level, itemOutPos).itemHandler().insertItem(
+                    0, new ItemStack(Items.LIGHT_GRAY_DYE, 63), false);
+            port(level, itemInPos).itemHandler().insertItem(
+                    0, new ItemStack(Items.BAMBOO, 4), false);
+            if (level.getBlockEntity(master) instanceof AbstractGPHostBE machine) {
+                machine.refreshStructure();
+            }
+        });
+
+        helper.runAfterDelay(45, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            ItemStack remaining = port(level, itemInPos).itemHandler().getStackInSlot(0);
+            ItemStack output = port(level, itemOutPos).itemHandler().getStackInSlot(0);
+            helper.assertTrue(remaining.getCount() == 3,
+                    "only one bamboo should fit in the remaining output space, left " + remaining);
+            helper.assertTrue(output.is(Items.LIGHT_GRAY_DYE) && output.getCount() == 64,
+                    "output bus should be filled to 64 dye, got " + output);
+            helper.assertTrue(machine.fuelBuffer() == 0L && !machine.isBusy(),
+                    "one bamboo cycle should finish and stall on the full output bus");
+            helper.succeed();
+        });
+    }
+
+    /** 运行中补足缓存时，一次额外填补一份等于 1 秒输出功的热值，再继续检查直至高于阈值。 */
+    @GameTest(template = "empty", timeoutTicks = 180)
+    public static void refillAddsOneSecondWorthOfCache(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos master = helper.absolutePos(MASTER_RELATIVE);
+        GPStructurePattern pattern = GPStructureTestSupport.pattern(STRUCTURE);
+        BlockPos anchor = anchor(master, pattern);
+        List<BlockPos> xCells = new ArrayList<>();
+        placeShellStructure(level, pattern, anchor, xCells);
+
+        BlockPos dynamoPos = xCells.get(0);
+        BlockPos itemInPos = xCells.get(1);
+        BlockPos itemOutPos = xCells.get(2);
+        placePort(level, dynamoPos, GPPortKind.ENERGY, GPPortMode.OUTPUT, GPPortTier.HV);
+        placePort(level, itemInPos, GPPortKind.ITEM, GPPortMode.INPUT, GPPortTier.LV);
+        placePort(level, itemOutPos, GPPortKind.ITEM, GPPortMode.OUTPUT, GPPortTier.ULV);
+
+        helper.runAfterDelay(10, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            helper.assertTrue(machine.formStructure(null), "structure must form");
+            machine.refreshStructure();
+        });
+
+        helper.runAfterDelay(20, () -> {
+            port(level, itemInPos).itemHandler().insertItem(
+                    0, new ItemStack(Items.BAMBOO, 10), false);
+            if (level.getBlockEntity(master) instanceof AbstractGPHostBE machine) {
+                machine.refreshStructure();
+            }
+        });
+
+        helper.runAfterDelay(40, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            ItemStack remaining = port(level, itemInPos).itemHandler().getStackInSlot(0);
+            helper.assertTrue(remaining.getCount() == 1,
+                    "refill should burn 4 bamboo (2560 FE = one second at HV), left " + remaining);
+            helper.assertTrue(machine.fuelBufferTotal() == 4992L,
+                    "refilled cache should be carried 2432 + one second 2560, got "
+                            + machine.fuelBufferTotal());
+            helper.assertTrue(machine.fuelBuffer() > 2560L,
+                    "cache should stay above one second after refill, got "
+                            + machine.fuelBuffer());
+        });
+
+        helper.runAfterDelay(140, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            helper.assertTrue(port(level, itemInPos).itemHandler().getStackInSlot(0).isEmpty(),
+                    "all bamboo should eventually be consumed by subsequent refills");
+            helper.assertTrue(machine.fuelBuffer() == 0L,
+                    "balance cache should drain to zero");
+            helper.assertTrue(port(level, dynamoPos).energyStorage().getEnergyStored() == 6400,
+                    "ten bamboo should yield 6400 FE, got "
+                            + port(level, dynamoPos).energyStorage().getEnergyStored());
+            helper.succeed();
+        });
+    }
+
+    /** 流体燃料按每 1 mB 计算，单 mB 热值不足 1 秒输出功时一次燃烧多 mB 填满缓存。 */
+    @GameTest(template = "empty", timeoutTicks = 140)
+    public static void burnsMultipleLavaMillibucketsAtOnce(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos master = helper.absolutePos(MASTER_RELATIVE);
+        GPStructurePattern pattern = GPStructureTestSupport.pattern(STRUCTURE);
+        BlockPos anchor = anchor(master, pattern);
+        List<BlockPos> xCells = new ArrayList<>();
+        placeShellStructure(level, pattern, anchor, xCells);
+
+        BlockPos dynamoPos = xCells.get(0);
+        BlockPos fluidInPos = xCells.get(1);
+        placePort(level, dynamoPos, GPPortKind.ENERGY, GPPortMode.OUTPUT, GPPortTier.HV);
+        placePort(level, fluidInPos, GPPortKind.FLUID, GPPortMode.INPUT, GPPortTier.LV);
+
+        helper.runAfterDelay(10, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            helper.assertTrue(machine.formStructure(null), "structure must form");
+            machine.refreshStructure();
+        });
+
+        helper.runAfterDelay(20, () -> {
+            AbstractGPPortBE fluidIn = port(level, fluidInPos);
+            int filled = fluidIn.fluidHandler().fill(
+                    new FluidStack(Fluids.LAVA, 11), IFluidHandler.FluidAction.EXECUTE);
+            helper.assertTrue(filled == 11,
+                    "fluid input hatch should accept 11 mB lava, got " + filled);
+            if (level.getBlockEntity(master) instanceof AbstractGPHostBE machine) {
+                machine.refreshStructure();
+            }
+        });
+
+        helper.runAfterDelay(35, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            FluidStack left = port(level, fluidInPos).fluidHandler().getFluidInTank(0);
+            helper.assertTrue(left.isEmpty(),
+                    "HV one-second threshold needs 11 mB lava (2816 FE) in one cycle, left " + left);
+            helper.assertTrue(machine.fuelBufferTotal() == 2816L,
+                    "11 mB lava should fill the cache to 2816 FE, got "
+                            + machine.fuelBufferTotal());
+        });
+
+        helper.runAfterDelay(115, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            helper.assertTrue(machine.fuelBuffer() == 0L,
+                    "lava cache should fully drain");
+            helper.assertTrue(port(level, dynamoPos).energyStorage().getEnergyStored() == 2816,
+                    "11 mB lava should yield 2816 FE, got "
+                            + port(level, dynamoPos).energyStorage().getEnergyStored());
+            helper.succeed();
+        });
+    }
+
+    /** 装有流体的桶不再能作为物品输入燃料。 */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void lavaBucketItemIsNotItemFuel(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos master = helper.absolutePos(MASTER_RELATIVE);
+        GPStructurePattern pattern = GPStructureTestSupport.pattern(STRUCTURE);
+        BlockPos anchor = anchor(master, pattern);
+        List<BlockPos> xCells = new ArrayList<>();
+        placeShellStructure(level, pattern, anchor, xCells);
+
+        BlockPos dynamoPos = xCells.get(0);
+        BlockPos itemInPos = xCells.get(1);
+        BlockPos itemOutPos = xCells.get(2);
+        placePort(level, dynamoPos, GPPortKind.ENERGY, GPPortMode.OUTPUT, GPPortTier.HV);
+        placePort(level, itemInPos, GPPortKind.ITEM, GPPortMode.INPUT, GPPortTier.LV);
+        placePort(level, itemOutPos, GPPortKind.ITEM, GPPortMode.OUTPUT, GPPortTier.ULV);
+
+        helper.runAfterDelay(10, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            helper.assertTrue(machine.formStructure(null), "structure must form");
+            machine.refreshStructure();
+        });
+
+        helper.runAfterDelay(20, () -> {
+            port(level, itemInPos).itemHandler().insertItem(
+                    0, new ItemStack(Items.LAVA_BUCKET, 1), false);
+            if (level.getBlockEntity(master) instanceof AbstractGPHostBE machine) {
+                machine.refreshStructure();
+            }
+        });
+
+        helper.runAfterDelay(80, () -> {
+            AbstractGPHostBE machine = machine(level, master);
+            ItemStack remaining = port(level, itemInPos).itemHandler().getStackInSlot(0);
+            helper.assertTrue(remaining.is(Items.LAVA_BUCKET),
+                    "lava bucket must stay unconsumed in the item input, got " + remaining);
+            helper.assertTrue(machine.fuelBuffer() == 0L && !machine.isBusy(),
+                    "lava bucket must not start a fuel cycle");
+            helper.assertTrue(port(level, dynamoPos).energyStorage().getEnergyStored() == 0,
+                    "lava bucket item must produce no energy");
+            helper.assertTrue(port(level, itemOutPos).itemHandler().getStackInSlot(0).isEmpty(),
+                    "lava bucket item must produce no bucket remainder in item output");
+            helper.succeed();
+        });
+    }
+
+    /** 数据包配方覆盖热值并优先于自动生成；禁用配方隐藏页面且不回落到自动生成。 */
+    @GameTest(template = "empty", timeoutTicks = 20)
+    public static void datapackOverridesAndDisablesFuels(GameTestHelper helper) {
+        ResourceLocation coalId = BuiltInRegistries.ITEM.getKey(Items.COAL);
+        ResourceLocation lavaId = BuiltInRegistries.FLUID.getKey(Fluids.LAVA);
+        var coalInput = GPRecipeStack.anyComponentsItem(coalId, 1L);
+        var lavaInput = new GPRecipeStack(GPRecipeStackKind.FLUID, lavaId, 1L, null);
+        var coalOverride = new GPCoalGeneratorRecipe(
+                List.of(coalInput), List.of(), 1234L, GPRecipe.ANY_MODE,
+                GPRecipeTypes.COAL_GENERATOR.get(), GPRecipeSerializers.COAL_GENERATOR.get());
+        var lavaOverride = new GPCoalGeneratorRecipe(
+                List.of(lavaInput), List.of(), 777L, GPRecipe.ANY_MODE,
+                GPRecipeTypes.COAL_GENERATOR.get(), GPRecipeSerializers.COAL_GENERATOR.get());
+        List<RecipeHolder<GPRecipe>> overrides = List.of(
+                new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath(
+                        GoldenParadigm.MODID, "test/coal_override"), coalOverride),
+                new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath(
+                        GoldenParadigm.MODID, "test/lava_override"), lavaOverride));
+        helper.assertTrue(GPCoalGeneratorFuel.overrideKeys(overrides).size() == 2,
+                "override keys should cover both the item and the fluid");
+
+        boolean hasCoalOverride = false;
+        int coalPages = 0;
+        boolean hasAutoPlanks = false;
+        for (var holder : GPCoalGeneratorFuel.fuelRecipes(overrides)) {
+            if (!(holder.value() instanceof GPCoalGeneratorRecipe recipe)) {
+                continue;
+            }
+            GPRecipeStack input = recipe.inputs().getFirst();
+            if (input.kind() == GPRecipeStackKind.ITEM && input.id().equals(coalId)) {
+                coalPages++;
+                hasCoalOverride = recipe.fuelValue() == 1234L;
+            }
+            if (input.kind() == GPRecipeStackKind.ITEM
+                    && input.id().equals(BuiltInRegistries.ITEM.getKey(Items.OAK_PLANKS))) {
+                hasAutoPlanks = true;
+            }
+        }
+        helper.assertTrue(hasCoalOverride && coalPages == 1 && hasAutoPlanks,
+                "pack recipe should replace coal page while planks still falls back to auto");
+
+        boolean hasLavaOverride = false;
+        boolean hasAutoLava = false;
+        for (var holder : GPCoalGeneratorFuel.fluidFuelRecipes(overrides)) {
+            if (!(holder.value() instanceof GPCoalGeneratorRecipe recipe)) {
+                continue;
+            }
+            GPRecipeStack input = recipe.inputs().getFirst();
+            if (input.kind() == GPRecipeStackKind.FLUID && input.id().equals(lavaId)) {
+                hasLavaOverride = recipe.fuelValue() == 777L;
+                hasAutoLava = recipe.fuelValue() == 256L;
+            }
+        }
+        helper.assertTrue(hasLavaOverride && !hasAutoLava,
+                "pack recipe should replace lava fluid page");
+
+        var disabledCoal = new GPCoalGeneratorRecipe(
+                List.of(coalInput), List.of(), 0L, GPRecipe.ANY_MODE,
+                GPRecipeTypes.COAL_GENERATOR.get(), GPRecipeSerializers.COAL_GENERATOR.get());
+        var disabledLava = new GPCoalGeneratorRecipe(
+                List.of(lavaInput), List.of(), 0L, GPRecipe.ANY_MODE,
+                GPRecipeTypes.COAL_GENERATOR.get(), GPRecipeSerializers.COAL_GENERATOR.get());
+        List<RecipeHolder<GPRecipe>> disabled = List.of(
+                new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath(
+                        GoldenParadigm.MODID, "test/coal_disabled"), disabledCoal),
+                new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath(
+                        GoldenParadigm.MODID, "test/lava_disabled"), disabledLava));
+        for (var holder : GPCoalGeneratorFuel.fuelRecipes(disabled)) {
+            if (holder.value() instanceof GPCoalGeneratorRecipe recipe
+                    && recipe.inputs().getFirst().kind() == GPRecipeStackKind.ITEM) {
+                helper.assertTrue(!recipe.inputs().getFirst().id().equals(coalId),
+                        "disabled coal must not fall back to an auto item fuel page");
+            }
+        }
+        for (var holder : GPCoalGeneratorFuel.fluidFuelRecipes(disabled)) {
+            if (holder.value() instanceof GPCoalGeneratorRecipe recipe
+                    && recipe.inputs().getFirst().kind() == GPRecipeStackKind.FLUID) {
+                helper.assertTrue(!recipe.inputs().getFirst().id().equals(lavaId),
+                        "disabled lava must not fall back to an auto fluid fuel page");
+            }
+        }
+
+        var codec = GPRecipeSerializers.COAL_GENERATOR.get().codec().codec();
+        var parsedOverride = codec.parse(JsonOps.INSTANCE, JsonParser.parseString(
+                "{\"inputs\":[{\"item\":\"minecraft:coal\",\"count\":1}],"
+                        + "\"fuel_value\":4321}")).result().orElse(null);
+        helper.assertTrue(parsedOverride instanceof GPCoalGeneratorRecipe recipe
+                        && recipe.fuelValue() == 4321L,
+                "datapack fuel_value should decode as heat override, got " + parsedOverride);
+        var parsedDisabled = codec.parse(JsonOps.INSTANCE, JsonParser.parseString(
+                "{\"inputs\":[{\"item\":\"minecraft:coal\",\"count\":1}],"
+                        + "\"disabled\":true}")).result().orElse(null);
+        helper.assertTrue(parsedDisabled instanceof GPCoalGeneratorRecipe recipe
+                        && recipe.fuelValue() == 0L,
+                "datapack disabled=true should decode as disabled fuel, got " + parsedDisabled);
+        helper.succeed();
     }
 
     private static void assertFuelRecipe(GameTestHelper helper, Item fuel,
