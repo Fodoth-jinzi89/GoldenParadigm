@@ -1,0 +1,17 @@
+{
+  "type": "goldenparadigm:shell_factory",
+  "inputs": [
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 8
+    }
+  ],
+  "outputs": [
+    {
+      "item": "goldenparadigm:shell_ulv",
+      "count": 1
+    }
+  ],
+  "processing_time": 16,
+  "energy_per_tick": 8
+}

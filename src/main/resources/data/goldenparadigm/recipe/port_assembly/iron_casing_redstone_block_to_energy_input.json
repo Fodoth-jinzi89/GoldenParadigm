@@ -1,0 +1,22 @@
+{
+  "type": "goldenparadigm:port_assembly",
+  "mode": 1,
+  "inputs": [
+    {
+      "item": "goldenparadigm:shell_lv",
+      "count": 1
+    },
+    {
+      "item": "minecraft:redstone_block",
+      "count": 1
+    }
+  ],
+  "outputs": [
+    {
+      "item": "goldenparadigm:gt_port_energy_input_lv",
+      "count": 1
+    }
+  ],
+  "processing_time": 160,
+  "energy_per_tick": 128
+}

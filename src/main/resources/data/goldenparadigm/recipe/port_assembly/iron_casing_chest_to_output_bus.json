@@ -1,0 +1,22 @@
+{
+  "type": "goldenparadigm:port_assembly",
+  "mode": 2,
+  "inputs": [
+    {
+      "item": "goldenparadigm:shell_lv",
+      "count": 1
+    },
+    {
+      "item": "minecraft:chest",
+      "count": 1
+    }
+  ],
+  "outputs": [
+    {
+      "item": "goldenparadigm:gt_port_item_output_lv",
+      "count": 1
+    }
+  ],
+  "processing_time": 64,
+  "energy_per_tick": 32
+}

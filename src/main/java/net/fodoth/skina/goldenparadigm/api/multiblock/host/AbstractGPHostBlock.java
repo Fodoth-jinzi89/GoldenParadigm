@@ -251,9 +251,13 @@ public class AbstractGPHostBlock extends BaseEntityBlock implements ICTConnected
     public void setPlacedBy(@NotNull Level level, @NotNull BlockPos pos, @NotNull BlockState state,
                             LivingEntity placer, @NotNull ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        if (!level.isClientSide && stack.has(DataComponents.CUSTOM_NAME)
-                && level.getBlockEntity(pos) instanceof AbstractGPHostBE host) {
-            host.setCustomName(stack.getHoverName());
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof AbstractGPHostBE host) {
+            if (placer instanceof Player player) {
+                host.setPlacerUuid(player.getUUID());
+            }
+            if (stack.has(DataComponents.CUSTOM_NAME)) {
+                host.setCustomName(stack.getHoverName());
+            }
         }
     }
 

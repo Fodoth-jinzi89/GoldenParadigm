@@ -17,6 +17,7 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePatte
 import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureModel;
 import net.fodoth.skina.goldenparadigm.gametest.GPStructureTestSupport.Source;
 import net.fodoth.skina.goldenparadigm.registry.GPBlocks;
+import net.fodoth.skina.goldenparadigm.registry.GPRecipeTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -24,6 +25,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -253,6 +255,46 @@ public final class GPShellFactoryGameTests {
     /** 按结构摆放主机与端口，投入 8 铁锭与能量，验证产出铁质机壳。 */
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void formsAndRunsShellRecipe(GameTestHelper helper) {
+        runShellRecipe(helper, Items.IRON_INGOT, "shell_lv", GPPortTier.ULV,
+                0, 32, 16);
+    }
+
+    /** LV 能源仓加工铁质机壳：ULV 配方在 LV 机器上超频 1 次，128 FE/t、8 tick。 */
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void lvHatchOverclocksUlvRecipeOnce(GameTestHelper helper) {
+        runShellRecipe(helper, Items.IRON_INGOT, "shell_lv", GPPortTier.LV,
+                1, 128, 8);
+    }
+
+    /** 铜质机壳配方：8 铜锭、8 FE/t、16 tick，产出 1 铜质机壳；ULV 机器不能超频。 */
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void runsCopperCasingRecipe(GameTestHelper helper) {
+        var holders = helper.getLevel().getRecipeManager()
+                .getAllRecipesFor(GPRecipeTypes.SHELL_FACTORY.get());
+        var copperRecipe = holders.stream()
+                .filter(holder -> holder.id().getPath().endsWith("copper_ingot_to_copper_casing"))
+                .findFirst().orElse(null);
+        helper.assertTrue(copperRecipe != null, "copper casing recipe should be loaded");
+        helper.assertTrue(copperRecipe.value().getProcessingTime() == 16,
+                "copper casing recipe should take 16 ticks");
+        helper.assertTrue(copperRecipe.value().getEnergyPerTick() == 8,
+                "copper casing recipe should cost 8 FE/t");
+        helper.assertTrue(copperRecipe.value().inputs().size() == 1
+                        && copperRecipe.value().inputs().getFirst().item() == Items.COPPER_INGOT
+                        && copperRecipe.value().inputs().getFirst().amount() == 8L,
+                "copper casing recipe should consume 8 copper ingots");
+        var output = copperRecipe.value().outputs().getFirst();
+        helper.assertTrue(output.toItemStack().is(GPBlocks.SHELL_ULV.get().asItem())
+                        && output.amount() == 1L,
+                "copper casing recipe should output one copper casing");
+        runShellRecipe(helper, Items.COPPER_INGOT, "shell_ulv", GPPortTier.ULV,
+                0, 8, 16);
+    }
+
+    private static void runShellRecipe(GameTestHelper helper, Item inputItem,
+                                       String casingId, GPPortTier energyTier,
+                                       int expectedOverclock, int expectedPower,
+                                       int expectedLength) {
         ServerLevel level = helper.getLevel();
         BlockPos master = helper.absolutePos(MASTER_RELATIVE);
         GPStructurePattern pattern = GPStructureTestSupport.pattern(STRUCTURE);
@@ -291,7 +333,7 @@ public final class GPShellFactoryGameTests {
                         };
                         GPPortMode mode = portIndex == 2 ? GPPortMode.OUTPUT : GPPortMode.INPUT;
                         Block port = GPBlocks.PORT_BLOCKS.get(kind).get(mode)
-                                .get(GPPortTier.ULV).get();
+                                .get(portIndex == 1 ? energyTier : GPPortTier.ULV).get();
                         level.setBlock(pos, portState(port), 3);
                         if (portIndex == 0) {
                             itemInPos = pos;
@@ -327,7 +369,7 @@ public final class GPShellFactoryGameTests {
         helper.runAfterDelay(20, () -> {
             AbstractGPPortBE input = (AbstractGPPortBE) level.getBlockEntity(itemIn);
             AbstractGPPortBE energy = (AbstractGPPortBE) level.getBlockEntity(energyIn);
-            input.itemHandler().insertItem(0, new ItemStack(Items.IRON_INGOT, 8), false);
+            input.itemHandler().insertItem(0, new ItemStack(inputItem, 8), false);
             for (int i = 0; i < 200 && energy.energyStorage().receiveEnergy(100000, false) > 0; i++) {
                 // 灌满能源仓。
             }
@@ -336,17 +378,32 @@ public final class GPShellFactoryGameTests {
             }
         });
 
+        helper.runAfterDelay(24, () -> {
+            AbstractGPHostBE machine = (AbstractGPHostBE) level.getBlockEntity(master);
+            helper.assertTrue(machine != null && machine.getRecipeLength() > 0,
+                    "shell recipe should have started");
+            helper.assertTrue(machine.effectiveOverclock() == expectedOverclock,
+                    "expected " + expectedOverclock + " overclock steps, got "
+                            + machine.effectiveOverclock());
+            helper.assertTrue(machine.activePowerDraw().intValue() == expectedPower,
+                    "expected " + expectedPower + " FE/t draw, got "
+                            + machine.activePowerDraw());
+            helper.assertTrue(machine.getRecipeLength() == expectedLength,
+                    "expected " + expectedLength + " tick recipe length, got "
+                            + machine.getRecipeLength());
+        });
+
         helper.runAfterDelay(150, () -> {
             AbstractGPPortBE output = (AbstractGPPortBE) level.getBlockEntity(itemOut);
             AbstractGPPortBE input = (AbstractGPPortBE) level.getBlockEntity(itemIn);
             ItemStack produced = output.itemHandler().getStackInSlot(0);
-            Block casing = GPBlocks.CASINGS.get("shell_lv").get();
+            Block casing = GPBlocks.CASINGS.get(casingId).get();
             helper.assertTrue(produced.is(casing.asItem()),
-                    "expected iron casing, got " + produced);
+                    "expected " + casingId + ", got " + produced);
             helper.assertTrue(produced.getCount() == 1,
-                    "expected exactly one iron casing, got " + produced.getCount());
+                    "expected exactly one casing, got " + produced.getCount());
             helper.assertTrue(input.itemHandler().getStackInSlot(0).isEmpty(),
-                    "expected all 8 iron ingots to be consumed");
+                    "expected all 8 input ingots to be consumed");
             helper.succeed();
         });
     }

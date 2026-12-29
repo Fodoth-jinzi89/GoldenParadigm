@@ -17,6 +17,6 @@
       "count": 1
     }
   ],
-  "processing_time": 32,
-  "energy_per_tick": 8
+  "processing_time": 80,
+  "energy_per_tick": 32
 }

@@ -32,6 +32,35 @@ public record GPHostStructureProblem(Kind kind,
         return this.kind != Kind.NONE;
     }
 
+    /** 与主机界面状态行完全一致的结构不完整描述。 */
+    public Component describe() {
+        return switch (this.kind) {
+            case EXPECTED_BLOCK -> this.block == null || this.pos == null
+                    ? Component.translatable(
+                            "gui.goldenparadigm.chemical_reactor.status.broken_structure")
+                    : Component.translatable(
+                            "gui.goldenparadigm.chemical_reactor.status.expected_block",
+                            this.block.getName(),
+                            this.pos.getX(),
+                            this.pos.getY(),
+                            this.pos.getZ());
+            case CASING_COUNT -> this.block == null
+                    ? Component.translatable(
+                            "gui.goldenparadigm.chemical_reactor.status.broken_structure")
+                    : Component.translatable(
+                            "gui.goldenparadigm.chemical_reactor.status.casing_count",
+                            this.count,
+                            this.required,
+                            this.block.getName());
+            case DYNAMO_COUNT -> Component.translatable(
+                    "gui.goldenparadigm.chemical_reactor.status.dynamo_count",
+                    this.count,
+                    this.required);
+            default -> Component.translatable(
+                    "gui.goldenparadigm.chemical_reactor.status.broken_structure");
+        };
+    }
+
     public static GPHostStructureProblem expectedBlock(@Nullable BlockPos pos,
                                                         @Nullable Block block) {
         return expectedBlock(pos, block, null);

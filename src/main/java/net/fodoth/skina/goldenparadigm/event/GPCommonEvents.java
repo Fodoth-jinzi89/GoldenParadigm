@@ -1,4 +1,8 @@
 package net.fodoth.skina.goldenparadigm.event;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureBuildResult;
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBE;
 import net.fodoth.skina.goldenparadigm.api.multiblock.host.AbstractGPHostBlock;
@@ -8,17 +12,24 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePatte
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePatterns;
 import net.fodoth.skina.goldenparadigm.compat.mioicif.GPMioIcifBridge;
 import net.fodoth.skina.goldenparadigm.compat.valkyrie.GPValkyrieBridge;
+import net.fodoth.skina.goldenparadigm.impl.common.command.GPCalcCommand;
 import net.fodoth.skina.goldenparadigm.impl.common.projector.GPProjectorItem;
 import net.fodoth.skina.goldenparadigm.impl.common.tool.GPJizhiStaffItem;
+import net.fodoth.skina.goldenparadigm.impl.common.host.GPAccidentNoticeStore;
+import net.fodoth.skina.goldenparadigm.network.packet.S2CHighlightBlockPacket;
 import net.fodoth.skina.goldenparadigm.registry.GPItems;
 
 import net.fodoth.skina.goldenparadigm.GoldenParadigm;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureBuilder;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -28,12 +39,17 @@ import net.minecraft.world.phys.HitResult;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.TriState;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * 投影仪对主机的通用交互：左键重新定向、潜行右键一键建造、普通右键拦下开界面。
@@ -45,6 +61,68 @@ import java.util.Set;
 public final class GPCommonEvents {
 
     private GPCommonEvents() {
+    }
+
+    /** 聊天中点击跳电坐标执行的内部命令：只让对应玩家高亮并转向该方块。 */
+    @SubscribeEvent
+    public static void onRegisterCommands(RegisterCommandsEvent event) {
+        GPCalcCommand.register(event.getDispatcher());
+        event.getDispatcher().register(
+                Commands.literal("goldenparadigm")
+                        .then(Commands.literal("highlight")
+                                .requires(source -> source.getPlayer() != null)
+                                .then(Commands.argument("x", IntegerArgumentType.integer())
+                                        .then(Commands.argument("y", IntegerArgumentType.integer())
+                                                .then(Commands.argument("z",
+                                                                IntegerArgumentType.integer())
+                                                        .then(Commands.argument(
+                                                                        "dimension",
+                                                                        ResourceLocationArgument.id())
+                                                                .executes(
+                                                                        GPCommonEvents::highlightBlock))))))
+                        .then(Commands.literal("power_trip_details")
+                                .requires(source -> source.getPlayer() != null)
+                                .then(Commands.argument(
+                                                "id", StringArgumentType.word())
+                                        .executes(GPCommonEvents::powerTripDetails))));
+    }
+
+    private static int powerTripDetails(CommandContext<CommandSourceStack> context)
+            throws CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        UUID detailId;
+        try {
+            detailId = UUID.fromString(StringArgumentType.getString(context, "id"));
+        } catch (IllegalArgumentException invalid) {
+            return 0;
+        }
+        return GPAccidentNoticeStore.sendDetails(player, detailId) ? 1 : 0;
+    }
+
+    private static int highlightBlock(CommandContext<CommandSourceStack> context)
+            throws CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        BlockPos pos = new BlockPos(
+                IntegerArgumentType.getInteger(context, "x"),
+                IntegerArgumentType.getInteger(context, "y"),
+                IntegerArgumentType.getInteger(context, "z"));
+        ResourceLocation dimension = ResourceLocationArgument.getId(context, "dimension");
+        PacketDistributor.sendToPlayer(player, new S2CHighlightBlockPacket(pos, dimension));
+        return 1;
+    }
+
+    /** 玩家上线时补发离线期间发生的跳电事故通知。 */
+    @SubscribeEvent
+    public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            GPAccidentNoticeStore.sendPending(player);
+        }
+    }
+
+    /** 每 tick 检查无主跳电通知是否到 10 秒重试点。 */
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Post event) {
+        GPAccidentNoticeStore.retryOwnerless(event.getServer());
     }
 
     @SubscribeEvent

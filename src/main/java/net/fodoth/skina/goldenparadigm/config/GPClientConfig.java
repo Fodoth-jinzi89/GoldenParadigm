@@ -16,6 +16,7 @@ public final class GPClientConfig {
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.IntValue JIZHI_STAFF_EXTENSION_LIMIT;
     public static final ModConfigSpec.IntValue JIZHI_STAFF_HISTORY_LIMIT;
+    public static final ModConfigSpec.BooleanValue RECEIVE_MACHINE_ACCIDENT_MESSAGES;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -31,6 +32,13 @@ public final class GPClientConfig {
                 .comment("config.goldenparadigm.jizhi_staff.history_limit.comment")
                 .defineInRange("historyLimit", DEFAULT_JIZHI_STAFF_HISTORY_LIMIT,
                         MIN_JIZHI_STAFF_HISTORY_LIMIT, MAX_JIZHI_STAFF_HISTORY_LIMIT);
+        builder.pop();
+        builder.translation("config.goldenparadigm.category.machine_accidents");
+        builder.push("machine_accidents");
+        RECEIVE_MACHINE_ACCIDENT_MESSAGES = builder
+                .translation("config.goldenparadigm.machine.receive_machine_accident_messages")
+                .comment("config.goldenparadigm.machine.receive_machine_accident_messages.comment")
+                .define("receive_machine_accident_messages", true);
         builder.pop();
         SPEC = builder.build();
     }
@@ -59,6 +67,18 @@ public final class GPClientConfig {
             return JIZHI_STAFF_HISTORY_LIMIT.get();
         } catch (Throwable unavailable) {
             return DEFAULT_JIZHI_STAFF_HISTORY_LIMIT;
+        }
+    }
+
+    /** 客户端是否显示机器事故通知；默认开启。 */
+    public static boolean receiveMachineAccidentMessages() {
+        if (!GPConfigState.isReady()) {
+            return true;
+        }
+        try {
+            return RECEIVE_MACHINE_ACCIDENT_MESSAGES.get();
+        } catch (Throwable unavailable) {
+            return true;
         }
     }
 }

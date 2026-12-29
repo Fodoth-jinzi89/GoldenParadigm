@@ -944,34 +944,10 @@ public abstract class AbstractGPHostScreen extends AbstractContainerScreen<Abstr
     /** 结构不完整时显示具体原因；没有诊断时退回通用文案。 */
     private Component structureProblemLine() {
         GPHostStructureProblem problem = this.menu.getStructureProblem();
-        if (problem == null || !problem.present()) {
+        if (problem == null) {
             return Component.translatable("gui.goldenparadigm.chemical_reactor.status.broken_structure");
         }
-        return switch (problem.kind()) {
-            case EXPECTED_BLOCK -> problem.block() == null || problem.pos() == null
-                    ? Component.translatable(
-                            "gui.goldenparadigm.chemical_reactor.status.broken_structure")
-                    : Component.translatable(
-                            "gui.goldenparadigm.chemical_reactor.status.expected_block",
-                            problem.block().getName(),
-                            problem.pos().getX(),
-                            problem.pos().getY(),
-                            problem.pos().getZ());
-            case CASING_COUNT -> problem.block() == null
-                    ? Component.translatable(
-                            "gui.goldenparadigm.chemical_reactor.status.broken_structure")
-                    : Component.translatable(
-                            "gui.goldenparadigm.chemical_reactor.status.casing_count",
-                            problem.count(),
-                            problem.required(),
-                            problem.block().getName());
-            case DYNAMO_COUNT -> Component.translatable(
-                    "gui.goldenparadigm.chemical_reactor.status.dynamo_count",
-                    problem.count(),
-                    problem.required());
-            default -> Component.translatable(
-                    "gui.goldenparadigm.chemical_reactor.status.broken_structure");
-        };
+        return problem.describe();
     }
 
     /**

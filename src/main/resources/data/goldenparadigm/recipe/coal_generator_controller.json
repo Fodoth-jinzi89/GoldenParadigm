@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "AAA",
+    "BCB",
+    "DDD"
+  ],
+  "key": {
+    "A": {
+      "tag": "c:storage_blocks/coal"
+    },
+    "B": {
+      "item": "minecraft:chiseled_copper"
+    },
+    "C": {
+      "item": "goldenparadigm:shell_ulv"
+    },
+    "D": {
+      "item": "minecraft:polished_granite"
+    }
+  },
+  "result": {
+    "id": "goldenparadigm:coal_generator_controller",
+    "count": 1
+  }
+}

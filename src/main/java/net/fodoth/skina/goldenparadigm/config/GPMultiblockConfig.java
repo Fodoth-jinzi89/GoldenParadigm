@@ -22,6 +22,20 @@ public final class GPMultiblockConfig {
     /** 投影仪虚影的存活时间（毫秒，0 表示不过期）。 */
     public static final ModConfigSpec.IntValue PROJECTION_DURATION_MS;
 
+    /** 无主机器发生事故时是否发送通知。 */
+    public static final ModConfigSpec.BooleanValue OWNERLESS_ACCIDENT_MESSAGES;
+    /** 无主机器事故通知重试间隔（秒）。 */
+    public static final ModConfigSpec.IntValue OWNERLESS_ACCIDENT_RETRY_SECONDS;
+    /** 无主机器事故通知寻找最近玩家的半径（格）。 */
+    public static final ModConfigSpec.IntValue OWNERLESS_ACCIDENT_RADIUS;
+
+    public static final int DEFAULT_OWNERLESS_ACCIDENT_RETRY_SECONDS = 10;
+    public static final int MIN_OWNERLESS_ACCIDENT_RETRY_SECONDS = 1;
+    public static final int MAX_OWNERLESS_ACCIDENT_RETRY_SECONDS = 3600;
+    public static final int DEFAULT_OWNERLESS_ACCIDENT_RADIUS = 64;
+    public static final int MIN_OWNERLESS_ACCIDENT_RADIUS = 1;
+    public static final int MAX_OWNERLESS_ACCIDENT_RADIUS = 4096;
+
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
         builder.push("multiblock");
@@ -41,6 +55,21 @@ public final class GPMultiblockConfig {
         PROJECTION_DURATION_MS = builder
                 .comment("多方块投影仪的虚影存活时间（毫秒，0 表示一直保留）")
                 .defineInRange("projection_duration_ms", 10000, 0, 600000);
+        OWNERLESS_ACCIDENT_MESSAGES = builder
+                .comment("无主机器发生跳电事故时是否向范围内最近玩家发送通知")
+                .define("ownerless_accident_messages", true);
+        OWNERLESS_ACCIDENT_RETRY_SECONDS = builder
+                .comment("无主机器事故通知未找到玩家时的重试间隔（秒）")
+                .defineInRange("ownerless_accident_retry_seconds",
+                        DEFAULT_OWNERLESS_ACCIDENT_RETRY_SECONDS,
+                        MIN_OWNERLESS_ACCIDENT_RETRY_SECONDS,
+                        MAX_OWNERLESS_ACCIDENT_RETRY_SECONDS);
+        OWNERLESS_ACCIDENT_RADIUS = builder
+                .comment("无主机器事故通知寻找最近玩家的半径（格）")
+                .defineInRange("ownerless_accident_radius",
+                        DEFAULT_OWNERLESS_ACCIDENT_RADIUS,
+                        MIN_OWNERLESS_ACCIDENT_RADIUS,
+                        MAX_OWNERLESS_ACCIDENT_RADIUS);
 
         builder.pop();
         SPEC = builder.build();
@@ -72,5 +101,29 @@ public final class GPMultiblockConfig {
     /** 配置就绪前的安全值：投影保留 10 秒。 */
     public static int projectionDurationMs() {
         return GPConfigState.isReady() ? PROJECTION_DURATION_MS.get() : 10000;
+    }
+
+    /** 配置就绪前的安全值：无主机器事故通知开启。 */
+    public static boolean ownerlessAccidentMessages() {
+        return !GPConfigState.isReady() || OWNERLESS_ACCIDENT_MESSAGES.get();
+    }
+
+    /** 配置就绪前的安全值：10 秒。 */
+    public static int ownerlessAccidentRetrySeconds() {
+        return GPConfigState.isReady()
+                ? OWNERLESS_ACCIDENT_RETRY_SECONDS.get()
+                : DEFAULT_OWNERLESS_ACCIDENT_RETRY_SECONDS;
+    }
+
+    /** 把重试秒数换算成 tick（每秒 20 tick）。 */
+    public static long ownerlessAccidentRetryTicks() {
+        return (long) ownerlessAccidentRetrySeconds() * 20L;
+    }
+
+    /** 配置就绪前的安全值：64 格。 */
+    public static int ownerlessAccidentRadius() {
+        return GPConfigState.isReady()
+                ? OWNERLESS_ACCIDENT_RADIUS.get()
+                : DEFAULT_OWNERLESS_ACCIDENT_RADIUS;
     }
 }

@@ -1,0 +1,23 @@
+{
+  "type": "goldenparadigm:port_assembly",
+  "mode": 1,
+  "inputs": [
+    {
+      "item": "goldenparadigm:shell_lv",
+      "count": 1
+    },
+    {
+      "item": "avaritia_more_items:all_storage_cell_4k",
+      "count": 1,
+      "any_components": true
+    }
+  ],
+  "outputs": [
+    {
+      "item": "goldenparadigm:gt_port_general_input_lv",
+      "count": 1
+    }
+  ],
+  "processing_time": 640,
+  "energy_per_tick": 512
+}

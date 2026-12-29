@@ -6,6 +6,7 @@ import net.fodoth.skina.goldenparadigm.impl.client.keybind.GPKeyMappings;
 import net.fodoth.skina.goldenparadigm.impl.client.tool.GPJizhiStaffHistory;
 import net.fodoth.skina.goldenparadigm.impl.client.tool.GPJizhiStaffPreview;
 import net.fodoth.skina.goldenparadigm.impl.common.tool.GPJizhiStaffItem;
+import net.fodoth.skina.goldenparadigm.impl.common.host.GPClientHighlightHook;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SOpenJizhiStaffPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SSetToolMarkPacket;
 import net.fodoth.skina.goldenparadigm.registry.GPBlocks;
@@ -24,12 +25,14 @@ import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPShellFactoryScreen
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPStructureHighlight;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPVacuumCoolerScreen;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortTier;
+import net.fodoth.skina.goldenparadigm.config.GPClientConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.InventoryMenu;
@@ -43,6 +46,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
@@ -50,6 +54,7 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.TextureAtlasStitchedEvent;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -76,13 +81,41 @@ public final class GPClientEvents {
 
     @SubscribeEvent
     public static void clientSetup(FMLClientSetupEvent event) {
-        event.enqueueWork(GPNovelFtbCompat::install);
+        NeoForge.EVENT_BUS.addListener(GPClientEvents::onClientChatReceived);
+        event.enqueueWork(() -> {
+            GPNovelFtbCompat.install();
+            GPClientHighlightHook.install(GPStructureHighlight::highlightAndLookAt);
+        });
     }
 
     @SubscribeEvent
     public static void onRenderStaffPreview(RenderLevelStageEvent event) {
         GPJizhiStaffPreview.render(event);
         GPStructureHighlight.render(event);
+    }
+
+    /** 客户端事故消息接收开关：服务端仍照常发送，客户端只决定是否显示。 */
+    public static void onClientChatReceived(ClientChatReceivedEvent.System event) {
+        if (GPClientConfig.receiveMachineAccidentMessages()) {
+            return;
+        }
+        if (isMachineAccidentMessage(event.getMessage())) {
+            event.setCanceled(true);
+        }
+    }
+
+    private static boolean isMachineAccidentMessage(Component component) {
+        if (component.getContents() instanceof TranslatableContents translatable
+                && translatable.getKey().startsWith(
+                "message.goldenparadigm.host.power_trip")) {
+            return true;
+        }
+        for (Component sibling : component.getSiblings()) {
+            if (isMachineAccidentMessage(sibling)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @SubscribeEvent

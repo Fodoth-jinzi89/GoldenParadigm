@@ -59,6 +59,7 @@ JEI 不进 `compileOnly/`：它的编译版本必须和 `runClientJEI` 实际加
 | Environmental Materials | `2.2.1` | `[S]-enviromats-2.2.1-neoforge-1.21.1.jar` | 虚空采矿机材料与掉落 |
 | Environmental Lunar Tech | `2.2.0` | `[S]-etlunar-2.2.0-neoforge-1.21.1.jar` | 月亮能数组控制器与电池 |
 | Singularity Iteration | `0.1.11.362` | `mio_icif-0.1.11.362.jar` | 多方块结构的投影/建造与 EMI/JEI 结构页（高炉、发酵机除外） |
+| FTB Teams | `2101.1.12` | `[S]-ftbteams-2101.1.12-neoforge-1.21.1.jar` | 有主机器事故通知同步相同队伍成员 |
 
 `runtimeOnly/`：客户端 run 共用的模组，从整合包
 `E:\机械动力魔法大冒险\.minecraft\versions\hkx\mods` 取，版本与实例一致：
@@ -91,6 +92,8 @@ JEI 不进 `compileOnly/`：它的编译版本必须和 `runClientJEI` 实际加
 | Silent's Gems | `5.1.3` | `[S]-silentgems-5.1.3-neoforge-1.21.1.jar`（结构里的蓝宝石方块） |
 | Silent Lib | `10.6.0` | `[S]-silentlib-10.6.0-neoforge-1.21.1.jar`（Silent's Gems 前置） |
 | Create | `6.0.10` | `[S]-create-6.0.10-neoforge-1.21.1.jar`（基础反应釜二级结构的楼梯/栏杆/灯笼） |
+| Create Crafts & Additions | `1.7.2` | `[S]-createaddition-1.7.2-neoforge-1.21.1.jar`（`createaddition:liquid_burning` 液体燃料配方验证） |
+| Northstar | `0.6.6` | `[S]-northstar-0.6.6-neoforge-1.21.1.jar`（验证其它模组追加的 `createaddition:liquid_burning` 配方） |
 | Create Framed | `1.8.2` | `[S]-createframed-1.8.2-neoforge-1.21.1.jar`（铜窗） |
 | DnDecor | `2.2b` | `[S]-dndecor-2.2b-neoforge-1.21.1.jar`（铜/紫装饰方块、螺栓、走道） |
 | Stoneworks | `21.1.0` | `[S]-stoneworks-21.1.0-neoforge-1.21.1.jar`（进阶釜的紫珀墙） |

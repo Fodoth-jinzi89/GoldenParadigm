@@ -124,13 +124,16 @@ public class GPCoalGeneratorBlockBE extends AbstractGPHostBE {
             if (stack.isEmpty()) {
                 continue;
             }
-            ResourceLocation fluidId = BuiltInRegistries.FLUID.getKey(stack.getFluid());
+            ResourceLocation rawFluidId = BuiltInRegistries.FLUID.getKey(stack.getFluid());
+            ResourceLocation fluidId = rawFluidId == null
+                    ? null : GPCoalGeneratorFuel.canonicalFluidId(rawFluidId);
             if (fluidId == null || !seenFluids.add(fluidId)
                     || overridden.contains(new GPCoalGeneratorFuel.FuelKey(
                             GPRecipeStackKind.FLUID, fluidId))) {
                 continue;
             }
-            GPCoalGeneratorRecipe recipe = GPCoalGeneratorFuel.fluidRecipeFor(fluidId);
+            GPCoalGeneratorRecipe recipe = GPCoalGeneratorFuel.fluidRecipeFor(
+                    fluidId, level.getRecipeManager());
             if (recipe != null) {
                 recipes.add(recipe);
             }
@@ -142,7 +145,8 @@ public class GPCoalGeneratorBlockBE extends AbstractGPHostBE {
     @Nullable
     @Override
     protected GPRecipe resolveRecipe(Level level, ResourceLocation id) {
-        GPCoalGeneratorRecipe fuel = GPCoalGeneratorFuel.recipeForId(id);
+        GPCoalGeneratorRecipe fuel = GPCoalGeneratorFuel.recipeForId(
+                id, level.getRecipeManager());
         return fuel != null ? fuel : super.resolveRecipe(level, id);
     }
 

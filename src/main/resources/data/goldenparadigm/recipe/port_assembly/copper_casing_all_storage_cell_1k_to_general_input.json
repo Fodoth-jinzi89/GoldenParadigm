@@ -18,6 +18,6 @@
       "count": 1
     }
   ],
-  "processing_time": 64,
-  "energy_per_tick": 32
+  "processing_time": 320,
+  "energy_per_tick": 128
 }

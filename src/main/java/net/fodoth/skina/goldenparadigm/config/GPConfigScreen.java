@@ -64,6 +64,27 @@ public final class GPConfigScreen {
                     GPServerConfig.MIN_EXTENSION_LIMIT,
                     GPServerConfig.MAX_EXTENSION_LIMIT);
 
+            Object machineAccidents = categoryMethod.invoke(builder,
+                    Component.translatable("config.goldenparadigm.category.machine_accidents"));
+            GPConfigScreenHelper.addBool(machineAccidents, entryBuilder,
+                    "config.goldenparadigm.machine.ownerless_accident_messages",
+                    GPMultiblockConfig.OWNERLESS_ACCIDENT_MESSAGES, true);
+            GPConfigScreenHelper.addInt(machineAccidents, entryBuilder,
+                    "config.goldenparadigm.machine.ownerless_accident_retry_seconds",
+                    GPMultiblockConfig.OWNERLESS_ACCIDENT_RETRY_SECONDS,
+                    GPMultiblockConfig.DEFAULT_OWNERLESS_ACCIDENT_RETRY_SECONDS,
+                    GPMultiblockConfig.MIN_OWNERLESS_ACCIDENT_RETRY_SECONDS,
+                    GPMultiblockConfig.MAX_OWNERLESS_ACCIDENT_RETRY_SECONDS);
+            GPConfigScreenHelper.addInt(machineAccidents, entryBuilder,
+                    "config.goldenparadigm.machine.ownerless_accident_radius",
+                    GPMultiblockConfig.OWNERLESS_ACCIDENT_RADIUS,
+                    GPMultiblockConfig.DEFAULT_OWNERLESS_ACCIDENT_RADIUS,
+                    GPMultiblockConfig.MIN_OWNERLESS_ACCIDENT_RADIUS,
+                    GPMultiblockConfig.MAX_OWNERLESS_ACCIDENT_RADIUS);
+            GPConfigScreenHelper.addBool(machineAccidents, entryBuilder,
+                    "config.goldenparadigm.machine.receive_machine_accident_messages",
+                    GPClientConfig.RECEIVE_MACHINE_ACCIDENT_MESSAGES, true);
+
             builderClass.getMethod("setSavingRunnable", Runnable.class)
                     .invoke(builder, (Runnable) () -> {
                         GPMultiblockConfig.SPEC.save();

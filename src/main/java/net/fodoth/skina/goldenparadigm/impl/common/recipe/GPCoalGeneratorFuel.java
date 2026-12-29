@@ -13,6 +13,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -21,8 +22,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -89,20 +91,34 @@ public final class GPCoalGeneratorFuel {
         return buildRecipe(itemId, remainder(stack), burnTicks);
     }
 
-    /** 为某种流体生成 1 mB 的流体燃料配方；该流体没有可用桶燃料时返回 {@code null}。 */
+    /** 为某种流体生成 1 mB 的流体燃料配方；没有可用桶燃料或 CCA 液体燃料时返回 {@code null}。 */
     @Nullable
     public static GPCoalGeneratorRecipe fluidRecipeFor(ResourceLocation fluidId) {
-        Fluid fluid = BuiltInRegistries.FLUID.getOptional(fluidId).orElse(null);
-        long heatPerMb = fluidHeatPerMb(fluid);
+        return fluidRecipeFor(fluidId, null);
+    }
+
+    /** 同上，并读取配方管理器里的 CCA 液体燃烧配方（含其它模组添加的同类型配方）。 */
+    @Nullable
+    public static GPCoalGeneratorRecipe fluidRecipeFor(ResourceLocation fluidId,
+                                                       @Nullable RecipeManager manager) {
+        ResourceLocation canonicalId = canonicalFluidId(fluidId);
+        long heatPerMb = fluidHeatPerMb(canonicalId, manager);
         if (heatPerMb <= 0L) {
             return null;
         }
-        return buildFluidRecipe(fluidId, heatPerMb);
+        return buildFluidRecipe(canonicalId, heatPerMb);
     }
 
     /** 根据燃料配方 id 还原动态配方；不是燃料配方或燃料已不可用时返回 {@code null}。 */
     @Nullable
     public static GPCoalGeneratorRecipe recipeForId(ResourceLocation recipeId) {
+        return recipeForId(recipeId, null);
+    }
+
+    /** 同上，流体配方会读取 CCA 液体燃烧配方热值。 */
+    @Nullable
+    public static GPCoalGeneratorRecipe recipeForId(ResourceLocation recipeId,
+                                                    @Nullable RecipeManager manager) {
         ResourceLocation itemId = fuelIdOf(recipeId);
         if (itemId != null) {
             Item item = BuiltInRegistries.ITEM.getOptional(itemId).orElse(null);
@@ -110,7 +126,7 @@ public final class GPCoalGeneratorFuel {
         }
         ResourceLocation fluidId = fluidIdOf(recipeId);
         if (fluidId != null) {
-            return fluidRecipeFor(fluidId);
+            return fluidRecipeFor(fluidId, manager);
         }
         return null;
     }
@@ -185,12 +201,15 @@ public final class GPCoalGeneratorFuel {
     public record FuelKey(GPRecipeStackKind kind, ResourceLocation id) {
     }
 
-    /** 取配方用于覆盖/禁用判定的第一个物品或流体输入。 */
+    /** 取配方用于覆盖/禁用判定的第一个物品或流体输入；流体 id 归一到静止形式。 */
     @Nullable
     public static FuelKey keyOf(GPCoalGeneratorRecipe recipe) {
         for (GPRecipeStack input : recipe.inputs()) {
-            if (input.kind() == GPRecipeStackKind.ITEM || input.kind() == GPRecipeStackKind.FLUID) {
-                return new FuelKey(input.kind(), input.id());
+            if (input.kind() == GPRecipeStackKind.ITEM) {
+                return new FuelKey(GPRecipeStackKind.ITEM, input.id());
+            }
+            if (input.kind() == GPRecipeStackKind.FLUID) {
+                return new FuelKey(GPRecipeStackKind.FLUID, canonicalFluidId(input.id()));
             }
         }
         return null;
@@ -266,16 +285,21 @@ public final class GPCoalGeneratorFuel {
         return fuelRecipes(List.of());
     }
 
-    /** 注册给 EMI / JEI 的全部流体燃料页：每个可对应流体桶的流体一条 1 mB 配方。 */
+    /** 注册给 EMI / JEI 的全部流体燃料页：桶燃料与 CCA 液体燃烧配方合并去重。 */
     public static List<RecipeHolder<GPRecipe>> fluidFuelRecipes(@Nullable RecipeManager manager) {
-        return fluidFuelRecipes(manager == null
+        return fluidFuelRecipesFrom(manager == null
                 ? List.of()
-                : manager.getAllRecipesFor(GPRecipeTypes.COAL_GENERATOR.get()));
+                : manager.getAllRecipesFor(GPRecipeTypes.COAL_GENERATOR.get()), manager);
     }
 
     /** 以给定数据包配方作为覆盖层生成流体燃料页，自动生成只补未覆盖的流体。 */
     public static List<RecipeHolder<GPRecipe>> fluidFuelRecipes(
             Iterable<RecipeHolder<GPRecipe>> overrides) {
+        return fluidFuelRecipesFrom(overrides, null);
+    }
+
+    private static List<RecipeHolder<GPRecipe>> fluidFuelRecipesFrom(
+            Iterable<RecipeHolder<GPRecipe>> overrides, @Nullable RecipeManager manager) {
         Set<FuelKey> overridden = overrideKeys(overrides);
         List<RecipeHolder<GPRecipe>> recipes = new ArrayList<>();
         for (RecipeHolder<GPRecipe> holder : overrides) {
@@ -284,7 +308,7 @@ public final class GPCoalGeneratorFuel {
                 recipes.add(holder);
             }
         }
-        Set<ResourceLocation> fluids = new LinkedHashSet<>();
+        Map<ResourceLocation, Long> heats = new LinkedHashMap<>();
         for (Item item : BuiltInRegistries.ITEM) {
             ItemStack stack = item.getDefaultInstance();
             if (stack.isEmpty()) {
@@ -294,19 +318,31 @@ public final class GPCoalGeneratorFuel {
             if (contained == null || burnTime(stack) <= 0) {
                 continue;
             }
-            ResourceLocation fluidId = BuiltInRegistries.FLUID.getKey(contained.getFluid());
-            if (fluidId != null) {
-                fluids.add(fluidId);
+            ResourceLocation rawFluidId = BuiltInRegistries.FLUID.getKey(contained.getFluid());
+            if (rawFluidId != null) {
+                ResourceLocation fluidId = canonicalFluidId(rawFluidId);
+                if (!heats.containsKey(fluidId)) {
+                    long heat = fluidHeatPerMb(fluidId, null);
+                    if (heat > 0L) {
+                        heats.put(fluidId, heat);
+                    }
+                }
             }
         }
-        for (ResourceLocation fluidId : fluids) {
+        if (manager != null) {
+            for (Map.Entry<ResourceLocation, Long> entry
+                    : GPLiquidBurningFuel.heatPerMb(manager).entrySet()) {
+                ResourceLocation fluidId = canonicalFluidId(entry.getKey());
+                heats.merge(fluidId, entry.getValue(), Math::max);
+            }
+        }
+        for (Map.Entry<ResourceLocation, Long> entry : heats.entrySet()) {
+            ResourceLocation fluidId = entry.getKey();
             if (overridden.contains(new FuelKey(GPRecipeStackKind.FLUID, fluidId))) {
                 continue;
             }
-            GPCoalGeneratorRecipe recipe = fluidRecipeFor(fluidId);
-            if (recipe != null) {
-                recipes.add(new RecipeHolder<>(fluidRecipeId(fluidId), recipe));
-            }
+            recipes.add(new RecipeHolder<>(fluidRecipeId(fluidId),
+                    buildFluidRecipe(fluidId, entry.getValue())));
         }
         return recipes;
     }
@@ -316,10 +352,24 @@ public final class GPCoalGeneratorFuel {
         return fluidFuelRecipes(List.of());
     }
 
+    private static long fluidHeatPerMb(ResourceLocation fluidId,
+                                       @Nullable RecipeManager manager) {
+        fluidId = canonicalFluidId(fluidId);
+        if (manager != null) {
+            Long ccaHeat = GPLiquidBurningFuel.heatPerMb(manager).get(fluidId);
+            if (ccaHeat != null) {
+                return ccaHeat;
+            }
+        }
+        Fluid fluid = BuiltInRegistries.FLUID.getOptional(fluidId).orElse(null);
+        return fluidHeatPerMb(fluid);
+    }
+
     private static long fluidHeatPerMb(@Nullable Fluid fluid) {
         if (fluid == null || fluid == Fluids.EMPTY) {
             return 0L;
         }
+        fluid = stillFluid(fluid);
         Item bucket = fluid.getBucket();
         if (bucket == null || bucket == Items.AIR) {
             return 0L;
@@ -330,10 +380,33 @@ public final class GPCoalGeneratorFuel {
             return 0L;
         }
         FluidStack contained = FluidUtil.getFluidContained(stack).orElse(FluidStack.EMPTY);
-        if (contained.isEmpty() || contained.getFluid() != fluid || contained.getAmount() <= 0) {
+        if (contained.isEmpty() || stillFluid(contained.getFluid()) != fluid
+                || contained.getAmount() <= 0) {
             return 0L;
         }
         return Math.max(1L, fuelValue(burnTicks) / contained.getAmount());
+    }
+
+    /** 把流动流体归一到对应的静止（源）流体；已经是静止流体或未知流体时原样返回。 */
+    public static Fluid stillFluid(Fluid fluid) {
+        if (fluid instanceof FlowingFluid flowing) {
+            Fluid source = flowing.getSource();
+            if (source != null && source != Fluids.EMPTY) {
+                return source;
+            }
+        }
+        return fluid;
+    }
+
+    /** 把流体 id 归一到静止（源）流体 id，避免同一流体的 flowing 形式重复注册燃料。 */
+    public static ResourceLocation canonicalFluidId(ResourceLocation fluidId) {
+        Fluid fluid = BuiltInRegistries.FLUID.getOptional(fluidId).orElse(null);
+        if (fluid == null) {
+            return fluidId;
+        }
+        Fluid still = stillFluid(fluid);
+        ResourceLocation stillId = BuiltInRegistries.FLUID.getKey(still);
+        return stillId == null ? fluidId : stillId;
     }
 
     @Nullable

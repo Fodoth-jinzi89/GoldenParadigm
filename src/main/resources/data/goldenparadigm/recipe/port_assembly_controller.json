@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ABA",
+    "BCB",
+    "DBD"
+  ],
+  "key": {
+    "A": {
+      "tag": "c:chests/wooden"
+    },
+    "B": {
+      "tag": "c:ingots/gold"
+    },
+    "C": {
+      "item": "goldenparadigm:shell_lv"
+    },
+    "D": {
+      "tag": "c:buckets/empty"
+    }
+  },
+  "result": {
+    "id": "goldenparadigm:port_assembly_controller",
+    "count": 1
+  }
+}

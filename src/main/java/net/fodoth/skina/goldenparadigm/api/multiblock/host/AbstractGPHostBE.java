@@ -50,6 +50,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPMatchedRecipe;
 import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipeInput;
+import net.fodoth.skina.goldenparadigm.config.GPMultiblockConfig;
+import net.fodoth.skina.goldenparadigm.impl.common.host.GPAccidentNoticeStore;
 import net.fodoth.skina.goldenparadigm.util.GPItemPickupUtil;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -72,6 +74,7 @@ import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -100,8 +103,11 @@ public abstract class AbstractGPHostBE extends BlockEntity
     private int scanCountdown = 1;
 
     private static final String TAG_CUSTOM_NAME = "CustomName";
+    private static final String TAG_PLACER = "Placer";
     @Nullable
     protected Component customName;
+    @Nullable
+    private UUID placerUuid;
 
     /**
      * 控制器槽：GUI 里唯一一个真实容器槽，拆除时随机器一起归还。
@@ -1010,12 +1016,13 @@ public abstract class AbstractGPHostBE extends BlockEntity
     }
 
     /**
-     * 在场的最高能源端口等级，以 1 为基。
+     * 本机最多超频多少，等于机器电压等级减一。
      *
-     * <p>它决定超频上限：机器的速度只取决于它能取电的最好能源仓。完全没有能源输入端口时为 0。</p>
+     * <p>电压等级取自 {@link #effectiveEnergyTier()}（已计入双仓加成），ULV 为 1 级，
+     * 因此没有可用超频次数；LV 为 2 级，可超频 1 次。完全没有能源输入端口时为 0。</p>
      */
     public int maxOverclock() {
-        return energyPortCensus().topTier();
+        return Math.max(0, effectiveEnergyTier() - 1);
     }
 
     /**
@@ -1471,6 +1478,8 @@ public abstract class AbstractGPHostBE extends BlockEntity
      */
     @SuppressWarnings("SameParameterValue")
     private void tripBreaker(GPHostStatus reason) {
+        GPAccidentNoticeStore.AccidentDetail accidentDetail =
+                reason == GPHostStatus.NO_ENERGY ? captureAccidentDetail() : null;
         this.activeRecipe = null;
         // 与合成一同清空，理由同 completeRecipe 中的清理：applyOverclock 依据 runCost
         // 为下一次合成定价，残留的数字会被计到一个已不再运行的合成上。
@@ -1496,6 +1505,114 @@ public abstract class AbstractGPHostBE extends BlockEntity
         this.activeProducts = List.of();
         this.activeProcessingTime = 0;
         broadcastProducts();
+        if (reason == GPHostStatus.NO_ENERGY) {
+            notifyOwnerOfAccident(GPAccidentNoticeStore.AccidentKind.POWER_TRIP,
+                    accidentDetail);
+        }
+    }
+
+    /**
+     * 在清空活动配方之前抓取事故详情：配方 ID、份数、每 tick 功率、配方总电量 × 份数，
+     * 以及本次实际被扣掉的全部输入（含概率过滤与份数缩放）。
+     */
+    private GPAccidentNoticeStore.AccidentDetail captureAccidentDetail() {
+        int copies = Math.max(1, this.runCopies);
+        if (this.activeRecipe == null
+                || !(this.activeRecipe.recipe() instanceof GPRecipe recipe)) {
+            return new GPAccidentNoticeStore.AccidentDetail(
+                    "", copies,
+                    GPAccidentNoticeStore.formatDetailEnergy(BigInteger.ZERO, "FE/t"),
+                    GPAccidentNoticeStore.formatDetailEnergy(BigInteger.ZERO, "FE"),
+                    List.of());
+        }
+        ResourceLocation recipeId = recipeIdOf(this.activeRecipe);
+        BigInteger power = activePowerDraw();
+        BigInteger energy = BigInteger.valueOf(recipe.totalEnergy())
+                .multiply(BigInteger.valueOf(copies));
+        int consumedCopies = copiesOf(this.activeRecipe);
+        List<GPRecipeStack> lostInputs = new ArrayList<>();
+        for (GPRecipeStack entry : consumedInputsOf(recipe)) {
+            long amount = entry.amount() * (long) consumedCopies;
+            if (amount <= 0L) {
+                continue;
+            }
+            lostInputs.add(new GPRecipeStack(entry.kind(), entry.id(), amount,
+                    entry.tag(), entry.chance()));
+        }
+        return new GPAccidentNoticeStore.AccidentDetail(
+                recipeId == null ? "" : recipeId.toString(),
+                copies,
+                GPAccidentNoticeStore.formatDetailEnergy(power, "FE/t"),
+                GPAccidentNoticeStore.formatDetailEnergy(energy, "FE"),
+                lostInputs);
+    }
+
+    /** 跳电或结构失效事故发生时通知主机摆放者及其队伍成员；离线时由通知队列保存到下次上线。无主人时通知范围内最近玩家。 */
+    private void notifyOwnerOfAccident(GPAccidentNoticeStore.AccidentKind kind,
+                                       GPAccidentNoticeStore.AccidentDetail detail) {
+        if (!(this.level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        if (this.placerUuid == null) {
+            if (!GPMultiblockConfig.ownerlessAccidentMessages()) {
+                return;
+            }
+            long nowMillis = System.currentTimeMillis();
+            boolean sent = GPAccidentNoticeStore.notifyNearest(
+                    serverLevel,
+                    getDisplayName(),
+                    this.worldPosition,
+                    serverLevel.dimension().location(),
+                    nowMillis,
+                    nowMillis,
+                    kind,
+                    detail);
+            if (!sent) {
+                long nextAttemptTick = serverLevel.getServer().overworld().getGameTime()
+                        + GPMultiblockConfig.ownerlessAccidentRetryTicks();
+                GPAccidentNoticeStore.queueOwnerless(
+                        serverLevel,
+                        getDisplayName(),
+                        this.worldPosition,
+                        serverLevel.dimension().location(),
+                        nowMillis,
+                        nextAttemptTick,
+                        kind,
+                        detail);
+            }
+            return;
+        }
+        GPAccidentNoticeStore.notifyOwner(
+                serverLevel,
+                this.placerUuid,
+                getDisplayName(),
+                this.worldPosition,
+                serverLevel.dimension().location(),
+                System.currentTimeMillis(),
+                kind,
+                detail);
+    }
+
+    /** 连续加工换下一单前结构检查失败：按无配方损失的结构失效事故处理。 */
+    private void reportStructureFailureBetweenRecipes() {
+        if (!(this.level instanceof ServerLevel)) {
+            return;
+        }
+        invalidateStructure();
+        notifyOwnerOfAccident(
+                GPAccidentNoticeStore.AccidentKind.STRUCTURE_FAILURE,
+                GPAccidentNoticeStore.AccidentDetail.structureOnlyDetail(
+                        this.structureProblem.describe()));
+    }
+
+    /** 当前是否处于因电力不足而停机状态（供离线事故通知上线时复核）。 */
+    public boolean isStoppedForPowerTrip() {
+        return !this.running && this.stopReason == GPHostStatus.NO_ENERGY;
+    }
+
+    /** 当前是否处于因结构不完整而停机状态（供离线事故通知上线时复核）。 */
+    public boolean isStoppedForBrokenStructure() {
+        return !this.running && this.stopReason == GPHostStatus.BROKEN_STRUCTURE;
     }
 
     public GPHostStructureProblem structureProblem() {
@@ -1663,8 +1780,13 @@ public abstract class AbstractGPHostBE extends BlockEntity
         if (next == null) {
             return;
         }
-        // 与空闲分支同一条规则：接下一单前确认形状仍然成立，但不因瞬时缺口停机。
-        if (!this.structure.isFullyLoaded(level) || !this.structure.stillValid(level)) {
+        // 接下一单前确认形状仍然成立：瞬时缺块按结构失效事故处理，而不是静默停在
+        // 已失效的结构里继续找配方。区块未加载无法判断，保持原来的跳过行为。
+        if (!this.structure.isFullyLoaded(level)) {
+            return;
+        }
+        if (!this.structure.stillValid(level)) {
+            reportStructureFailureBetweenRecipes();
             return;
         }
         // 先并行，再批次：并行放大每 tick 账单而不改变时长，
@@ -4787,6 +4909,9 @@ public abstract class AbstractGPHostBE extends BlockEntity
         if (this.structure == null) {
             return;
         }
+        boolean recipeFailed = !isGenerator() && this.activeRecipe != null;
+        GPAccidentNoticeStore.AccidentDetail structureFailureDetail =
+                recipeFailed ? captureAccidentDetail() : null;
 
         setChannelsLocked(false);
         // 理由与锁定相同：端口仍在世界中，必须恢复为朴素面板，
@@ -4802,6 +4927,10 @@ public abstract class AbstractGPHostBE extends BlockEntity
         GPStructurePattern layout = GPStructurePatterns.layout(getPatternId());
         this.structureProblem = layout == null
                 ? GPHostStructureProblem.NONE : diagnosePatternMismatch(layout);
+        if (recipeFailed) {
+            structureFailureDetail = structureFailureDetail.withStructureLine(
+                    this.structureProblem.describe());
+        }
         // 复现基类自己的记账：留下其中任何一项，都会让一台已无形状的机器
         // 继续持有一个已匹配的配方（及其进度）。
         this.lastRecipeSearchVersion = -1;
@@ -4826,6 +4955,10 @@ public abstract class AbstractGPHostBE extends BlockEntity
             this.activeProducts = List.of();
             this.activeProcessingTime = 0;
             broadcastProducts();
+        }
+        if (recipeFailed) {
+            notifyOwnerOfAccident(GPAccidentNoticeStore.AccidentKind.STRUCTURE_FAILURE,
+                    structureFailureDetail);
         }
     }
 
@@ -5003,6 +5136,37 @@ public abstract class AbstractGPHostBE extends BlockEntity
             this.controllerSlot.deserializeNBT(registries, tag.getCompound("Controller"));
         }
         readCustomName(tag, registries);
+        readPlacer(tag);
+    }
+
+    private void writePlacer(CompoundTag tag) {
+        if (this.placerUuid != null) {
+            tag.putString(TAG_PLACER, this.placerUuid.toString());
+        }
+    }
+
+    private void readPlacer(CompoundTag tag) {
+        if (!tag.contains(TAG_PLACER)) {
+            this.placerUuid = null;
+            return;
+        }
+        try {
+            this.placerUuid = UUID.fromString(tag.getString(TAG_PLACER));
+        } catch (RuntimeException exception) {
+            this.placerUuid = null;
+        }
+    }
+
+    /** 摆放这台主机的玩家 UUID；旧存档或非玩家放置时为空。 */
+    @Nullable
+    public UUID placerUuid() {
+        return this.placerUuid;
+    }
+
+    /** 记录摆放主机的玩家；仅服务端调用。 */
+    public void setPlacerUuid(@Nullable UUID placerUuid) {
+        this.placerUuid = placerUuid;
+        setChanged();
     }
 
     private void writeCustomName(CompoundTag tag, HolderLookup.Provider registries) {
@@ -5028,6 +5192,7 @@ public abstract class AbstractGPHostBE extends BlockEntity
         super.saveAdditional(tag, registries);
         tag.put("Controller", this.controllerSlot.serializeNBT(registries));
         writeCustomName(tag, registries);
+        writePlacer(tag);
         tag.putBoolean(TAG_LOCK_RECIPE, this.lockRecipe);
         if (this.lockedRecipeId != null) {
             tag.putString(TAG_LOCKED_RECIPE, this.lockedRecipeId.toString());

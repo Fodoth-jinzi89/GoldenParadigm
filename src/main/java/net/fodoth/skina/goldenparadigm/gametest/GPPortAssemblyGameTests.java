@@ -12,10 +12,12 @@ import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureBuild
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureMaster;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureOrientation;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructurePattern;
+import net.fodoth.skina.goldenparadigm.api.multiblock.recipe.GPRecipe;
 import net.fodoth.skina.goldenparadigm.compat.emi.structure.GPStructureModel;
 import net.fodoth.skina.goldenparadigm.gametest.GPStructureTestSupport.Source;
 import net.fodoth.skina.goldenparadigm.registry.GPBlocks;
 import net.fodoth.skina.goldenparadigm.registry.GPItems;
+import net.fodoth.skina.goldenparadigm.registry.GPRecipeTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -25,6 +27,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
@@ -153,6 +157,78 @@ public final class GPPortAssemblyGameTests {
         helper.succeed();
     }
 
+    /** 仓室组装机各等级配方数值与材料符合规格。 */
+    @GameTest(template = "empty", timeoutTicks = 20)
+    public static void portAssemblyTierRecipesMatchSpecification(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Map<ResourceLocation, GPRecipe> byOutput = new HashMap<>();
+        for (var holder : level.getRecipeManager()
+                .getAllRecipesFor(GPRecipeTypes.PORT_ASSEMBLY.get())) {
+            GPRecipe recipe = holder.value();
+            if (!recipe.outputs().isEmpty()) {
+                byOutput.put(recipe.outputs().getFirst().id(), recipe);
+            }
+        }
+        record Expected(String output, String ingredient, int ticks, int energy) {
+        }
+        List<Expected> expected = List.of(
+                new Expected("goldenparadigm:gt_port_energy_input_ulv",
+                        "minecraft:redstone", 80, 32),
+                new Expected("goldenparadigm:gt_port_energy_output_ulv",
+                        "minecraft:redstone", 80, 32),
+                new Expected("goldenparadigm:gt_port_general_input_ulv",
+                        "avaritia_more_items:all_storage_cell_1k", 320, 128),
+                new Expected("goldenparadigm:gt_port_general_output_ulv",
+                        "avaritia_more_items:all_storage_cell_1k", 320, 128),
+                new Expected("goldenparadigm:gt_port_item_input_lv",
+                        "minecraft:chest", 64, 32),
+                new Expected("goldenparadigm:gt_port_item_output_lv",
+                        "minecraft:chest", 64, 32),
+                new Expected("goldenparadigm:gt_port_fluid_input_lv",
+                        "create:fluid_tank", 64, 32),
+                new Expected("goldenparadigm:gt_port_fluid_output_lv",
+                        "create:fluid_tank", 64, 32),
+                new Expected("goldenparadigm:gt_port_essentia_input_lv",
+                        "thaumcraft:jar_of_essentia", 64, 32),
+                new Expected("goldenparadigm:gt_port_essentia_output_lv",
+                        "thaumcraft:jar_of_essentia", 64, 32),
+                new Expected("goldenparadigm:gt_port_chemical_input_lv",
+                        "mekanism:basic_chemical_tank", 64, 32),
+                new Expected("goldenparadigm:gt_port_chemical_output_lv",
+                        "mekanism:basic_chemical_tank", 64, 32),
+                new Expected("goldenparadigm:gt_port_energy_input_lv",
+                        "minecraft:redstone_block", 160, 128),
+                new Expected("goldenparadigm:gt_port_energy_output_lv",
+                        "minecraft:redstone_block", 160, 128),
+                new Expected("goldenparadigm:gt_port_general_input_lv",
+                        "avaritia_more_items:all_storage_cell_4k", 640, 512),
+                new Expected("goldenparadigm:gt_port_general_output_lv",
+                        "avaritia_more_items:all_storage_cell_4k", 640, 512));
+        for (Expected entry : expected) {
+            ResourceLocation outputId = ResourceLocation.parse(entry.output());
+            GPRecipe recipe = byOutput.get(outputId);
+            helper.assertTrue(recipe != null,
+                    "missing port assembly recipe for " + entry.output());
+            helper.assertTrue(recipe.getProcessingTime() == entry.ticks()
+                            && recipe.getEnergyPerTick() == entry.energy(),
+                    entry.output() + " expected " + entry.ticks() + " ticks / "
+                            + entry.energy() + " FE/t, got "
+                            + recipe.getProcessingTime() + " ticks / "
+                            + recipe.getEnergyPerTick() + " FE/t");
+            helper.assertTrue(recipe.inputs().size() == 2
+                            && recipe.inputs().stream().anyMatch(input ->
+                            input.id().equals(ResourceLocation.parse(entry.ingredient())))
+                            && recipe.inputs().stream().anyMatch(input ->
+                            input.id().equals(ResourceLocation.parse(
+                                    entry.output().contains("_lv")
+                                            ? "goldenparadigm:shell_lv"
+                                            : "goldenparadigm:shell_ulv"))),
+                    "unexpected ingredients for " + entry.output() + ": "
+                            + recipe.inputs());
+        }
+        helper.succeed();
+    }
+
     /** 模式 1：1 铜质机壳 + 1 皮革 -> 1 ULV 输入总线。 */
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void runsModeOneInputBus(GameTestHelper helper) {
@@ -165,6 +241,40 @@ public final class GPPortAssemblyGameTests {
     public static void runsModeTwoOutputBus(GameTestHelper helper) {
         runRecipe(helper, 2, GPItems.PORT_ITEMS.get(GPPortKind.ITEM)
                 .get(GPPortMode.OUTPUT).get(GPPortTier.ULV).get());
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 20)
+    public static void craftingRecipeUsesListedTags(GameTestHelper helper) {
+        ItemStack chest = new ItemStack(Items.CHEST);
+        ItemStack gold = new ItemStack(Items.GOLD_INGOT);
+        ItemStack bucket = new ItemStack(Items.BUCKET);
+        ItemStack shell = new ItemStack(GPBlocks.SHELL_LV.get());
+        List<ItemStack> grid = List.of(
+                chest, gold, chest,
+                gold, shell, gold,
+                bucket, gold, bucket);
+        ServerLevel level = helper.getLevel();
+        CraftingInput input = CraftingInput.of(3, 3, grid);
+        var found = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level);
+        ResourceLocation expectedId =
+                ResourceLocation.fromNamespaceAndPath(GoldenParadigm.MODID,
+                        "port_assembly_controller");
+        helper.assertTrue(found.isPresent() && found.get().id().equals(expectedId),
+                "expected port_assembly_controller crafting recipe, got "
+                        + found.map(h -> h.id().toString()).orElse("none"));
+
+        List<ItemStack> wrongGrid = List.of(
+                chest, gold, chest,
+                gold, new ItemStack(GPBlocks.SHELL_ULV.get()), gold,
+                bucket, gold, bucket);
+        CraftingInput wrongInput = CraftingInput.of(3, 3, wrongGrid);
+        boolean stillMatches = level.getRecipeManager()
+                .getRecipeFor(RecipeType.CRAFTING, wrongInput, level)
+                .map(holder -> holder.id().equals(expectedId))
+                .orElse(false);
+        helper.assertTrue(!stillMatches,
+                "port assembly controller recipe must require iron casing shell_lv");
+        helper.succeed();
     }
 
     private static void runRecipe(GameTestHelper helper, int mode, Item expected) {

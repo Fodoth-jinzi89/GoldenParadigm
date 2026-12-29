@@ -1265,6 +1265,80 @@ public final class GPCoalGeneratorGameTests {
         });
     }
 
+    /** CCA 的 liquid_burning 配方及其它模组追加的同类型配方应成为流体燃料。 */
+    @GameTest(template = "empty", timeoutTicks = 20)
+    public static void createAdditionLiquidFuelsAreSupported(GameTestHelper helper) {
+        var manager = helper.getLevel().getRecipeManager();
+        ResourceLocation lavaId = BuiltInRegistries.FLUID.getKey(Fluids.LAVA);
+        ResourceLocation bioId = ResourceLocation.fromNamespaceAndPath(
+                "createaddition", "bioethanol");
+        ResourceLocation seedOilId = ResourceLocation.fromNamespaceAndPath(
+                "createaddition", "seed_oil");
+        ResourceLocation northstarHydrogenId = ResourceLocation.fromNamespaceAndPath(
+                "northstar", "hydrogen");
+        ResourceLocation northstarLiquidHydrogenId = ResourceLocation.fromNamespaceAndPath(
+                "northstar", "liquid_hydrogen");
+        long lavaHeat = -1L;
+        long bioHeat = -1L;
+        long seedOilHeat = -1L;
+        long northstarHydrogenHeat = -1L;
+        long northstarLiquidHydrogenHeat = -1L;
+        Set<ResourceLocation> fluidFuelIds = new HashSet<>();
+        for (var holder : GPCoalGeneratorFuel.fluidFuelRecipes(manager)) {
+            if (!(holder.value() instanceof GPCoalGeneratorRecipe recipe)) {
+                continue;
+            }
+            GPRecipeStack input = recipe.inputs().getFirst();
+            if (input.kind() != GPRecipeStackKind.FLUID) {
+                continue;
+            }
+            helper.assertTrue(fluidFuelIds.add(input.id()),
+                    "fluid fuel should only register once, got duplicate " + input.id());
+            var inputFluid = BuiltInRegistries.FLUID.getOptional(input.id()).orElse(null);
+            helper.assertTrue(inputFluid == null
+                            || GPCoalGeneratorFuel.stillFluid(inputFluid) == inputFluid,
+                    "fluid fuel must use the still/source fluid id, got " + input.id());
+            if (input.id().equals(lavaId)) {
+                lavaHeat = recipe.fuelValue();
+            } else if (input.id().equals(bioId)) {
+                bioHeat = recipe.fuelValue();
+            } else if (input.id().equals(seedOilId)) {
+                seedOilHeat = recipe.fuelValue();
+            } else if (input.id().equals(northstarHydrogenId)) {
+                northstarHydrogenHeat = recipe.fuelValue();
+            } else if (input.id().equals(northstarLiquidHydrogenId)) {
+                northstarLiquidHydrogenHeat = recipe.fuelValue();
+            }
+        }
+        helper.assertTrue(lavaHeat == 256L,
+                "CCA lava should normalize to 256 FE per 1 mB, got " + lavaHeat);
+        helper.assertTrue(bioHeat == 1280L,
+                "superheated biofuel (20 min x4) should be 1280 FE/mB, got " + bioHeat);
+        helper.assertTrue(seedOilHeat == 64L,
+                "seed oil (4 min) should scale to 64 FE/mB, got " + seedOilHeat);
+        helper.assertTrue(northstarHydrogenHeat == 21L,
+                "Northstar-added hydrogen (1600 ticks) should scale to 21 FE/mB, got "
+                        + northstarHydrogenHeat);
+        helper.assertTrue(northstarLiquidHydrogenHeat == 170L,
+                "Northstar superheated liquid hydrogen (3200 ticks x4) should be 170 FE/mB, got "
+                        + northstarLiquidHydrogenHeat);
+
+        helper.assertTrue(!fluidFuelIds.contains(ResourceLocation.fromNamespaceAndPath(
+                        "createaddition", "flowing_bioethanol")),
+                "flowing bioethanol must not be registered separately");
+        helper.assertTrue(!fluidFuelIds.contains(ResourceLocation.fromNamespaceAndPath(
+                        "minecraft", "flowing_lava")),
+                "flowing lava must not be registered separately");
+        GPCoalGeneratorRecipe bioRecipe = GPCoalGeneratorFuel.fluidRecipeFor(bioId, manager);
+        helper.assertTrue(bioRecipe != null && bioRecipe.fuelValue() == bioHeat
+                        && bioRecipe.outputs().isEmpty(),
+                "CCA biofuel recipe should resolve with no default product");
+        ResourceLocation bioRecipeId = GPCoalGeneratorFuel.fluidRecipeId(bioId);
+        helper.assertTrue(GPCoalGeneratorFuel.recipeForId(bioRecipeId, manager) != null,
+                "locked synthetic id for a CCA fluid fuel should resolve with recipe manager");
+        helper.succeed();
+    }
+
     /** 运行中补足缓存时，一次额外填补一份等于 1 秒输出功的热值，再继续检查直至高于阈值。 */
     @GameTest(template = "empty", timeoutTicks = 180)
     public static void refillAddsOneSecondWorthOfCache(GameTestHelper helper) {

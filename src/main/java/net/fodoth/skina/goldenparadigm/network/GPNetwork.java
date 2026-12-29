@@ -12,6 +12,7 @@ import net.fodoth.skina.goldenparadigm.network.packet.C2SOpenJizhiStaffPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SSetProjectorDataPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SSetToolMarkPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.C2SSetToolModePacket;
+import net.fodoth.skina.goldenparadigm.network.packet.S2CHighlightBlockPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.S2CReactionProductsPacket;
 import net.fodoth.skina.goldenparadigm.network.packet.S2CRecipeLockPacket;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -57,5 +58,7 @@ public final class GPNetwork {
                 S2CReactionProductsPacket::handle);
         registrar.playToClient(S2CRecipeLockPacket.TYPE, S2CRecipeLockPacket.STREAM_CODEC,
                 S2CRecipeLockPacket::handle);
+        registrar.playToClient(S2CHighlightBlockPacket.TYPE, S2CHighlightBlockPacket.STREAM_CODEC,
+                S2CHighlightBlockPacket::handle);
     }
 }

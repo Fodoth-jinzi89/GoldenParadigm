@@ -8,9 +8,11 @@ import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.StringDecomposer;
+import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -73,6 +75,7 @@ public abstract class SemanticFontWrapMixin {
         callback.setReturnValue(Language.getInstance().getVisualOrder(lines));
     }
 
+    @Unique
     private void gp$wrapParagraph(String value, List<Style> styles, int start, int end,
                                   int maxWidth, BreakIterator breaker, List<FormattedText> lines) {
         String paragraph = value.substring(start, end);
@@ -93,18 +96,19 @@ public abstract class SemanticFontWrapMixin {
         }
     }
 
+    @Unique
     private static FormattedText gp$slice(String value, List<Style> styles, int from, int to) {
         if (from >= to) {
             return FormattedText.EMPTY;
         }
         return new FormattedText() {
             @Override
-            public <T> Optional<T> visit(ContentConsumer<T> acceptor) {
+            public <T> @NotNull Optional<T> visit(@NotNull ContentConsumer<T> acceptor) {
                 return acceptor.accept(value.substring(from, to));
             }
 
             @Override
-            public <T> Optional<T> visit(StyledContentConsumer<T> acceptor, Style style) {
+            public <T> @NotNull Optional<T> visit(@NotNull StyledContentConsumer<T> acceptor, @NotNull Style style) {
                 int index = from;
                 while (index < to) {
                     Style runStyle = styles.get(index);
