@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:multi_carbon_mixture",
+  "loader": "neoforge:fluid_container"
+}

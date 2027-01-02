@@ -92,6 +92,9 @@ public final class GPItems {
     public static final DeferredItem<BlockItem> STEPSTONE_FRAGILE_ITEM =
             ITEMS.registerSimpleBlockItem("stepstone_fragile", GPBlocks.STEPSTONE_FRAGILE);
 
+    public static final DeferredItem<Item> WINDREST_JADE_INGOT =
+            ITEMS.registerSimpleItem("windrest_jade_ingot");
+
     public static final DeferredItem<Item> CONTROL_CIRCUIT_BASE =
             ITEMS.registerSimpleItem("control_circuit_base");
     public static final DeferredItem<Item> CONTROL_CIRCUIT_OVERCLOCK_4_2 =

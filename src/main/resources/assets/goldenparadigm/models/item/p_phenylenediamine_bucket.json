@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:p_phenylenediamine",
+  "loader": "neoforge:fluid_container"
+}

@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:bent_molecule_7_dibromo_diol",
+  "loader": "neoforge:fluid_container"
+}

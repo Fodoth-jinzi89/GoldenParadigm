@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "goldenparadigm:item/reactors/red_bottle",
+    "layer1": "goldenparadigm:item/powder/medicine",
+    "layer2": "goldenparadigm:item/reactors/red_bottle_highlight"
+  }
+}

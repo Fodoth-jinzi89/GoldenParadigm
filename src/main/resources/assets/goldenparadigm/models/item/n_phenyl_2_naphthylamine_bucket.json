@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:n_phenyl_2_naphthylamine",
+  "loader": "neoforge:fluid_container"
+}

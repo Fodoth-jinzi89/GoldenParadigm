@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:n_cyclohexyl_2_benzothiazole_sulfenamide",
+  "loader": "neoforge:fluid_container"
+}

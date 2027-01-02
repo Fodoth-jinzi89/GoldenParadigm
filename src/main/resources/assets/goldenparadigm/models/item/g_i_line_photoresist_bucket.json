@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:g_i_line_photoresist",
+  "loader": "neoforge:fluid_container"
+}

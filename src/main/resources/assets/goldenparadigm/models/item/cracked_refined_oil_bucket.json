@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:cracked_refined_oil",
+  "loader": "neoforge:fluid_container"
+}

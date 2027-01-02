@@ -163,7 +163,7 @@ public class GPJizhiStaffItem extends DiggerItem {
             return InteractionResult.PASS;
         }
 
-        BlockPlaceContext placeContext = new StaffPlaceContext(level, player, hand,
+        BlockPlaceContext placeContext = GPJizhiStaffPlacement.placeContext(level, player, hand,
                 new ItemStack(marked.getItem()), hit, effectiveSecondaryUse(player, staff));
         InteractionResult result = blockItem.place(placeContext);
         if (result.consumesAction() && !free && !infinite) {
@@ -178,24 +178,6 @@ public class GPJizhiStaffItem extends DiggerItem {
         return isEnabled(staff, Toggle.SNEAK_INVERT) != secondary;
     }
 
-    private static final class StaffPlaceContext extends BlockPlaceContext {
-
-        private final boolean secondaryUse;
-
-        private StaffPlaceContext(Level level, Player player, InteractionHand hand,
-                                  ItemStack stack, BlockHitResult hit, boolean secondaryUse) {
-            super(level, player, hand, stack, hit);
-            this.secondaryUse = secondaryUse;
-            // 父构造器在字段赋值前就会调用 canBeReplaced，这里按有效的潜行状态重算一次。
-            this.replaceClicked = level.getBlockState(hit.getBlockPos()).canBeReplaced(this);
-        }
-
-        @Override
-        public boolean isSecondaryUseActive() {
-            return this.secondaryUse;
-        }
-    }
-
     private static InteractionResult extendPlane(UseOnContext context, Player player,
                                                  @Nullable Item overrideItem) {
         Level level = context.getLevel();
@@ -207,8 +189,9 @@ public class GPJizhiStaffItem extends DiggerItem {
             return InteractionResult.PASS;
         }
 
+        boolean secondaryUse = effectiveSecondaryUse(player, context.getItemInHand());
         List<BlockPos> targets = GPJizhiStaffPlacement.extensionTargets(level, clickedPos, face,
-                clickedState, GPJizhiStaffPlacement.extensionLimit());
+                clickedState, new ItemStack(item), secondaryUse, GPJizhiStaffPlacement.extensionLimit());
         if (targets.isEmpty()) {
             return InteractionResult.PASS;
         }
@@ -227,14 +210,10 @@ public class GPJizhiStaffItem extends DiggerItem {
 
         boolean placedAny = false;
         InteractionResult last = InteractionResult.PASS;
-        boolean secondaryUse = effectiveSecondaryUse(player, context.getItemInHand());
         for (BlockPos target : targets) {
             BlockPos source = target.relative(face.getOpposite());
-            Vec3 hitLocation = Vec3.atCenterOf(source).add(
-                    face.getStepX() * 0.5D, face.getStepY() * 0.5D, face.getStepZ() * 0.5D);
-            BlockHitResult hit = new BlockHitResult(hitLocation, face, source, false);
-            BlockPlaceContext placeContext = new StaffPlaceContext(level, player, context.getHand(),
-                    new ItemStack(item), hit, secondaryUse);
+            BlockPlaceContext placeContext = GPJizhiStaffPlacement.placeContext(level, player,
+                    context.getHand(), new ItemStack(item), source, face, secondaryUse);
             InteractionResult result = blockItem.place(placeContext);
             last = result;
             if (result.consumesAction()) {

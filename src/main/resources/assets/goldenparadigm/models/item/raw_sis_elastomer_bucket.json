@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:raw_sis_elastomer",
+  "loader": "neoforge:fluid_container"
+}

@@ -24,6 +24,8 @@ import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPPortAssemblyScreen
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPShellFactoryScreen;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPStructureHighlight;
 import net.fodoth.skina.goldenparadigm.impl.client.gui.host.GPVacuumCoolerScreen;
+import net.fodoth.skina.goldenparadigm.impl.client.chemical.GPCraftsmenClientExtensions;
+import net.fodoth.skina.goldenparadigm.impl.client.chemical.GPReactorClientExtensions;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortTier;
 import net.fodoth.skina.goldenparadigm.config.GPClientConfig;
 import net.minecraft.client.Minecraft;
@@ -50,6 +52,7 @@ import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
@@ -239,6 +242,16 @@ public final class GPClientEvents {
                                 (stack, tintIndex) -> tintIndex == TINT_RING
                                         ? tintOf(tier) : 0xFFFFFFFF,
                                 item.get()))));
+
+        // 化学反应釜的桶与固体粉末、工匠物品的塑料染色。
+        GPReactorClientExtensions.registerItemColors(event);
+        GPCraftsmenClientExtensions.registerItemColors(event);
+    }
+
+    /** 化学反应釜流体的客户端贴图与染色（贴图复用 Mekanism 液体）。 */
+    @SubscribeEvent
+    public static void registerClientExtensions(RegisterClientExtensionsEvent event) {
+        GPReactorClientExtensions.register(event);
     }
 
     @SubscribeEvent

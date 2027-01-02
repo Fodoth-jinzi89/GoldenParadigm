@@ -67,8 +67,10 @@ public final class GPJizhiStaffPreview {
                 ? selectedBlock.getBlock().defaultBlockState()
                 : state;
 
+        boolean secondaryUse = GPJizhiStaffItem.effectiveSecondaryUse(player, staff);
         List<BlockPos> targets = GPJizhiStaffPlacement.extensionTargets(level, clickedPos,
-                hit.getDirection(), state, GPJizhiStaffPlacement.extensionLimit());
+                hit.getDirection(), state, new ItemStack(placementItem), secondaryUse,
+                GPJizhiStaffPlacement.extensionLimit());
         if (targets.isEmpty()) {
             return;
         }

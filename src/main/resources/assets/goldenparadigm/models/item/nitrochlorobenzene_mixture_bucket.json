@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:nitrochlorobenzene_mixture",
+  "loader": "neoforge:fluid_container"
+}

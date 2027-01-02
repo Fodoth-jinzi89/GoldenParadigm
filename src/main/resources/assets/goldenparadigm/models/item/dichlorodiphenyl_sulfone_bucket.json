@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:dichlorodiphenyl_sulfone",
+  "loader": "neoforge:fluid_container"
+}

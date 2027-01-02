@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:bromine",
+  "loader": "neoforge:fluid_container"
+}

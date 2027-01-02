@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:raw_isoprene_rubber",
+  "loader": "neoforge:fluid_container"
+}

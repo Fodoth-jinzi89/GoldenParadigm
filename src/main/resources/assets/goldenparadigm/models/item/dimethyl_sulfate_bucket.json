@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:dimethyl_sulfate",
+  "loader": "neoforge:fluid_container"
+}

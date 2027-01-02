@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:benzenediazonium_salt_solution",
+  "loader": "neoforge:fluid_container"
+}

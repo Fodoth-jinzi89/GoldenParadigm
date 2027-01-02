@@ -1,0 +1,20 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "goldenparadigm:chemical/gaseous_crystal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "goldenparadigm:chemical/midnight_gas"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "goldenparadigm:chemical/dragonrot_biogas"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "goldenparadigm:item/powder/powder_mask"
+    }
+  ]
+}

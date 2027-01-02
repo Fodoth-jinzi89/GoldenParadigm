@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:phthalic_anhydride",
+  "loader": "neoforge:fluid_container"
+}

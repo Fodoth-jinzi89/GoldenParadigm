@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:epr_monomer_mix",
+  "loader": "neoforge:fluid_container"
+}

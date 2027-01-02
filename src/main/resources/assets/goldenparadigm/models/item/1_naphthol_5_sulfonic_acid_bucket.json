@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:1_naphthol_5_sulfonic_acid",
+  "loader": "neoforge:fluid_container"
+}

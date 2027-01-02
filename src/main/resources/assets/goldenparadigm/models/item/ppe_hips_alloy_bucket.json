@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:ppe_hips_alloy",
+  "loader": "neoforge:fluid_container"
+}

@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:2_6_dinitrobenzaldehyde",
+  "loader": "neoforge:fluid_container"
+}

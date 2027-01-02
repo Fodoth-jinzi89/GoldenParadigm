@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:solution_sbr_white",
+  "loader": "neoforge:fluid_container"
+}

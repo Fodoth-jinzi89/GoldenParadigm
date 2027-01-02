@@ -7,12 +7,17 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -91,14 +96,16 @@ public final class GPJizhiStaffPlacement {
      * 以点击的方块为起点，沿点击面所在平面向外延伸一层。
      *
      * <p>基准方块必须在与点击面平行的平面内相邻同种；每个新增格再沿点击面法线方向外移一格。
-     * 扩展在平面内按八邻接逐层扩散，最多返回 {@code limit} 个可放置目标。</p>
+     * 目标格按原版放置判定，允许替换空气、流体和可替换方块；扩展在平面内按八邻接逐层扩散，
+     * 最多返回 {@code limit} 个可放置目标。</p>
      */
     public static List<BlockPos> extensionTargets(Level level, BlockPos clickedPos, Direction face,
-                                                 BlockState clickedState, int limit) {
+                                                 BlockState clickedState, ItemStack placingStack,
+                                                 boolean secondaryUse, int limit) {
         int cap = Math.clamp(limit, 1, GPClientConfig.MAX_EXTENSION_LIMIT);
         List<BlockPos> targets = new ArrayList<>();
         BlockPos firstTarget = clickedPos.relative(face).immutable();
-        if (!canPlaceAt(level, firstTarget)) {
+        if (!canPlaceAt(level, clickedPos, face, placingStack, secondaryUse)) {
             return targets;
         }
 
@@ -127,7 +134,8 @@ public final class GPJizhiStaffPlacement {
                     continue;
                 }
                 BlockPos target = neighbourSource.relative(face).immutable();
-                if (!level.isLoaded(target) || !canPlaceAt(level, target)) {
+                if (!level.isLoaded(target)
+                        || !canPlaceAt(level, neighbourSource, face, placingStack, secondaryUse)) {
                     continue;
                 }
                 if (!targetSet.add(target)) {
@@ -140,8 +148,45 @@ public final class GPJizhiStaffPlacement {
         return targets;
     }
 
-    private static boolean canPlaceAt(Level level, BlockPos target) {
-        return level.getBlockState(target).isAir();
+    /** 目标格能否由手杖放置覆盖：与 BlockItem 的放置判定一致，可替换空气、流体与可替换方块。 */
+    private static boolean canPlaceAt(Level level, BlockPos source, Direction face,
+                                      ItemStack placingStack, boolean secondaryUse) {
+        return placeContext(level, null, InteractionHand.MAIN_HAND, placingStack,
+                source, face, secondaryUse).canPlace();
+    }
+
+    /** 生成以点击方块与面为基准的手杖放置上下文。 */
+    public static BlockPlaceContext placeContext(Level level, @Nullable Player player, InteractionHand hand,
+                                                 ItemStack stack, BlockPos clickedPos, Direction face,
+                                                 boolean secondaryUse) {
+        Vec3 hitLocation = Vec3.atCenterOf(clickedPos).add(
+                face.getStepX() * 0.5D, face.getStepY() * 0.5D, face.getStepZ() * 0.5D);
+        BlockHitResult hit = new BlockHitResult(hitLocation, face, clickedPos, false);
+        return placeContext(level, player, hand, stack, hit, secondaryUse);
+    }
+
+    /** 生成手杖放置上下文：按有效的潜行状态覆写副交互状态。 */
+    public static BlockPlaceContext placeContext(Level level, @Nullable Player player, InteractionHand hand,
+                                                 ItemStack stack, BlockHitResult hit, boolean secondaryUse) {
+        return new StaffPlaceContext(level, player, hand, stack, hit, secondaryUse);
+    }
+
+    private static final class StaffPlaceContext extends BlockPlaceContext {
+
+        private final boolean secondaryUse;
+
+        private StaffPlaceContext(Level level, @Nullable Player player, InteractionHand hand,
+                                  ItemStack stack, BlockHitResult hit, boolean secondaryUse) {
+            super(level, player, hand, stack, hit);
+            this.secondaryUse = secondaryUse;
+            // 父构造器在字段赋值前就会调用 canBeReplaced，这里按有效的潜行状态重算一次。
+            this.replaceClicked = level.getBlockState(hit.getBlockPos()).canBeReplaced(this);
+        }
+
+        @Override
+        public boolean isSecondaryUseActive() {
+            return this.secondaryUse;
+        }
     }
 
     /**

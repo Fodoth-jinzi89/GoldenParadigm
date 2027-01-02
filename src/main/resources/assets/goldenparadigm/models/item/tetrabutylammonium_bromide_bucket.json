@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:tetrabutylammonium_bromide",
+  "loader": "neoforge:fluid_container"
+}

@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:poly_methoxystyrene_toluene_solution",
+  "loader": "neoforge:fluid_container"
+}

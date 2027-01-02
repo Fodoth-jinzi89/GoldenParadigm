@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:2_ethylanthrahydroquinone",
+  "loader": "neoforge:fluid_container"
+}

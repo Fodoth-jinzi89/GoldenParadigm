@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:gamma_butyrolactone",
+  "loader": "neoforge:fluid_container"
+}

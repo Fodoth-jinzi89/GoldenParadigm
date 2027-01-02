@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "goldenparadigm:block/ziegler_natta_catalyst"
+    }
+  }
+}

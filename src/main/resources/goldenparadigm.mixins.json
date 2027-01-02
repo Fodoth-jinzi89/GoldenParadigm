@@ -2,8 +2,10 @@
   "required": true,
   "minVersion": "0.8",
   "package": "net.fodoth.skina.goldenparadigm.mixin",
+  "plugin": "net.fodoth.skina.goldenparadigm.mixin.GoldenParadigmMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "DebugTagLoaderMixin",
     "jade.GeneralPortMekanismDataMixin",
     "jade.GeneralPortMekanismPanelMixin",
     "jade.GeneralPortStoragePanelMixin",
@@ -17,6 +19,8 @@
   },
   "client": [
     "emi.GPReactionScrollMixin",
-    "client.SemanticFontWrapMixin"
+    "client.SemanticFontWrapMixin",
+    "create.BasinRendererPowderMixin",
+    "vanilla.GuiGraphicsItemGlowMixin"
   ]
 }

@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:cyclohexanone_oxime",
+  "loader": "neoforge:fluid_container"
+}

@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:chlorodifluoromethane",
+  "loader": "neoforge:fluid_container"
+}

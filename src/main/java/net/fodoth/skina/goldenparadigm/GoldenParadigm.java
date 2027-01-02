@@ -3,6 +3,7 @@ import net.fodoth.skina.goldenparadigm.api.novel.GPNovelBookReloadListener;
 import net.fodoth.skina.goldenparadigm.api.multiblock.structure.GPStructureReloadListener;
 
 import com.mojang.logging.LogUtils;
+import net.fodoth.skina.goldenparadigm.compat.mekanism.GPReactorChemicals;
 import net.fodoth.skina.goldenparadigm.config.GPConfigScreen;
 import net.fodoth.skina.goldenparadigm.config.GPConfigState;
 import net.fodoth.skina.goldenparadigm.config.GPClientConfig;
@@ -11,8 +12,11 @@ import net.fodoth.skina.goldenparadigm.config.GPServerConfig;
 import net.fodoth.skina.goldenparadigm.registry.GPBlocks;
 import net.fodoth.skina.goldenparadigm.registry.GPBlockEntities;
 import net.fodoth.skina.goldenparadigm.registry.GPCreativeTabs;
+import net.fodoth.skina.goldenparadigm.registry.GPCraftsmenItems;
 import net.fodoth.skina.goldenparadigm.registry.GPItems;
 import net.fodoth.skina.goldenparadigm.registry.GPMenus;
+import net.fodoth.skina.goldenparadigm.registry.GPReactorFluids;
+import net.fodoth.skina.goldenparadigm.registry.GPReactorItems;
 import net.fodoth.skina.goldenparadigm.registry.GPRecipeSerializers;
 import net.fodoth.skina.goldenparadigm.registry.GPRecipeTypes;
 import net.fodoth.skina.goldenparadigm.api.multiblock.port.GPPortAmounts;
@@ -63,6 +67,14 @@ public class GoldenParadigm {
         // 各类型只保留一个 DeferredRegister；具体条目由各注册类自己声明并挂到它上面。
         GPBlocks.register(modEventBus);
         GPItems.register(modEventBus);
+        // 批量物品注册写在静态块里，这里显式触发初始化，保证赶在注册事件之前。
+        GPReactorItems.init();
+        GPCraftsmenItems.init();
+        GPReactorFluids.register(modEventBus);
+        if (ModList.get().isLoaded("mekanism")) {
+            LOGGER.info("Detected mekanism, registering the reactor chemicals");
+            GPReactorChemicals.register(modEventBus);
+        }
         GPBlockEntities.register(modEventBus);
         GPCreativeTabs.register(modEventBus);
         GPMenus.register(modEventBus);

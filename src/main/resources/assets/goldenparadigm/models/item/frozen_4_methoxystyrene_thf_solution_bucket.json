@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:frozen_4_methoxystyrene_thf_solution",
+  "loader": "neoforge:fluid_container"
+}

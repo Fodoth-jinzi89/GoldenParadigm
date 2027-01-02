@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:hydrogen_peroxide",
+  "loader": "neoforge:fluid_container"
+}

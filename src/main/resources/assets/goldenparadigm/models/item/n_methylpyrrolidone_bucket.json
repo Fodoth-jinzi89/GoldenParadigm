@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:n_methylpyrrolidone",
+  "loader": "neoforge:fluid_container"
+}

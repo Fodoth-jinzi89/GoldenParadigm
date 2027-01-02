@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:rubber_mixing_additive_white",
+  "loader": "neoforge:fluid_container"
+}

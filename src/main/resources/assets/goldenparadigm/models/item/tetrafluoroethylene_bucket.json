@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:tetrafluoroethylene",
+  "loader": "neoforge:fluid_container"
+}

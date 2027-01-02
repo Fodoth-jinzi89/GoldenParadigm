@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "goldenparadigm:item/craftsmen/ldpe_fiber_coil",
+    "layer1": "goldenparadigm:item/craftsmen/ldpe_fiber_string"
+  }
+}

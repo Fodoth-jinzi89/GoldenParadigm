@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "goldenparadigm:polystyrene_active_chain",
+  "loader": "neoforge:fluid_container"
+}
